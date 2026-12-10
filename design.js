@@ -1,12 +1,12 @@
 import {topology,bulkOnly} from './design-topology.js?v=43';
 import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=43';
-import {preliminaryReport} from './design-preliminary.js?v=43';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=45';
+import {preliminaryReport} from './design-preliminary.js?v=45';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=43';
+import {mountSteps} from './design-steps.js?v=45';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -18,15 +18,20 @@ import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
-import {goalGraphic} from './design-icons.js?v=43';
-import {startingMethod,startLabels} from './design-start.js?v=44';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=43';
+import {goalGraphic} from './design-icons.js?v=45';
+import {startingMethod,startLabels} from './design-start.js?v=45';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=45';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=43';
+import {tools} from './design-tools.js?v=45';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
+import {studies} from './design-studies.js?v=45';
+import {example,atWavelength} from './design-materials.js?v=45';
+import {setupStudy,syncMaterials,studyPreview} from './design-study-view.js?v=45';
+import {reading} from './design-reading.js?v=45';
+const standalone={...topology,...studies};
 Object.assign(goals,tools);
 const compatible=(source,task)=>canUse(source,task,tools[task]?.scope);
 const $=id=>document.getElementById(id);
@@ -184,13 +189,14 @@ function disorderResults(result){
 }
 // A bulk band, an isolated edge and an infinite tail all have useful
 // results before there is a finite mode to put in the waveguide library.
-function topologyResult(o,result,inspection={}){
-  const tool=topology[o.task],host=$('designResults');
+function standaloneResult(o,result,inspection={}){
+  const tool=standalone[o.task],host=$('designResults');
   state.noDesign=true;
   state.outputOptions=o;
   charts=[];
   showCharts(tool.report(result,o,plot));
   const next=$('topologyNext'),tail=o.task==='bic';
+  next.closest('.chain-panel').hidden=!!studies[o.task];
   const destinations=tail?['algebraic']:['origin','asymmetry','phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
   next.replaceChildren(...destinations.filter(id=>id!==o.task).map(id=>new Option(goals[id].title,id)));
   next.value=suggestedNext[o.task];
@@ -246,7 +252,7 @@ function topologyResult(o,result,inspection={}){
 }
 
 function draw(result,o){
- if(topology[o.task])return topologyResult(o,result);
+ if(standalone[o.task])return standaloneResult(o,result);
  charts=[];
  state.outputOptions=null;
  state.noDesign=!!result.noDesign;
@@ -473,7 +479,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=43',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=45',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -691,14 +697,15 @@ function toolDefaults(tool){
 }
 function stage(){return state.steps?.[state.step-1];}
 function previewStructure(defaults=false) {
+  if(studies[state.task])syncMaterials(state.task);
   syncCladding();
   if(state.task==='cutoffDesign')describeStart();
   const guide=readGuide(state.base);
   const tool=tools[state.task];
-  if(topology[state.task]){
+  if(standalone[state.task]){
     if(defaults)toolDefaults(tool);
     tool.refresh?.(guide);
-    const preview=topologyPreview(state.task,guide,state.step);
+    const preview=studies[state.task]?studyPreview(state.task,guide.p,state.step):topologyPreview(state.task,guide,state.step);
     $('previewHeading').textContent=preview.title;
     $('intentView').hidden=false;
     $('intentView').innerHTML=preview.html;
@@ -996,8 +1003,8 @@ function resumePrediction(){
   restoreInputs(r.inputs);
   previewStructure();
   state.prepared=r.prepared;
-  if(topology[state.task]){
-    topologyResult(r.prepared.o,r.prepared.result,r.prepared.inspection);
+  if(standalone[state.task]){
+    standaloneResult(r.prepared.o,r.prepared.result,r.prepared.inspection);
     goTo(state.steps.length);
   }else goTo(state.firstStep);
 }
@@ -1196,6 +1203,13 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original,first=
   $('sourceBanner').textContent=source.mode?`Starting from ${sourceLabel(source)}. ${sourceDescription(source)}`:'';
   state.steps=mountSteps(task,state.matched?spectralRoute(task):state.staged?firstModel[task]:undefined);
   configureTopology(task);
+  if(studies[task])setupStudy(task,()=>{
+    chooseGoal(task,{p:example(task),lambda:1550,n:9,uniform:true},false,false);
+    $('studyMaterial').value='nitride';
+    previewStructure(true);
+    $('sourceBanner').hidden=false;
+    $('sourceBanner').textContent='The 1550 nm example is loaded. Editable values are displayed compactly. Calculations retain the full input precision.';
+  });
   state.familyMode=state.staged&&task==='family'?state.steps.at(-2):null;
   state.firstStep=state.steps.findIndex(s=>s.kind==='preliminary')+1;
   $('dispersionModel').value=state.matched||state.staged?'matched':'finite';
@@ -1349,7 +1363,7 @@ function goTo(step,options=null) {
     robust:'We need a nominal finite mode to track its response to errors in individual layers.'
   };
   $('stepHint').textContent=(step===1&&finiteReason[state.task]?finiteReason[state.task]+' ':'')+current.hint+saved;
-  $('topologyActions').hidden=!finished||!topology[state.task];
+  $('topologyActions').hidden=!finished||!standalone[state.task];
   $('continuePanel').hidden=!finished||state.noDesign;
   $('designInputs').hidden=finished;
   $('modeFields').hidden=!mode;
@@ -1383,7 +1397,7 @@ function goTo(step,options=null) {
 }
 function calculate(o){
   state.loadingModes=false;
-  status(topology[o.task]?'Calculating the crystal response…':'Solving the waveguide and checking the design targets…');
+  status(standalone[o.task]?'Calculating the multilayer response…':'Solving the waveguide and checking the design targets…');
   solve(o,({result})=>{
     state.evaluatedOnly=!!o.dimer&&!o.refineFinite;
     state.variant=0;
@@ -1395,9 +1409,13 @@ function calculate(o){
 function optionsFor(next){
   if(state.matched)return finiteInputs();
   const guide=designGuide(),task=state.task,tool=tools[task];
-  if(topology[task]){
+  if(standalone[task]){
     const {p,lambda,n}=guide;
     if(!(p.nh>Math.max(p.nl,p.nc)&&lambda>0))throw Error('Check the wavelength and material indices.');
+    if(studies[task]){
+      const material=$('studyMaterial').value;
+      return {task,p:atWavelength(p,lambda,material),lambda,material,...tool.read(guide)};
+    }
     return {task,p,lambda,...(task==='bic'?{n}:{}),...tool.read(guide)};
   }
   if(state.staged&&envelopes.includes(task))guide.stack=state.prepared.o.stack;
@@ -1501,7 +1519,8 @@ export function mountDesign(source,initialTool) {
   $('designView').innerHTML=`<main class="design-view">
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
-      <p class="design-lead">Each label shows how we obtain the first prediction. An analytical start uses a specific relation, such as the dimer resonance or the spacer law. We may still solve that equation numerically or refine the design later.</p>
+      <p class="design-lead">Choose a design objective. The label on each tool tells you how we obtain the initial design. Analytical models can still require numerical root finding or refinement.</p>
+      ${reading}
       <section id="savedPredictions" hidden>
         <h2>Saved predictions</h2>
         <div class="chain-panel"><label>Saved calculation<select id="predictionList"></select></label>
@@ -1664,7 +1683,7 @@ export function mountDesign(source,initialTool) {
     e.target.dataset.edited='true';
     if(e.target.id==='labPol')state.reference=null;
     status('');
-    previewStructure(!!e.target.closest('[data-part]'));
+    previewStructure(e.target.id==='studyMaterial'||!!e.target.closest('[data-part]'));
   };
   if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
 }

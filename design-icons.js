@@ -21,6 +21,27 @@ const stack = (xs,y,h) => box(4,y,118,h,pale)+films(xs,y,h);
 export function goalGraphic(task) {
   let drawing;
   switch (task) {
+    case 'sensitivity':
+      drawing=axes('δD','m')+path('M25 42H117',grey,1)+path('M26 30Q42 2 62 42T116 43')+path('M26 38H62Q74 66 83 44T116 42',orange,2,true);
+      break;
+    case 'widthLaw':
+      drawing=axes('σ','w')+path('M29 15Q43 48 110 56')+path('M29 36H110',orange,2,true);
+      break;
+    case 'materialPower':
+      drawing=stack([14,21,43,50,73,80,103,110],16,49)+path('M5 61Q17 -22 31 61Q47 5 61 61Q77 26 91 61Q106 43 122 61',orange)+label(65,81,'z');
+      break;
+    case 'chromatic':
+      drawing=axes('A','m')+path('M26 18H52Q67 54 115 59')+path('M26 18H52Q76 40 115 47',orange,2,true);
+      break;
+    case 'ordering':
+      drawing=stack([10,17,26,33,57,64,88,95,104,111],12,22)+stack([10,17,41,48,57,64,73,80,104,111],47,22);
+      break;
+    case 'trim':
+      drawing=axes('D')+path('M27 58L114 13')+path('M27 41L114 24',orange,2,true)+path('M70 11V63',grey,1,true);
+      break;
+    case 'coatSlope':
+      drawing=axes('n')+path('M26 17Q76 19 115 58')+path('M26 30H115',orange,2,true)+dot(72,30);
+      break;
     case 'asymmetry':
       drawing=axes('δ','d₁ − d₃')+path('M33 53H109',blue,2,true)+
         path('M33 53V20H109V53',orange)+dot(71,53,ink)+dot(33,53)+dot(109,53);

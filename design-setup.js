@@ -7,6 +7,8 @@ const round = x => Number(x.toPrecision(8));
 
 export const groups = [
   {title:'Spectral response', tools:['dispersion','indexDesign','groupIndex','optimize','zeros','bandwidth','cutoff','cutoffDesign']},
+  {title:'Analytical design',id:'analytical',tools:['sensitivity','widthLaw','materialPower','chromatic','ordering','trim','coatSlope'],
+    description:'Each tool includes a 1550 nm example. We use the first dimer resonance and distinguish exact relations from perturbative predictions and finite-waveguide checks.'},
   {title:'Field profile', tools:['penetration','profile','inverse','apodization','overlap','isolation']},
   {title:'Edge coupling and size', tools:['minimum','coupling','couplingBand']},
   {title:'Topology and interfaces',id:'topology',

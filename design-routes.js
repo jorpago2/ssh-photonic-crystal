@@ -29,7 +29,10 @@ const spectralSearch=target=>[
 
 import {topologyRoutes} from './design-topology.js?v=43';
 
+import {studyRoutes} from './design-studies.js?v=45';
+
 export const routes={
+  ...studyRoutes,
   ...topologyRoutes,
   dispersion:[
     existingGuide(),

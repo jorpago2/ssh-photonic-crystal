@@ -1,8 +1,15 @@
-import {spectralTasks} from './design-model-routes.js?v=43';
+import {spectralTasks} from './design-model-routes.js?v=45';
 
 // Classify the first prediction. Numerical root finding and later refinement
 // do not change whether a reduced analytical relation supplied that prediction.
 const analytical={
+  sensitivity:'We differentiate the local dimer response in wavelength and test the predicted dispersion sensitivity against transfer matrices.',
+  widthLaw:'The effective number of excited dimers links the scalar mode width to first-order index fluctuations.',
+  materialPower:'We integrate the field in one dimer and sum the power in the remaining layers using the exact amplitude ratios.',
+  chromatic:'The wavelength dependence of the cladding decay constant determines how the normalized envelope changes.',
+  ordering:'We estimate the finite splitting from a quadratic expansion and check the candidate spacer orders with transfer matrices.',
+  trim:'We calculate three film thickness changes to first order, then check or refine them in the full multilayer.',
+  coatSlope:'We match the boundary field at the centre wavelength and calculate the coating dispersion needed to preserve that match locally.',
   inverse:'With matched cladding, the ratio of adjacent target amplitudes gives each spacer thickness.',
   profile:'We use the dimer decay law to find the spacings that give the requested peak position and width.',
   family:'We use the same dimer resonance and calculate a separate spacer sequence for each target envelope.',
