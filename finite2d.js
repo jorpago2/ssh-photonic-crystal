@@ -5,9 +5,14 @@ import {formatResult as fmt,readParameter,setParameter} from './parameter-input.
 import {indicesAt} from './material-laws.js?v=54';
 import {mountPlotViewer} from './plot-viewer.js?v=64';
 import {mountResultTabs} from './result-tabs.js?v=64';
+import {info as topicButton,installHelp,setExample} from './context-help.js?v=66';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=65';
+import {mountScan} from './scan-view.js?v=66';
 const $=id=>document.getElementById(id);
+if(!$('modelNav'))installHelp();
+for(const slot of document.querySelectorAll('.two-d [data-info2d]')){
+ slot.outerHTML=topicButton(slot.dataset.info2d);
+}
 const selectResult=mountResultTabs(true);
 const updateScan=mountScan($('vectorScan'),applyScan2D);
 mountPlotViewer(true);
@@ -19,6 +24,7 @@ const cache=new Map();
 const isEIM=()=>method==='eim';
 function emptyField(message){
  updateScan(null);
+ setExample(document.querySelector('.two-d'),'localization2d','');
  $('fieldTitle2d').textContent=isEIM()?'Estimated mode field':'Mode field';
  $('localization2d').hidden=true;
  $('dispersion2d').hidden=true;
@@ -111,7 +117,7 @@ const settingsKey=v=>JSON.stringify([
 function validateForm(v){
  for(const k of fields){
    if(isEIM()&&['dx','dz'].includes(k))continue;
-   const el=$(k), label=el.closest('label')?.textContent.trim() || k;
+   const el=$(k), label=el.labels[0]?.textContent.trim() || k;
    if(el.value.trim()==='' || !Number.isFinite(v[k])) throw Error(label+' requires a number.');
    if(!el.checkValidity()) throw Error(label+' must be between '+el.min+' and '+el.max+(el.step==='1'?' and must be an integer.':'.'));
  }
@@ -233,28 +239,31 @@ function show(){
  if(!result?.modes.length || $('mode2d').value==='')return;
  const index=Number($('mode2d').value),m=result.modes[index];
  const c=isEIM()?dominantComponent(m):$('component').value;
- $('fieldTitle2d').innerHTML=isEIM()?'Estimated E<sub>'+c[1]+'</sub> field':'Mode field';
+ $('fieldTitle2d').innerHTML=(isEIM()?'Estimated ':'')+c[0]+'<sub>'+c[1]+'</sub> field';
  cache.get(method).selected=$('mode2d').value;
  const svg=fieldSvg(solved,result,Number($('mode2d').value),c);
  if($('back'))$('dispersion2d').textContent='Open these settings in the main app for dispersion';
  $('dispersion2d').hidden=false;
  $('map2d').className='';$('map2d').replaceChildren(svg);
- const loc=m.localization,caption=$('localization2d');
- caption.hidden=false;
- const name=document.createElement('strong');
- name.textContent=loc.kind[0].toUpperCase()+loc.kind.slice(1)+'. ';
- caption.replaceChildren(name,loc.reason);
+ const loc=m.localization,split=$('modeSplit2d');
+ $('localization2d').hidden=false;
+ $('selectedIndex2d').textContent=fmt(m.neff);
+ setExample($('localization2d'),'neff',`At λ = ${fmt(1000*solved.lambda)} nm, this mode accumulates 2π of phase over ${fmt(1000*solved.lambda/m.neff)} nm along y.`);
+ setExample(document.querySelector('.two-d'),'localization2d',Number.isFinite(loc.fraction)?
+   `For this mode, the outer quarters contain ${fmt(100*loc.fraction)}% of the integrated squared field inside the stack.`:'');
+ $('modeDescription2d').textContent=[m.polarization,isEIM()?m.parity:null,loc.kind].filter(Boolean).join(', ');
+ $('modeReason2d').textContent=loc.reason;
+ split.hidden=true;
  if(isEIM()){
   const other=result.modes.filter(t=>t!==m&&t.polarization===m.polarization&&fmt(t.neff)===fmt(m.neff))
     .sort((a,b)=>Math.abs(a.neff-m.neff)-Math.abs(b.neff-m.neff))[0];
   if(other){
    const delta=Math.abs(m.neff-other.neff),number=result.modes.indexOf(other)+1;
-   if(delta<1e-12)caption.append(' The index splitting from mode '+number+' is below numerical resolution.');
+   split.hidden=false;
+   if(delta<1e-12)split.textContent='The index splitting from mode '+number+' is below numerical resolution.';
    else{
     const [mantissa,exponent]=delta.toExponential(3).split('e');
-    const split=document.createElement('span');
-    split.innerHTML=' Relative to mode '+number+', |Δn<sub>eff</sub>| = '+mantissa+' × 10<sup>'+exponent.replace('-','−')+'</sup>.';
-    caption.append(split);
+    split.innerHTML='|Δn<sub>eff</sub>| = '+mantissa+' × 10<sup>'+exponent.replace('-','−')+'</sup> relative to mode '+number;
    }
   }
  }
@@ -319,6 +328,7 @@ function showResults(){
  if(!isEIM())$('solvedMesh').textContent=`The ${result.backend} solver used a ${result.nx} × ${result.ny} mesh with Δz = ${fmt(result.dxUm)} µm and Δx = ${fmt(result.dyUm)} µm.`;
  $('solvedMesh').hidden=isEIM();
  const modes=result.modes,width=solved.n*(solved.d1+2*solved.d2+solved.d3);
+ $('columnHelp2d').hidden=!modes.length;
  for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height,solved.n);
  const table=document.createElement('table'),head=table.createTHead().insertRow(),body=table.createTBody();
  const labels=['Mode','Effective index','Polarization','Localization','Outer quarters','Peak cell',isEIM()?'Lateral parity':'Residual'];
@@ -372,6 +382,7 @@ function clearResult(message='Ready to solve.'){
  result=solved=null;
  $('status2d').textContent=message;
  $('solvedMesh').hidden=true;
+ $('columnHelp2d').hidden=true;
  $('warnings2d').textContent='';
  $('results2d').textContent='No calculation yet.';
  emptyField('Run the solver to display the mode field.');

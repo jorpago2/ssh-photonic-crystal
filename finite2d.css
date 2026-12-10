@@ -4,7 +4,8 @@ header a{color:white;text-decoration:none}
 .two-d .intro h1{margin:0}
 .two-d .intro .parameter-help{grid-column:1/-1;max-width:95ch}
 .two-d .intro a{color:var(--accent)}
-.solver-choice{display:flex;justify-self:start}
+.two-d .method-row{display:flex;align-items:center;gap:6px;min-width:0}
+.solver-choice{display:flex;min-width:0}
 .two-d .solver-choice button{margin:0;padding:9px 15px;border-radius:4px 0 0 4px;font-size:14px;line-height:1.3}
 .two-d .solver-choice button+button{border-radius:0 4px 4px 0;margin-left:-1px}
 .two-d .solver-choice button[aria-pressed=true]{background:#1b639a;color:white;border-color:#1b639a;font-weight:600;position:relative}
@@ -16,7 +17,7 @@ header a{color:white;text-decoration:none}
 .two-d .intro li+li{margin-top:5px}
 @media(max-width:740px){
   .two-d .intro{grid-template-columns:1fr;gap:8px}
-  .two-d .solver-choice{justify-self:stretch}
+  .two-d .solver-choice{flex:1}
   .two-d .solver-choice button{flex:1;padding:9px 7px}
 }
 .two-d .intro p{margin:8px 0;color:var(--muted)}
@@ -25,7 +26,9 @@ header a{color:white;text-decoration:none}
 .two-results{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
 .two-results section{min-width:0;margin:0}
 .two-d section>p{margin:10px 0}
-.two-d button{margin:10px 6px 0 0}
+.two-d :is(#solve2d,#cancel2d,#cancel2dMain,#dispersion2d){margin:10px 6px 0 0}
+.two-d :is(#cancel2d,#cancel2dMain):disabled{display:none}
+.two-d #cancel2dMain{margin-top:0}
 .two-d #solve2d,.two-run #solve2dMain{background:#1b639a;color:white}
 .two-d .notice{font-size:13px;line-height:1.45;color:#8a491a;white-space:pre-line}
 .two-d .notice:empty{display:none}
@@ -40,7 +43,8 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 .two-d .parameter-group{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 .two-d .parameter-group>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--fg)}
 .two-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.two-controls label,.two-d .field-controls label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;justify-content:end;gap:4px;min-width:0}
+.two-controls>label,.two-d .field-controls>label,.two-d .two-control{font-size:13px;color:var(--muted);display:flex;flex-direction:column;justify-content:end;gap:4px;min-width:0}
+.two-d .control-caption{display:flex;align-items:center;gap:4px}
 .two-controls input,.two-d .field-controls select{width:100%;min-width:0;padding:7px;color:var(--fg);font-size:14px}
 .two-d #status2d,.two-d #status2dMain{font-size:13px}
 
@@ -49,9 +53,7 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr) minmax(0,.8fr);
   gap:12px;
-  padding-bottom:16px;
-  margin-bottom:16px;
-  border-bottom:1px solid var(--line);
+  margin-bottom:14px;
 }
 @media(min-width:741px){
   .two-d .field-controls.eim-controls{grid-template-columns:1fr 1fr 1.55fr}
@@ -68,10 +70,14 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 .two-d .field-key{gap:7px}
 .two-d .field-scale{width:100px;height:10px;background:linear-gradient(to right,#0000be,white,#be0000);border:1px solid #576d853d}
 .two-d .map-placeholder+.field-key{visibility:hidden}
-.two-mode-results h2{margin-bottom:10px}
+.two-results-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.two-d #columnHelp2d{font-size:13px;color:var(--muted)}
+.two-d #columnHelp2d>span{display:inline-flex;align-items:center;gap:4px}
 .two-d .table-scroll{max-width:100%;overflow-x:auto}
 .two-d .table-scroll table{width:100%;font-variant-numeric:tabular-nums}
 .two-d tr.selected{background:var(--soft);color:var(--fg)}
+.two-d tr.selected td:nth-child(2){font-weight:600;color:var(--accent)}
+.two-d .table-scroll tr.selected td:first-child{box-shadow:inset 3px 0 var(--accent)}
 .two-d .two-mode-results .parameter-help{margin-bottom:0}
 .two-d #warnings2d:not(:empty){margin-top:12px}
 .two-d footer{margin-top:14px}
@@ -82,6 +88,7 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 }
 @media(max-width:900px){
   .two-d{padding:12px}
+  #twodView .two-d .intro h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .two-layout{display:block}
   .two-results{gap:12px}
   .two-mobile{display:block}
@@ -106,15 +113,21 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 }
 .two-mode-results{container-type:inline-size}
 .two-d .table-scroll td:nth-child(6){max-width:12em;white-space:normal;overflow-wrap:anywhere}
-.two-d #localization2d{margin:0 0 15px}
-.two-d #localization2d strong{color:var(--fg)}
+.two-d #localization2d{margin:0 0 12px}
+.two-d .mode-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.two-d .mode-index{display:inline-flex;align-items:center;gap:4px;font-size:16px}
+.two-d .mode-index strong{font-size:21px;font-weight:600;color:var(--accent)}
+.two-d #modeDescription2d{font-size:15px}
+.two-d #modeSplit2d{font-size:13px;color:var(--muted)}
+.two-d #localization2d .parameter-help{margin:4px 0 0}
 @container (max-width: 760px){
   .two-d .table-scroll :is(table,tbody){display:block}
   .two-d .table-scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .two-d .table-scroll tbody tr:not([hidden]){
     display:block;margin-bottom:10px;padding:5px 12px;border:1px solid var(--line);border-radius:4px;
   }
-  .two-d .table-scroll tbody tr.selected{border-color:var(--accent)}
+  .two-d .table-scroll tbody tr.selected{border-color:transparent;box-shadow:inset 3px 0 var(--accent)}
+  .two-d .table-scroll tbody tr.selected td:first-child{box-shadow:none}
   .two-d .table-scroll tbody tr td{
     display:grid;grid-template-columns:1fr minmax(0,1.15fr);gap:8px;
     max-width:none;white-space:normal;overflow-wrap:anywhere;text-align:right;padding:5px 0;border:none;

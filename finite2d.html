@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finite 2D waveguide | SSH photonic crystal</title><link rel="stylesheet" href="style.css?v=63"><link rel="stylesheet" href="finite2d.css?v=54"><link rel="stylesheet" href="scan.css?v=64"><link rel="stylesheet" href="plot-viewer.css?v=64"><link rel="stylesheet" href="result-tabs.css?v=64"><link rel="icon" href="mark.svg"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finite 2D waveguide | SSH photonic crystal</title><link rel="stylesheet" href="style.css?v=66"><link rel="stylesheet" href="finite2d.css?v=66"><link rel="stylesheet" href="scan.css?v=66"><link rel="stylesheet" href="plot-viewer.css?v=64"><link rel="stylesheet" href="result-tabs.css?v=64"><link rel="stylesheet" href="vendor/katex/katex.min.css"><link rel="stylesheet" href="context-help.css?v=66"><link rel="icon" href="mark.svg"></head>
 <body><header><img src="mark.svg" width="31" height="31" alt=""><b>SSH photonic crystal</b><span class="by">Jorge Parra Gómez</span><div class="tools"><a id="back" href="index.html#view=finite">← Back to 1D</a></div></header>
 <main class="two-d"><div class="two-mobile"><button id="open2dParams" type="button">Edit parameters</button></div><div class="intro">
   <h1>Finite 2D waveguide</h1>
-  <div class="solver-choice" role="group" aria-label="Calculation method">
+  <div class="method-row"><div class="solver-choice" role="group" aria-label="Calculation method">
     <button id="vectorMethod" type="button" aria-pressed="true">Full-vector calculation</button>
     <button id="eimMethod" type="button" aria-pressed="false">Effective index method</button>
-  </div>
+  </div><span data-info2d="eim"></span></div>
   <details class="parameter-help" data-vector><summary>About the full-vector solver</summary>
     <p>We solve the vector wave equation on a two-dimensional finite-difference mesh. The solver returns all six field components and estimates the polarization of each mode.</p>
   </details>
@@ -19,11 +19,14 @@
     <p>The map multiplies the lateral electric field by the vertical film profile. This approximation neglects hybridization and higher vertical orders. The full-vector calculation can resolve them. For background, see <a href="https://doi.org/10.2528/PIER94032100">Benson and Kendall, Section 3.2</a>, and <a href="https://opg.optica.org/ol/abstract.cfm?uri=ol-16-10-714">an analysis of EIM accuracy</a>.</p>
   </details>
 </div>
-<div class="two-layout"><section id="twoParameters"><div class="two-parameter-heading"><h2>Parameters</h2><button id="reset2d" type="button">Reset</button></div><p class="hint">All lengths are in µm.</p><button id="solve2d">Solve modes</button><button id="cancel2d" disabled>Cancel</button><p id="status2d" role="status">Ready to solve.</p><div id="limits" class="notice"></div>
+<div class="two-layout"><section id="twoParameters"><div class="two-parameter-heading"><h2>Parameters</h2><button id="reset2d" class="link" type="button">Reset</button></div><p class="hint">Lengths are in µm.</p><button id="solve2d">Solve modes</button><button id="cancel2d" disabled>Cancel</button><p id="status2d" role="status">Ready to solve.</p><div id="limits" class="notice"></div>
 <details class="parameter-group"><summary>Geometry</summary><div class="two-controls"><label>Unit cells N <input id="n" type="number" min="1" max="40" step="1"></label><label>Height <input id="height" type="number" min="0.05" max="1000" step="0.05" value="0.8"></label><label>Intercell spacer d₁ <input id="d1" type="number" min="0.01" max="10" step="0.01"></label><label>Film d₂ <input id="d2" type="number" min="0.01" max="10" step="0.01"></label><label>Intracell gap d₃ <input id="d3" type="number" min="0.01" max="10" step="0.01"></label><label><span id="paddingLabel">Cladding padding</span> <input id="padding" type="number" min="0.2" max="100" step="0.1" value="1"></label></div></details>
 <p id="materials2d" class="hint" hidden></p>
 <details class="parameter-group"><summary>Refractive indices</summary><div class="two-controls"><label><span>Film index n<sub>h</sub></span> <input id="nh" type="number" min="1" max="4.2" step="0.01"></label><label><span>Spacer index n<sub>ℓ</sub></span> <input id="nl" type="number" min="1" max="4.2" step="0.01"></label><label>Cladding index <input id="nc" type="number" min="1" max="4.2" step="0.01"></label></div></details>
-<details class="parameter-group" open><summary>Operating point and modes</summary><div class="two-controls"><label>Wavelength λ <input id="lambda" type="number" min="0.2" max="1000" step="0.01"></label><label>Modes requested <input id="count" type="number" min="1" max="20" step="1" value="2"></label><label><span>Target n<sub>eff</sub></span> <input id="target" type="number" min="1" max="4.2" step="0.001"></label></div><label class="eim-family" data-eim hidden>Polarizations to solve<select id="eimFamily"><option value="both">Both families</option><option value="quasi-TE">Quasi-TE only</option><option value="quasi-TM">Quasi-TM only</option></select></label><p class="hint" data-eim hidden>We keep the requested number of modes closest to the target across the selected families. Only the fundamental vertical order is included.</p><details class="parameter-help"><summary>About the search target</summary><p id="oneDReference" class="hint"></p><p>We look for modes near this index. Guided modes have an effective index above the cladding index and below the highest material index. The nearest solutions need not be edge modes.</p></details></details>
+<details class="parameter-group" open><summary>Operating point and modes</summary><div class="two-controls"><label>Wavelength λ <input id="lambda" type="number" min="0.2" max="1000" step="0.01"></label><label>Modes requested <input id="count" type="number" min="1" max="20" step="1" value="2"></label><div class="two-control">
+  <div class="control-caption"><label for="target">Target n<sub>eff</sub></label><span data-info2d="target2d"></span></div>
+  <input id="target" type="number" min="1" max="4.2" step="0.001">
+</div></div><label class="eim-family" data-eim hidden>Polarizations to solve<select id="eimFamily"><option value="both">Both families</option><option value="quasi-TE">Quasi-TE only</option><option value="quasi-TM">Quasi-TM only</option></select></label><details class="parameter-help"><summary>How the initial target is chosen</summary><p id="oneDReference" class="hint"></p><p>For a guided mode, the effective index lies between the cladding index and the highest material index. The closest modes may extend across the stack.</p><p data-eim hidden>The effective index method keeps the requested number of modes closest to the target across the selected polarization families. It includes only the fundamental vertical order.</p></details></details>
 <details class="parameter-group" data-vector><summary>Mesh settings</summary><div class="two-controls"><label>Maximum mesh step Δz (µm) <input id="dz" type="number" min="0.0001" max="1000" step="any" value="0.02"></label><label>Maximum mesh step Δx (µm) <input id="dx" type="number" min="0.0001" max="1000" step="any" value="0.02"></label></div><p id="meshPreview" class="hint"></p><details class="parameter-help"><summary>Mesh and boundary conditions</summary><p>Δz and Δx set the maximum mesh steps in the horizontal and vertical directions. The domain is divided into an integer number of uniform cells, so the actual steps can be slightly smaller. Subpixel material averaging is enabled. A layer of cladding separates the waveguide from the hard outer boundary.</p></details></details>
 <details class="parameter-help"><summary>Parameter ranges and reference</summary><p>The initial 1D parameters follow the da Silva et al. reference design unless transferred from a modified 1D setup. The 0.8 µm height extends that planar model to 2D.</p><ul><li>N is an integer from 1 to 40. Large structures can require a coarser mesh to stay within the limit of 2048 cells per direction.</li><li>Height: 0.05–1000 µm. Each layer thickness: 0.01–10 µm. Cladding padding: 0.2–100 µm.</li><li>Vacuum wavelength: 0.2–1000 µm. Refractive indices and search target: 1–4.2. The film index must exceed both the spacer and cladding indices.</li><li data-vector>Mesh steps Δz and Δx are positive and independent. Each direction must fit between 12 and 2048 cells.</li><li data-eim hidden>For EIM the spacer index must equal or exceed the cladding index. Padding sets the displayed field of view only.</li><li>Requested modes: integer from 1 to 20.</li></ul><p>If a 1D wavelength is below 0.2 µm, it is retained here but must be changed before running the 2D solver.</p></details>
 <button id="apply2dParams" type="button">View results</button></section>
@@ -31,12 +34,14 @@
 <details id="vectorScan"></details>
 <section class="two-comparison" aria-label="Waveguide and mode field">
   <div class="field-controls">
-    <label>Localization
+    <div class="two-control">
+      <div class="control-caption"><label for="modeFilter">Localization</label><span data-info2d="localization2d"></span></div>
       <select id="modeFilter"><option value="all">All modes</option><option value="edge-localized">Edge-localized</option><option value="ambiguous">Ambiguous</option><option value="bulk-like">Bulk-like</option><option value="undetermined">Undetermined</option></select>
-    </label>
-    <label>Polarization
+    </div>
+    <div class="two-control">
+      <div class="control-caption"><label for="polarizationFilter">Polarization</label><span data-info2d="polarization2d"></span></div>
       <select id="polarizationFilter"><option value="all">TE and TM</option><option value="quasi-TE">Quasi-TE</option><option value="quasi-TM">Quasi-TM</option></select>
-    </label>
+    </div>
     <label>Mode
       <select id="mode2d" disabled><option value="">No mode selected</option></select>
     </label>
@@ -44,7 +49,14 @@
       <select id="component"><option value="Ex">Electric, x</option><option value="Ey">Electric, y</option><option value="Ez">Electric, z</option><option value="Hx">Magnetic, x</option><option value="Hy">Magnetic, y</option><option value="Hz">Magnetic, z</option></select>
     </label>
   </div>
-  <p id="localization2d" class="hint" hidden></p>
+  <div id="localization2d" hidden>
+    <div class="mode-summary">
+      <span class="mode-index"><span>n<sub>eff</sub> = <strong id="selectedIndex2d"></strong></span><span data-info2d="neff"></span></span>
+      <span id="modeDescription2d"></span>
+      <span id="modeSplit2d" hidden></span>
+    </div>
+    <details class="parameter-help"><summary>Why this classification?</summary><p id="modeReason2d"></p></details>
+  </div>
   <div class="two-maps">
     <div class="two-geometry">
       <h2>Finite cross-section</h2>
@@ -61,5 +73,12 @@
   </div>
   <button id="dispersion2d" type="button" hidden>Calculate mode dispersion</button>
 </section>
-<section class="two-mode-results"><h2 id="modesTitle2d">Calculated modes</h2><div id="results2d" class="hint">No calculation yet.</div><div id="warnings2d" class="notice"></div><details class="parameter-help" data-vector><summary>Interpreting the results</summary><p id="solvedMesh" hidden></p><p>A small residual indicates that a mode satisfies the discretized equations. The mesh spacing and boundary position can still affect the result. Since modes can change order when the mesh changes, compare their field profiles to track the same mode.</p></details></section>
-</div></div><footer data-vector>Calculated with the <a href="https://github.com/jorpago2/waveguide-mode-solver">full-vector waveguide mode solver</a>.</footer><footer data-eim hidden>Effective index approximation with fundamental vertical slab modes and finite lateral transfer matrices.</footer></main><script type="module" src="finite2d.js?v=65"></script></body></html>
+<section class="two-mode-results">
+<div class="two-results-heading">
+  <h2 id="modesTitle2d">Calculated modes</h2>
+  <div id="columnHelp2d" hidden>
+    <span data-vector>Residual <span data-info2d="residual"></span></span>
+    <span data-eim hidden>Lateral parity <span data-info2d="parity"></span></span>
+  </div>
+</div><div id="results2d" class="hint">No calculation yet.</div><div id="warnings2d" class="notice"></div><details class="parameter-help" data-vector><summary>Interpreting the results</summary><p id="solvedMesh" hidden></p><p>A small residual indicates that a mode satisfies the discretized equations. The mesh spacing and boundary position can still affect the result. Since modes can change order when the mesh changes, compare their field profiles to track the same mode.</p></details></section>
+</div></div><footer data-vector>Calculated with the <a href="https://github.com/jorpago2/waveguide-mode-solver">full-vector waveguide mode solver</a>.</footer><footer data-eim hidden>Effective index approximation with fundamental vertical slab modes and finite lateral transfer matrices.</footer></main><script src="vendor/katex/katex.min.js"></script><script type="module" src="finite2d.js?v=66"></script></body></html>

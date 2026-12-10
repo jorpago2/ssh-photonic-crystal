@@ -8,8 +8,9 @@ import {
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
 import {mountPlotViewer} from "./plot-viewer.js?v=64";
+import {info,installHelp,setExample} from "./context-help.js?v=66";
 import {mountResultTabs} from "./result-tabs.js?v=64";
-import {mountScan} from "./scan-view.js?v=65";
+import {mountScan} from "./scan-view.js?v=66";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
@@ -48,6 +49,7 @@ const ranges = {
   f: ["ωΛ / (2πc)", 0.08, 0.85, 0.001],
   lambda: ["Wavelength  λ (nm)", 100, 40000, 1],
 };
+installHelp();
 mountResultTabs(false);
 const updateScan=mountScan($("planarScan"),applyScanPlanar,previewPlanar);
 mountPlotViewer(false);
@@ -152,13 +154,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=65");
+  const response = await fetch("finite2d.html?panel=66");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=65");
+  const module = await import("./finite2d.js?v=66");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -291,12 +293,13 @@ const isEdge = () => tab === "edge",
   isFiniteGuide = () => tab === "finite",
   hasCladding = () => tab !== "bulk",
   wave = () => period(p) / p.f;
-const metric = (l, v) =>
-  '<div class="metric"><span>' +
-  l +
-  "</span><b>" +
-  v +
-  "</b></div>";
+const metric = (label,value,topic) =>
+  '<div class="metric'+(topic==="neff"?" primary":"")+'"><span><span>'+label+'</span>'+
+  (topic?info(topic):"")+'</span><b>'+value+'</b></div>';
+const indexMetric = mode => metric("Effective index n<sub>eff</sub>",mode?fmt(mode.x/p.f):"—","neff");
+function explainIndex(mode){
+  if(mode?.x>0)setExample($("metrics"),"neff",`At λ = ${fmt(wave())} nm, this mode accumulates 2π of phase over ${fmt(period(p)/mode.x)} nm along y.`);
+}
 const math = (tex, displayMode = false) =>
   window.katex.renderToString(tex, { throwOnError: false, displayMode });
 const sw = (c, l, block = false) =>
@@ -395,19 +398,19 @@ function sync() {
   $("cells").value = cells;
   $("hold").value = hold;
   $("holdHint").textContent = hold === "f"
-    ? "The wavelength scales with the period so that Λ/λ stays constant."
-    : "Changing the period changes Λ/λ while the wavelength stays fixed.";
+    ? "Changing the period also changes the wavelength."
+    : "The wavelength stays fixed as the period changes.";
   const showEdgeHoldHint = isEdge() && Math.abs(p.nc - p.nl) < 1e-10;
   $("edgeHoldHint").hidden = !showEdgeHoldHint;
   $("edgeHoldHint").textContent = showEdgeHoldHint
-    ? "With matched cladding and fixed λ, d₂ and d₃, changing d₁ alters the penetration depth. The effective index stays constant as long as the edge mode exists."
+    ? (hold==="f"?"To vary d₁ at the same wavelength, select Vacuum wavelength.":"With matched cladding, varying d₁ alone changes penetration while the bound mode keeps its effective index.")
     : "";
   $("cladHint").textContent = !hasCladding()
     ? "The cladding index applies only to the waveguides."
     : p.linked
       ? "Uncheck to set an independent cladding index."
       : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
-  $("range").textContent = "Available wavelength range for this period"+(p.materials?" and these materials":"")+" is "+fmt(minLambda)+"–"+fmt(maxLambda)+" nm.";
+  $("range").textContent = "Wavelength range "+fmt(minLambda)+"–"+fmt(maxLambda)+" nm.";
   $("period").textContent = Number(period(p).toFixed(2)) + " nm";
   $("delta").textContent = Number((p.d2 / period(p)).toFixed(2));
   const sum = p.d1 + p.d3,
@@ -419,6 +422,9 @@ function sync() {
     el.disabled = limit <= 0;
   }
   const delta = (p.d3 - p.d1) / (4 * period(p));
+  const controls=document.querySelector(".layout aside");
+  setExample(controls,"dimer",`Here d₁ = ${fmt(p.d1)} nm and d₃ = ${fmt(p.d3)} nm, giving Δ/Λ = ${fmt(delta)}.`);
+  setExample(controls,"frequency",`For this structure, Λ = ${fmt(period(p))} nm and λ = ${fmt(wave())} nm, so Λ/λ = ${fmt(p.f)}.`);
   syncNumber($("dimer"), "dimer", delta);
   $("slideDelta").value = delta;
   document
@@ -456,9 +462,23 @@ function dimer(v, manual) {
 }
 $("dimer").onchange = (e) => dimer(readParameter(e.target), true);
 $("slideDelta").oninput = (e) => dimer(e.target.valueAsNumber);
+const toolbarIcon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+const downloadIcon=toolbarIcon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4");
+for(const button of document.querySelectorAll("[data-save]")){
+  button.title=button.getAttribute("aria-label");
+  button.innerHTML=downloadIcon;
+}
+$("csv").innerHTML=downloadIcon+"CSV";
+function updateZoomButton(){
+  const button=$("zoom");
+  button.title=zoom?"Show the full band diagram":"Zoom in on the selected frequency";
+  button.setAttribute("aria-label",button.title);
+  button.innerHTML=toolbarIcon("M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M7 10.5h7"+(zoom?"":"M10.5 7v7"));
+}
+updateZoomButton();
 $("zoom").onclick = () => {
   zoom = !zoom;
-  $("zoom").textContent = zoom ? "Full map" : "Zoom in";
+  updateZoomButton();
   projected();
 };
 function change(k, v, manual = false) {
@@ -946,7 +966,7 @@ function requestSweep() {
         if (e.data.id !== seq) return;
         sweep = e.data;
         if (!document.querySelector(".layout").hidden) projected();
-        $("status").textContent = "Up to date";
+        $("status").textContent = "";
         $("csv").disabled = false;
         $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
@@ -960,7 +980,7 @@ function requestSweep() {
       job.postMessage({id,p,min:period(p)/hi,max:Math.min(.9,period(p)/lo)});
     }, 90);
   }
-  $("status").textContent = sweep ? "Up to date" : "Updating map";
+  $("status").textContent = sweep ? "" : "Updating bands…";
   $("csv").disabled = !sweep;
 }
 function bulk() {
@@ -1030,13 +1050,20 @@ function bulk() {
     sw(V, "Odd") +
     "<br>Select a band edge to see its field. Even and odd refer to reflection about the centre of the unit cell.";
   $("metrics").innerHTML =
-    metric("Normalized frequency Λ/λ", fmt(p.f)) +
+    indexMetric(m) +
+    metric("Normalized frequency Λ/λ", fmt(p.f),"frequency") +
     metric("Vacuum wavelength", fmt(wave()) + " nm") +
-    metric("Selected n<sub>eff</sub>", m ? fmt(m.x / p.f) : "—") +
     metric(
       n ? "Zak phase of band " + n : "Zak phase",
-      n ? sp.bands[n - 1].zak : "—",
+      n ? sp.bands[n - 1].zak : "—","zak",
     );
+  explainIndex(m);
+  if(n){
+    const band=sp.bands[n-1],ends=[band.l,band.h];
+    const centre=ends.find(e=>e.k===0)?.parity,boundary=ends.find(e=>e.k===1)?.parity;
+    if(centre&&boundary&&["0","π"].includes(String(band.zak)))
+      setExample($("metrics"),"zak",`Band ${n} is ${centre} at the zone centre and ${boundary} at the boundary. Its Zak phase is ${band.zak}.`);
+  }
   $("results").innerHTML =
     table(
       [
@@ -1055,27 +1082,34 @@ function bulk() {
         [b.l, b.h].find((e) => e.k === 1)?.parity || "—",
         b.zak,
       ]),
+      n-1,
     ) +
     '<p class="hint">The table covers real, positive propagation constants. A band that extends outside this range is shown only in part. At a degeneracy, the individual Zak phases are undefined.</p>';
 }
-const table = (heads, rows) =>
+const table = (heads, rows,selected) =>
   "<table><thead><tr>" +
   heads.map((h) => "<th>" + h + "</th>").join("") +
   "</tr></thead><tbody>" +
   rows
-    .map((r) => "<tr>" + r.map((v) => "<td>" + v + "</td>").join("") + "</tr>")
+    .map((r,i) => (i===selected?'<tr class="selected" aria-current="true">':"<tr>") +
+      r.map((v,j) => '<td data-label="'+heads[j].replace(/^n<sub>eff<\/sub>$/,"Effective index").replace("n<sub>eff</sub>","index").replace("k<sub>y</sub>","β")+'">'+v+"</td>").join("") + "</tr>")
     .join("") +
   "</tbody></table>";
 function edge() {
   const m=ms[pick];
   $("metrics").innerHTML =
-    metric("Guided modes", ms.length) +
-    metric("Selected n<sub>eff</sub>", m ? fmt(m.x / p.f) : "—") +
-    metric("Cell factor  ζ", m ? fmt(m.factor) : "—") +
-    metric("Decay length / Λ", m ? fmt(m.depth) : "—");
+    indexMetric(m) +
+    metric("Cell ratio ζ", m ? fmt(m.factor) : "—","factor") +
+    metric("Decay length <span class='keep-unit'>ℓ/Λ</span>", m ? fmt(m.depth) : "—","depth") +
+    metric("Guided edge modes", ms.length);
+  if(m){
+    const sign=m.factor<0?"reverses sign":"keeps its sign";
+    setExample($("metrics"),"factor",`After one period, this field ${sign} and retains ${fmt(100*Math.abs(m.factor))}% of its amplitude. Its squared magnitude falls to ${fmt(100*m.factor*m.factor)}%.`);
+    setExample($("metrics"),"depth",`Here Λ = ${fmt(period(p))} nm. The amplitude decay length is ${fmt(m.depth)} periods, or ${fmt(m.depth*period(p))} nm.`);
+  }
   $("results").innerHTML = ms.length
     ? table(
-        ["Gap", "n<sub>eff</sub>", "k<sub>y</sub>Λ / 2π", "Cell factor", "Decay length (µm)"],
+        ["Gap", "n<sub>eff</sub>", "k<sub>y</sub>Λ / 2π", "Cell amplitude ratio ζ", "Decay length (µm)"],
         ms.map((v) => [
           v.order,
           fmt(v.x / p.f),
@@ -1083,6 +1117,7 @@ function edge() {
           fmt(v.factor),
           fmt((v.depth * period(p)) / 1000),
         ]),
+        pick,
       )
     : "No bound edge mode found at this frequency.";
 }
@@ -1180,8 +1215,11 @@ function drawField() {
 }
 function finiteView() {
   const m=modeData[pick];
-  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",finiteAll.filter(v=>v.kind==="edge-localized").length)+metric("Selected n<sub>eff</sub>",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
-  $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map(v=>[v===m?`<strong>${v.number} (selected)</strong>`:v.number,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
+  $("metrics").innerHTML=indexMetric(m)+metric("Field symmetry",m?m.parity:"—","parity")+
+    metric("Edge-localized modes",finiteAll.filter(v=>v.kind==="edge-localized").length,"localization")+
+    metric("Unit cells N",cells);
+  $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],
+    finiteAll.map(v=>[v===m?v.number+" (selected)":v.number,fmt(v.x/p.f),v.parity,v.kind]),finiteAll.indexOf(m)):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
   const m=modeData[pick];
@@ -1235,6 +1273,7 @@ function render(prepared) {
   requestSweep();
   projected();
   isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
+  if(hasCladding())explainIndex(modeData[pick]);
   drawField();
   document
     .querySelectorAll("[data-save]")
@@ -1392,7 +1431,7 @@ async function resumeProject(record){
   const params=view==="2d"&&!incompatible(guide)?paramsFor(guide):new URLSearchParams(record.source);
   if(["bulk","edge","finite"].includes(view)){
     zoom=settings.zoom;
-    $("zoom").textContent=zoom?"Full map":"Zoom in";
+    updateZoomButton();
     $("additionalAnalysis").open=settings.additional;
   }
   await openProjectView(view,params,record.chapter,record.experiment);

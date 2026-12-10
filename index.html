@@ -9,15 +9,16 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=63" />
+    <link rel="stylesheet" href="style.css?v=66" />
     <link rel="stylesheet" href="docs/documentation.css?v=62" />
-    <link rel="stylesheet" href="finite2d.css?v=54" />
+    <link rel="stylesheet" href="finite2d.css?v=66" />
     <link rel="stylesheet" href="design.css?v=54" />
     <link rel="stylesheet" href="projects.css?v=61" />
     <link rel="stylesheet" href="material-library.css?v=61" />
-    <link rel="stylesheet" href="scan.css?v=64" />
+    <link rel="stylesheet" href="scan.css?v=66" />
     <link rel="stylesheet" href="plot-viewer.css?v=64" />
     <link rel="stylesheet" href="result-tabs.css?v=64" />
+    <link rel="stylesheet" href="context-help.css?v=66" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -137,7 +138,7 @@
           <option value="reverse">Reversed dimerization</option>
           <option value="custom" disabled>Custom design</option>
         </select>
-        <h3>Polarization</h3>
+        <h3 data-help="polarization">Polarization</h3>
         <div class="segment" id="pol">
           <button data-pol="TE">TE (H<sub>x</sub>)</button
           ><button data-pol="TM">TM (E<sub>x</sub>)</button>
@@ -146,9 +147,8 @@
         <button type="button" id="assignMaterials">Choose materials</button>
         <p id="assignedMaterials" class="hint" hidden></p>
         <div id="materials"></div>
-        <label class="check" id="lock"
-          ><input id="linked" type="checkbox" />Match cladding to spacer</label
-        >
+        <div class="matched-control" data-help="matching"><label class="check" id="lock"
+          ><input id="linked" type="checkbox" />Match cladding to spacer</label></div>
         <div id="external"></div>
         <small id="cladHint"></small>
         </details>
@@ -160,8 +160,7 @@
           <input id="cells" type="number" min="1" max="40" step="1" value="9" />
         </div>
         <div class="control">
-          <label for="dimer">Δ / Λ at fixed period</label
-          ><input id="dimer" type="number" step="any" /><input
+          <div data-help="dimer"><label for="dimer">Δ / Λ at fixed period</label></div><input id="dimer" type="number" step="any" /><input
             id="slideDelta"
             type="range"
             aria-label="Dimerization at fixed period"
@@ -172,8 +171,8 @@
           <span>Period Λ <b id="period"></b></span
           ><span>d₂ / Λ <b id="delta"></b></span>
         </div>
-        <h3>Operating point</h3>
-        <label for="hold">Keep fixed as the geometry changes</label
+        <h3 data-help="frequency">Operating point</h3>
+        <label for="hold">Keep fixed</label
         ><select id="hold" aria-describedby="holdHint edgeHoldHint">
           <option value="f">Normalized frequency (Λ/λ)</option>
           <option value="lambda">Vacuum wavelength (λ)</option>
@@ -192,7 +191,6 @@
         <section class="geometry">
           <div class="row">
             <h1 id="geoTitle"></h1>
-            <span class="live" id="status" role="status">Calculating</span>
             <div class="legend" id="legend"></div>
           </div>
           <div id="stack"></div>
@@ -202,12 +200,13 @@
         <div class="plots">
           <section>
             <div class="row">
-              <h2>Projected bands</h2>
+              <h2 data-help="bands">Projected bands</h2>
               <div class="tools"><button class="link" id="zoom">Zoom in</button
               ><button class="save" data-save="project" aria-label="Download projected bands as SVG">SVG ↓</button></div>
             </div>
             <div id="project" class="graph"></div>
             <div class="plot-caption">
+              <span class="live" id="status" role="status"></span>
               <div class="legend" id="specKey"></div>
               <p class="hint">Select a frequency in the diagram. The dashed line marks your selection.</p>
             </div>
@@ -244,7 +243,7 @@
         <section class="bottom">
           <div class="row">
             <h2>Numerical results</h2>
-            <button id="csv">Download CSV ↓</button>
+            <button id="csv" aria-label="Download numerical results as CSV" title="Download numerical results as CSV">Download CSV</button>
           </div>
           <div id="results"></div>
         </section>
@@ -313,7 +312,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=65"></script>
+    <script type="module" src="app.js?v=66"></script>
   </body>
 </html>
 

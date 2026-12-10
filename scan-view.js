@@ -4,6 +4,7 @@ import {scanMap} from './scan-map.js?v=59';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
+import {info} from './context-help.js?v=66';
 import {showFieldTab} from './result-tabs.js?v=64';
 import {enlargePlot} from './plot-viewer.js?v=64';
 
@@ -104,7 +105,7 @@ export function mountScan(host,applyPoint,previewPlanar){
     <span data-s="current"></span>
     <button type="button" data-s="restart">Start a new sweep from this structure</button>
    </div>
-   <div class="scan-tools"><label>Plot<select data-s="metric"></select></label>
+   <div class="scan-tools"><div class="scan-quantity"><div><label for="${host.id}Metric">Plot</label><span data-s="metricHelp"></span></div><select id="${host.id}Metric" data-s="metric"></select></div>
     <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="svg">SVG ↓</button></div>
    <div class="scan-display">
     <div class="scan-graphics">
@@ -386,6 +387,9 @@ export function mountScan(host,applyPoint,previewPlanar){
  };
  function caption(){
    const key=ui.metric.value;
+   const topics={neff:'neff',beta:'beta',ng:'group',D:'dispersion',factor:'factor',depth:'depth',
+     fraction:vector?'localization2d':'localization',overlap:'overlap',lambda:'wavelength',f:'frequency'};
+   ui.metricHelp.innerHTML=topics[key]?info(topics[key]):'';
    const count=rows.filter(r=>Number.isFinite(r.neff)&&Number.isFinite(r[key])).length;
    if(map){
      ui.caption.textContent='Select a cell or use the two sliders. '+count+' of '+rows.length+' cells have a value for this quantity.'+

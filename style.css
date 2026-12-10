@@ -243,6 +243,7 @@ input[type="checkbox"] {
   gap: 6px;
   color: var(--fg);
 }
+.matched-control { display:flex; align-items:center; gap:2px; margin-block:8px; }
 .read {
   display: flex;
   justify-content: space-between;
@@ -386,10 +387,15 @@ section,
   margin-bottom: 14px;
   min-width: 0;
 }
+.layout main > section, .plots > section, .two-results > section {
+  border-color: color-mix(in srgb,var(--line) 66%,var(--paper));
+  border-radius: 8px;
+}
+.layout main > .bottom { container-type:inline-size; }
 .geometry { padding-block: 12px 0; }
-.geometry .row { margin-bottom: 5px; flex-wrap: wrap; }
+.geometry .row { margin-bottom: 8px; flex-wrap: wrap; }
 .geometry .legend { margin: 0 auto 0 10px; }
-.geometry .live { order: 1; }
+.geometry .expand-plot { margin-left:auto; }
 #edgeCriterion { margin-top: 9px; color: var(--muted); font-size: 13px; }
 #edgeCriterion summary { cursor: pointer; color: var(--accent); }
 #edgeCriterion p { margin: 6px 0 0; }
@@ -397,15 +403,7 @@ section,
   font-size: 12px;
   color: var(--muted);
 }
-.live:before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #139175;
-  margin-right: 6px;
-}
+.live:empty {display:none}
 [hidden] {
   display: none !important;
 }
@@ -432,10 +430,33 @@ section,
   flex-wrap: wrap;
   gap: 6px 10px;
 }
-.plots .tools { min-width: 0; max-width: 100%; }
-.plots .graph {
-  height: clamp(300px, min(34vw, 46vh, 100vh - 425px), 510px);
+.plots .tools { min-width: 0; max-width: 100%; gap:2px; }
+.plots .tools select { margin-right:6px; }
+.layout :is(.save,#zoom,#csv) {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  min-width:35px;
+  min-height:35px;
+  padding:0;
+  border:0;
+  border-radius:4px;
+  color:var(--accent);
+  background:transparent;
 }
+.layout :is(.save,#zoom,#csv):hover { background:var(--soft); }
+.layout :is(.save,#zoom,#csv) svg {
+  width:19px;
+  height:19px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.layout #csv {padding-inline:10px;font-size:14px;font-weight:600}
+.plots .graph { height: clamp(320px,min(34vw,45vh),510px); }
 .plots .graph svg { height: 100%; }
 .plots .empty {
   height: 100%;
@@ -457,25 +478,27 @@ section,
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin: 6px -18px 0;
-  padding: 8px 0;
+  padding: 12px 0;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
 }
 .metric {
   padding: 0 18px;
-  border-right: 1px solid var(--line);
   min-width: 0;
 }
-.metric:last-child {
-  border: 0;
-}
-.metric span {
-  display: block;
+.metric > span {
+  display: flex;
+  align-items: center;
+  min-height: 23px;
   font-size: 13px;
   color: var(--muted);
 }
+.metric sub { line-height:0; }
+.metric .keep-unit { white-space:nowrap; }
+.metric.primary b { color:var(--accent); font-weight:600; }
 .metric b {
+  display:block;
   font-size: 21px;
   font-weight: 500;
   letter-spacing: -0.4px;
@@ -541,6 +564,29 @@ th {
   padding: 9px 12px;
   border-bottom: 1px solid var(--line);
   text-align: right;
+}
+#results tr.selected {background:var(--soft);color:var(--fg)}
+#results tr.selected td:first-child {box-shadow:inset 3px 0 var(--accent);font-weight:600}
+#results tbody tr:last-child td {border-bottom:0}
+#results td,#results th {padding-block:11px}
+#results table {font-size:14px}
+@container (max-width:660px){
+  #results :is(table,tbody) {display:block}
+  #results thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #results tr {display:block;padding:6px 12px;border-bottom:1px solid var(--line)}
+  #results tr.selected {box-shadow:inset 3px 0 var(--accent);border-bottom-color:transparent}
+  #results tr.selected td:first-child {box-shadow:none}
+  #results td {
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding:5px 0;
+    border:0;
+    white-space:normal;
+    text-align:right;
+  }
+  #results td::before {content:attr(data-label);color:var(--muted);text-align:left}
+  #results td:first-child {font-weight:600}
 }
 th {
   background: var(--bg);
@@ -692,11 +738,10 @@ dialog p {
   }
   .metrics {
     grid-template-columns: 1fr 1fr;
-    row-gap: 12px;
+    row-gap: 14px;
   }
-  .metric:nth-child(even) {
-    border: 0;
-  }
+  .metric > span {line-height:1.4}
+  .metric b {font-size:20px}
   .live {
     font-size: 11px;
   }
@@ -722,8 +767,16 @@ dialog p {
   .geometry .legend { order: 2; width: 100%; margin: 0; }
 }
 @media (max-width: 600px) {
-  .geometry { padding-bottom: 0; }
-  .metrics { margin-inline: -10px; }
+  .geometry { padding-block: 7px 0; }
+  .metrics { margin-inline: -10px; row-gap:3px; }
+  .metric { display:grid; grid-row:span 2; grid-template-rows:subgrid; }
+  .metric:nth-child(n+3) { margin-top:10px; }
+  .field .row { align-items:center; gap:4px; }
+  .field .tools { display:contents; }
+  .field .row h2 { margin-right:auto; }
+  .field .tools select { order:1; flex:0 0 100%; margin:4px 0; }
+  .plots .row { gap:4px; }
+  .plots .graph { margin-inline:-5px; }
 }
 
 .hold-hint { margin: 6px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }

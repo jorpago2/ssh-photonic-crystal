@@ -35,7 +35,8 @@
 .scan-body .scan-run:hover {background:#104b77;color:white}
 .scan-output {margin-top:16px;border-top:1px solid var(--line)}
 .scan-tools {align-items:end}
-.scan-tools label {width:min(100%,345px);margin-right:auto}
+.scan-quantity {width:min(100%,345px);margin-right:auto}
+.scan-quantity > div {display:flex;align-items:center;margin-bottom:3px}
 .scan-display {margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,26%);gap:22px;align-items:start}
 .scan-display:has([data-s=figure][hidden]) {grid-template-columns:1fr}
 .scan-display [data-s=figure] svg {cursor:crosshair}
@@ -87,6 +88,6 @@
 }
 @container (max-width:520px) {
   .scan-type button {flex:1;padding:8px 4px}
-  .scan-tools label {width:100%}
+  .scan-quantity {width:100%}
   .scan-retained button {width:100%}
 }

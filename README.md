@@ -6,6 +6,8 @@ We follow the geometry and polarization convention of [H. da Silva et al., Excep
 
 On mobile, open the menu in the header to change models. Use **Structure**, **Bands**, **Field** and **Results** to switch between the 1D plots and tables. The 2D waveguide has the same controls except for **Bands**.
 
+Select the information icon beside a quantity to see its physical meaning and, where useful, its equation and an example evaluated for the current mode. The documentation link opens in a separate tab so the current calculation stays available. In a parameter sweep, the explanation beside **Plot** follows the selected quantity.
+
 The expand icon opens a full-screen copy of a model plot or sweep. Use **+**, **−** and **Fit** to change the scale. Drag or scroll to pan. Close the viewer to select another point on the live plot.
 
 ## Material library

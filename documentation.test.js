@@ -3,11 +3,21 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {chapters,chapterHTML} from './docs/documentation.js';
+import {topics,info} from './context-help.js';
 import {isolatedEdges} from './design-reference.js';
 
 // Use the browser bundle shipped with the site, including its supported macros.
 const context={};
 runInNewContext(readFileSync(new URL('./vendor/katex/katex.min.js',import.meta.url),'utf8'),context);
+
+test('contextual explanations have accessible controls, valid formulas and a documentation chapter',()=>{
+  for(const [key,[title,body,formula,note,chapter]] of Object.entries(topics)){
+    assert.ok(title&&body&&note,key);
+    assert.match(info(key),/aria-label="About /);
+    assert.ok(chapters.some(c=>c.id===chapter),key);
+    if(formula)context.katex.renderToString(formula,{throwOnError:true,displayMode:true});
+  }
+});
 
 test('all derivations typeset and link to existing chapters',()=>{
   const ids=new Set(chapters.map(c=>c.id));
