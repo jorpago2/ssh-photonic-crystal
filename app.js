@@ -78,14 +78,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=46");
+      const response = await fetch("finite2d.html?panel=47");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=46");
+      twoDModule = await import("./finite2d.js?v=47");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();

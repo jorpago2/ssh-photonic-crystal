@@ -5,7 +5,19 @@ const unresolved=()=>({kind:'undetermined',fraction:null,ratio:null,peaks:[],rea
 // the UI. Neither the finite field profile nor its polarization proves a gap.
 export function classifyLocalization(mode,xEdges,yEdges,width,height,n){
   if(!Number.isInteger(n)||n<1||!(width>0&&height>0))return unresolved();
-  const components=['Ex','Ey','Ez'].map(k=>mode.fields[k]);
+  const separable=mode.field&&mode.vertical;
+  if(!separable&&!mode.fields)return unresolved();
+  const components=separable?null:['Ex','Ey','Ez'].map(k=>mode.fields[k]);
+  const rows=[];
+  let verticalIntegral=0;
+  for(let j=0;j<yEdges.length-1;j++){
+    const dy=overlap(yEdges[j],yEdges[j+1],-height/2,height/2);
+    if(!dy)continue;
+    // The EIM field is a product. Its vertical intensity integral is the
+    // same for every column, so the 2D array need never be reconstructed.
+    if(separable)verticalIntegral+=mode.vertical[j]**2*dy;
+    else rows.push({j,dy});
+  }
   const cells=new Float64Array(n),period=width/n;
   let outer=0,center=0,coarse=false;
   // Integrate over the height once per column. Exact overlap lengths then
@@ -14,10 +26,8 @@ export function classifyLocalization(mode,xEdges,yEdges,width,height,n){
     const a=Math.max(xEdges[i],-width/2),b=Math.min(xEdges[i+1],width/2);
     if(b<=a)continue;
     if(b-a>period*(1+1e-10))coarse=true;
-    let column=0;
-    for(let j=0;j<yEdges.length-1;j++){
-      const dy=overlap(yEdges[j],yEdges[j+1],-height/2,height/2);
-      if(!dy)continue;
+    let column=separable?mode.field[i]**2*verticalIntegral:0;
+    for(const {j,dy} of rows){
       for(const field of components){
         const re=field.real[j][i],im=field.imaginary[j][i];
         column+=(re*re+im*im)*dy;

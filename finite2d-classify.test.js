@@ -49,3 +49,18 @@ test('nonuniform cells, partial height and imaginary fields use the actual overl
   const a=classifyLocalization(mode([0,2,0]),[-1,-.8,.4,1],y,2,1,5);
   assert.ok(Math.abs(a.fraction-.25)<1e-12);
 });
+
+test('separable EIM and explicitly sampled fields give the same localization',()=>{
+  const x=[-4,-3,-2,-1,0,1,2,3,4],y=[-2,-.25,.25,1,2];
+  const vertical=Float64Array.of(-.25,1,.5,20);
+  for(const field of [[0,4,-2,1,-1,2,-4,0],[0,1,3,-1,1,-3,1,0],[0,1,-1,4,4,-1,1,0]]){
+    const real=Array.from(vertical,v=>field.map(a=>a*v));
+    const zero=real.map(row=>row.map(()=>0)),absent={real:zero,imaginary:zero};
+    const full={fields:{Ex:absent,Ey:{real,imaginary:zero},Ez:absent}};
+    const expected=classifyLocalization(full,x,y,6,1,6);
+    assert.deepEqual(classifyLocalization({field:Float64Array.from(field),vertical},x,y,6,1,6),expected);
+  }
+  // A nonzero field entirely outside the waveguide height gives no evidence.
+  const outside={field:new Float64Array(8).fill(1),vertical:[0,0,0,1]};
+  assert.equal(classifyLocalization(outside,x,y,6,1,6).kind,'undetermined');
+});
