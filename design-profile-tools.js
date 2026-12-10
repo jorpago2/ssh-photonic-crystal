@@ -261,10 +261,10 @@ const algebraic={
     'We check whether the infinite field has finite power and whether the limiting crystal supports an extended Bloch wave at the same index.',
     'We then truncate the sequence and solve the finite waveguide. Only the infinite continuation can establish a bound state in the continuum here.'
   ],
-  fields:'<p class="wide hint">For u = 1 + m/m₀, the amplitude is u<sup>−p</sup> (1 + ln u)<sup>−q</sup>. The first dimer has m = 0. Set q = 0 for a pure power law.</p>'+
+  fields:'<p id="tailFormula" class="wide hint">For u = 1 + m/m₀, the amplitude is u<sup>−p</sup> (1 + ln u)<sup>−q</sup>. The first dimer has m = 0. Set q = 0 for a pure power law.</p>'+
     input('tailPower','Power-law exponent p',.001,20,1)+input('tailLog','Logarithmic exponent q',0,20,0)+
     input('tailOffset','Offset m₀ (dimers)',.001,10000,4)+limits('tail')+
-    '<p class="wide hint">At p = 0.5, changing q from 0 to 1 can restore finite power. The spacer limits apply to the entire sequence.</p>',
+    '<p id="tailLimit" class="wide hint">At p = 0.5, changing q from 0 to 1 can restore finite power. The spacer limits apply to the entire sequence.</p>',
   defaults:()=>({}),
   read:()=>({power:positive('tailPower'),logPower:value('tailLog'),offset:positive('tailOffset'),...bounds('tail')}),
   run:runAlgebraic,report:tailReport

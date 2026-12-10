@@ -98,24 +98,26 @@ function input(id, label, min, max, step = 'any', initial = '') {
 }
 
 export const waveguideFields = `
-  <div class="design-controls">
+  <div data-part="operating" class="design-tool">
     <label>Polarization<select id="labPol" title="The field plot shows the x component of the magnetic field for TE and of the electric field for TM."><option value="TE">TE</option><option value="TM">TM</option></select></label>
     ${input('labLambda','Wavelength λ (nm)',1)}
+  </div>
+  <div data-part="count" class="design-tool">
     ${input('labN','Number of cells N',1,40,1)}
   </div>
-  <h3>Refractive indices</h3>
+  <div data-part="materials"><h3>Refractive indices</h3>
   <div class="design-controls">
     ${input('labNh','Film n<sub>h</sub>',1,4.2)}
     ${input('labNl','Spacer n<sub>ℓ</sub>',1,4.2)}
     ${input('labNc','Cladding n<sub>c</sub>',1,4.2)}
   </div>
-  <label class="design-check"><input id="labLinked" type="checkbox">Match cladding to spacer</label>
-  <div id="uniformLayers"><h3>Layer thicknesses (nm)</h3>
+  <label class="design-check"><input id="labLinked" type="checkbox">Match cladding to spacer</label></div>
+  <div data-part="layers"><div id="uniformLayers"><h3>Layer thicknesses (nm)</h3>
   <div class="design-controls">
     ${input('labD1','Intercell spacer d<sub>1</sub>',10,800)}
     ${input('labD2','Film d<sub>2</sub>',10,600)}
     ${input('labD3','Intracell gap d<sub>3</sub>',10,800)}
-  </div></div><div id="savedLayers" hidden></div>`;
+  </div></div><div id="savedLayers" hidden></div></div>`;
 
 const sweep = input('labStart','Start wavelength (nm)',1) + input('labEnd','End wavelength (nm)',1)
   + input('labPoints','Wavelength samples',9,201,1,41);
@@ -187,7 +189,7 @@ export function updateDefaults(task, {p,n,lambda}) {
   };
   for (const [id,v] of Object.entries(defaults)) {
     const el = $(id);
-    if (!el || el.dataset.edited) continue;
+    if (!el || el.dataset.edited || el.dataset.confirmed) continue;
     if (Array.isArray(v)) setParameterList(el,v);
     else setParameter(el,v);
   }
@@ -228,9 +230,9 @@ export function refreshOptions(task,{n,lambda}) {
     $('scaleHelp').hidden=!fit;
     visible('labBand',across);
     $('bandHelp').textContent = !across
-      ? `At ${fmt(lambda)} nm, we minimize the absolute difference from the target. You can change this wavelength in step 1.`
+      ? `At ${fmt(lambda)} nm, we minimize the absolute difference from the target.`
       : !(band>0 && band<2*lambda) ? 'Enter a positive bandwidth that keeps both wavelengths positive.'
-      : `The band extends from ${fmt(lambda-band/2)} to ${fmt(lambda+band/2)} nm, centred on ${fmt(lambda)} nm from step 1. We minimize the root-mean-square difference from the same target across the band.`;
+      : `The band extends from ${fmt(lambda-band/2)} to ${fmt(lambda+band/2)} nm, centred on ${fmt(lambda)} nm. We minimize the root-mean-square difference from the same target across the band.`;
   }
 }
 

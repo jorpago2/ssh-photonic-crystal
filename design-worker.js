@@ -1,4 +1,5 @@
-import {tools} from './design-tools.js?v=34';
+import {edgeStart} from './design-edge-start.js?v=35';
+import {tools} from './design-tools.js?v=35';
 import {modes} from './design-engine.js?v=34';
 import {referenceFor} from './design-reference.js?v=1';
 import {runWorkflow} from './design-workflow.js?v=34';
@@ -7,7 +8,9 @@ import {projectedRows} from './projected.js?v=1';
 
 onmessage=({data})=>{
   try {
-    if (data.task==='list') {
+    if (data.task==='edgeList') {
+      postMessage(edgeStart(data.options));
+    } else if (data.task==='list') {
       const {p,stack,lambda}=data;
       const modelReference=stack[0].kind==='coating'
         ?{type:'coated',list:[],p,matched:false,periodic:false}

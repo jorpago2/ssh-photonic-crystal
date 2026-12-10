@@ -13,10 +13,11 @@ const N=()=>range(value('minCells'),value('maxCells'));
 const spacers=()=>range(value('minSpace'),value('maxSpace'));
 const limits=({p})=>({minSpace:Math.max(10,p.d1*.4),maxSpace:Math.min(800,Math.max(p.d1*1.6,p.d3*.94))});
 const requireEdge=o=>{
- if(!o.estimate)throw Error('Choose a finite mode in a gap with an isolated edge solution. Check the spacer and cladding indices in step 1.');
+ if(!o.estimate)throw Error('Select a gap with an isolated edge mode. Check the spacer and cladding indices if none is available.');
  return o.estimate.order;
 };
-const carry=(o,p,n,pair)=>pairedDesign(p,o.lambda,n,pair,o.selected.level%2===1)??{noDesign:true};
+const useEvenMode=o=>o.even??(o.selected.level%2===1);
+const carry=(o,p,n,pair)=>pairedDesign(p,o.lambda,n,pair,useEvenMode(o))??{noDesign:true};
 const pairTable=r=>table(['Mode','Effective index','Shift from one edge'],[
  ['Isolated edge',fmt(r.isolated),'—'],['Symmetric',fmt(r.S),fmt(r.S-r.isolated)],['Antisymmetric',fmt(r.A),fmt(r.A-r.isolated)]]);
 const absent='<section><h2>No resolved edge pair</h2><p>Both guided branches must remain in the reference gap. Try a different cell count, spacing range or wavelength. Splittings at or below 10⁻¹² cannot be used to calculate a coupling length here.</p></section>';
@@ -146,7 +147,7 @@ function depth(p,ratio,units){
  return units==='cells'?cells:cells*period(p)/1000;
 }
 function penetration(o){
- const order=requireEdge(o),[a,b]=o.widths,even=o.selected.level%2===1;
+ const order=requireEdge(o),[a,b]=o.widths,even=useEvenMode(o);
  if(o.n<4)throw Error('Use at least four cells to measure decay from the first two dimers before the centre.');
  function trial(d,finite){
   const p={...o.p,d1:d},e=edgeAt(p,o.lambda,order);

@@ -182,7 +182,7 @@ export const tools={family:{
  'We adjust each dimer and its internal spacings to balance spectral and field errors. We check the resulting guides against the target and against each other.'],
  fields:'<label class="wide">Reference response<select id="familyRef"><option value="isolated">Isolated edge of the starting dimer</option><option value="finite">Selected starting finite mode</option><option value="specified">Specified constant targets</option></select></label>'+
  input('familyN','Target effective index',1,5,2.62)+input('familyD','Target D [fs/(nm cm)]',null,null,-17)+input('familyBand','Full bandwidth (nm), zero for one wavelength',0,null,0)+
- '<label class="wide">Profiles<textarea id="familyList" rows="4" required></textarea></label><p class="wide hint">Use edge or inside for an exponential peak, gaussian for a rounded peak, or super for a fourth-order super-Gaussian. At a boundary the structure contains just one side of the requested peak.</p>'+
+ '<label class="wide">Profiles<textarea id="familyList" rows="4" required></textarea></label><p id="familyHelp" class="wide hint">Use edge or inside for an exponential peak, gaussian for a rounded peak, or super for a fourth-order super-Gaussian. At a boundary the structure contains just one side of the requested peak.</p>'+
  input('familyMin','Minimum spacer (nm)',.01,null,10)+input('familyMax','Maximum spacer (nm)',.01,null,800)+
  input('familyRadius','Allowed dimer adjustment (±%)',0,40,35)+input('familyTolA','Amplitude RMS tolerance',1e-6,1,.12)+
  input('familyTolN','Index tolerance',1e-9,1,.005)+input('familyTolD','D tolerance [fs/(nm cm)]',1e-6,null,2),
