@@ -121,7 +121,7 @@ async function show2d(sourceHash = location.hash) {
 $("open2d").onclick = () => show2d();
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=3");
+    if (!designModule) designModule = await import("./design.js?v=4");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     $("designView").querySelectorAll("[data-return]").forEach(button => {
