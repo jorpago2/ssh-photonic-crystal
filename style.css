@@ -515,6 +515,9 @@ dialog p {
   }
 }
 @media (max-width: 600px) {
+  .edge-explanation p {
+    font-size: 14px;
+  }
   section {
     padding: 12px 10px;
   }
