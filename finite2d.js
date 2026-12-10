@@ -1,0 +1,74 @@
+import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=6';
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.hash.slice(1));
+const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
+let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);one.pol=q.get('pol')==='TM'?'TM':'TE';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
+const initialN=Math.min(6,Math.max(1,get('cells',5)));
+for(const k of ['nh','nl','nc'])$(k).value=one[k];for(const k of ['d1','d2','d3'])$(k).value=one[k]/1000;
+$('n').value=initialN;$('lambda').value=+(period(one)/one.f/1000).toFixed(4);
+const spec=spectrum(one,one.f), edges=finiteModes(one,one.f,initialN).map(m=>classifyFiniteMode(one,one.f,initialN,m,spec)).filter(m=>m.kind==='edge-localized');
+const modeIndex=Math.min(edges.length-1,Math.max(0,parseInt(q.get('mode'))||0));
+$('target').value=+(edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2).toFixed(4);
+$('oneDReference').textContent=edges.length
+ ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>(m.x/one.f).toFixed(4)+' ('+m.parity+')').join(', ')+'. The 1D value seeds the 2D search; it does not identify a corresponding 2D mode.'
+ : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
+if(get('cells',5)>6) $('oneDReference').textContent+=' The cell count was reduced to 6 for the 2D solver.';
+$('back').href='index.html'+(location.hash||'#view=finite');
+const fields=['n','height','lambda','padding','d1','d2','d3','nh','nl','nc','grid','count','target'];
+for (const id of fields) if (!['n','grid','count'].includes(id)) $(id).step='any';
+let worker=null, solved=null, result=null;
+const vals=()=>Object.fromEntries(fields.map(k=>[k,Number($(k).value)]));
+function makeConfig(v){
+ for(const k of fields){const el=$(k);if(!el.checkValidity()||!Number.isFinite(v[k]))throw Error('Check '+k+' and its allowed range.');}
+ if(!Number.isInteger(v.n)||!Number.isInteger(v.grid)||!Number.isInteger(v.count))throw Error('Cell count, resolution and mode count must be integers.');
+ if(v.nh<=v.nl)throw Error('Film index must exceed spacer index.');
+ if(v.nc>=v.nh)throw Error('The cladding index must be below the film index for this guided-mode search.');
+ const L=v.d1+2*v.d2+v.d3,width=v.n*L,height=v.height,segments=[];
+ for(let i=0;i<v.n;i++)for(const [len,index] of [[v.d1/2,v.nl],[v.d2,v.nh],[v.d3,v.nl],[v.d2,v.nh],[v.d1/2,v.nl]]){
+   if(segments.length&&segments.at(-1).index===index)segments.at(-1).len+=len;else segments.push({len,index});
+ }
+ let x=-width/2;const regions=[];
+ for(const seg of segments){let left=Math.max(-width/2,x),right=Math.min(width/2,x+seg.len);x+=seg.len;if(Math.abs(seg.index-v.nc)<1e-10)continue;
+   regions.push({name:'Layer '+(regions.length+1),material:'custom',index:seg.index,vertices:[{xUm:left,yUm:-height/2},{xUm:right,yUm:-height/2},{xUm:right,yUm:height/2},{xUm:left,yUm:height/2}]});
+ }
+ if(regions.length>12)throw Error('This solver supports at most 12 material regions. With different spacer and cladding indices, use at most 2 cells; with matching indices, use at most 6.');
+ return {geometry:'polygon',wavelengthUm:v.lambda,widthUm:width,heightUm:height,coreIndex:v.nh,claddingIndex:v.nc,paddingUm:v.padding,gridResolution:v.grid,modeCount:v.count,polygonRegions:regions,meshBias:0,autoMeshBias:false,boundary:'hard',targetEffectiveIndex:v.target};
+}
+const el=(tag,attrs={})=>{const x=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);return x};
+function frame(v) {
+ const c=makeConfig(v), pad=v.padding, w=c.widthUm+2*pad, h=v.height+2*pad;
+ const scale=500/w, H=h*scale;
+ const svg=el('svg',{viewBox:`-70 -20 590 ${H+75}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
+ svg.append(el('rect',{x:0,y:0,width:500,height:H,fill:'#e8e2f2'}));
+ for(const r of c.polygonRegions){const v0=r.vertices[0],v2=r.vertices[2];svg.append(el('rect',{x:(v0.xUm+w/2)*scale,y:(h/2-v2.yUm)*scale,width:(v2.xUm-v0.xUm)*scale,height:v.height*scale,fill:Math.abs(r.index-v.nh)<1e-8?'#2e608d':'#b5d3e6'}));}
+ svg.append(el('rect',{x:pad*scale,y:pad*scale,width:c.widthUm*scale,height:v.height*scale,fill:'none',stroke:'#9d3f27','stroke-width':1}));
+ const text=(x,y,label,size=11,anchor='middle')=>{let t=el('text',{x,y,'text-anchor':anchor,fill:'#203040','font-size':size});t.textContent=label;svg.append(t)};
+ svg.append(el('rect',{x:0,y:0,width:500,height:H,fill:'none',stroke:'#203040','stroke-width':1}));
+ for(const frac of [0,.5,1]){
+  const xx=frac*500, yy=frac*H;
+  svg.append(el('path',{d:`M${xx} ${H}v4 M-4 ${yy}h4`,stroke:'#203040'}));
+  text(xx,H+18,((frac-.5)*w).toFixed(2),15);text(-7,yy+5,((.5-frac)*h).toFixed(2),15,'end');
+ }
+ text(250,H+38,'z (µm)',17);text(-52,H/2-18,'x (µm)',15);
+ return {svg,config:c,w,h,s:scale,H};
+}
+function geometry(){try{const {svg}=frame(vals());$('geometry2d').replaceChildren(svg);$('limits').textContent='';}catch(e){$('geometry2d').textContent='Check the parameters to display the cross-section.';$('limits').textContent=e.message;}}
+function show(){if(!result?.modes.length)return;const m=result.modes[Number($('mode2d').value)],c=$('component').value;const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'},field=m.fields[map[c]].real, x=result.xEdgesUm,y=result.yEdgesUm, max=Math.max(...field.flat().map(Math.abs))||1;const v=solved, f=frame(v), svg=f.svg;
+ // Draw the sampled real component on the actual finite-difference cells.
+ const group=el('g');for(let j=0;j<y.length-1;j++)for(let i=0;i<x.length-1;i++){let t=Math.max(-1,Math.min(1,field[j][i]/max)),k=Math.round(255*(1-Math.abs(t))),strong=Math.round(255-65*Math.abs(t)),color=t>=0?`rgb(${strong},${k},${k})`:`rgb(${k},${k},${strong})`;group.append(el('rect',{x:(x[i]+f.w/2)*f.s,y:(f.h/2-y[j+1])*f.s,width:(x[i+1]-x[i])*f.s+.15,height:(y[j+1]-y[j])*f.s+.15,fill:color}));}
+ svg.insertBefore(group,svg.children[1]);
+ // Repaint the material boundaries, without obscuring the field.
+ while(svg.children.length>0&&svg.children[2]?.tagName==='rect'&&svg.children[2].getAttribute('fill')!=='none')svg.removeChild(svg.children[2]);
+ for(const r of f.config.polygonRegions){const a=r.vertices[0],b=r.vertices[2];svg.append(el('rect',{x:(a.xUm+f.w/2)*f.s,y:(f.h/2-b.yUm)*f.s,width:(b.xUm-a.xUm)*f.s,height:(b.yUm-a.yUm)*f.s,fill:'none',stroke:'#273e51','stroke-width':.8}));}
+ $('map2d').className='';$('map2d').replaceChildren(svg);$('mapNote').textContent=`Real ${c}, normalized to its maximum absolute value. Red and blue have opposite signs. Physical aspect ratio is preserved. The solver coordinates are mapped to the 1D convention: solver x → z, solver y → x, propagation z → y.`;
+}
+function showResults(){let modes=result.modes;$('mode2d').innerHTML='';for(let i=0;i<modes.length;i++){const m=modes[i],opt=document.createElement('option');opt.value=i;opt.textContent=`Mode ${i+1} · nₑff ${m.neff.toFixed(5)}`;$('mode2d').append(opt)}$('mode2d').disabled=!modes.length;
+ const table=document.createElement('table'),head=document.createElement('tr');for(const t of ['Mode','nₑff','Polarization*','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
+ modes.forEach((m,i)=>{let tr=document.createElement('tr');for(let t of [i+1,m.neff.toFixed(6),m.polarization,m.residual.toExponential(2)]){let td=document.createElement('td');td.textContent=t;tr.append(td)}table.append(tr)});$('results2d').replaceChildren(table);let note=document.createElement('p');note.className='hint';note.textContent='* Polarization labels follow the original solver axes and describe the dominant transverse electric component. Results are modes near the target; localization and topology are not classified automatically.';$('results2d').append(note);$('warnings2d').textContent=result.warnings.join('\n')||'No solver warnings.';if(modes.length)show();else{$('map2d').className='map-placeholder';$('map2d').textContent='No modes returned. Review the warnings and search target.';}}
+ $('solve2d').onclick=()=>{try{const v=vals(),config=makeConfig(v);if(worker)worker.terminate();worker=new Worker('finite2d-worker.js?v=1',{type:'module'});solved=v;result=null;$('solve2d').disabled=true;$('cancel2d').disabled=false;$('status2d').className='';$('status2d').textContent='Solving in this browser…';$('warnings2d').textContent='';$('results2d').textContent='Calculating…';$('mode2d').disabled=true;
+ worker.onmessage=({data})=>{worker.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;if(data.error){$('status2d').textContent='Calculation failed.';$('warnings2d').textContent=data.error;$('results2d').textContent='No result.';return;}result=data.result;$('status2d').textContent=`Completed with ${result.backend} · ${result.nx} × ${result.ny} cells · Δz ≈ ${result.dxUm.toFixed(3)} µm, Δx ≈ ${result.dyUm.toFixed(3)} µm`;showResults();if(JSON.stringify(vals())!==JSON.stringify(solved)){$('status2d').textContent+=' · Parameters changed; solve again.';$('status2d').className='stale';}};worker.onerror=e=>{$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Worker failed: '+e.message;worker?.terminate();worker=null;};worker.postMessage(config);
+ }catch(e){$('limits').textContent=e.message;}};
+$('cancel2d').onclick=()=>{worker?.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Calculation cancelled.';$('results2d').textContent='No result.';};
+for(const id of fields)$(id).addEventListener('change',()=>{geometry();if(result){$('status2d').textContent='Parameters changed. Solve again to update the results.';$('status2d').className='stale';}});
+$('mode2d').onchange=show;$('component').onchange=show;geometry();
+
+

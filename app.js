@@ -56,6 +56,7 @@ let p = { ...defaults },
   key = "",
   timer;
 const url = new URLSearchParams(location.hash.slice(1));
+$("open2d").onclick = () => { location.href = "finite2d.html" + location.hash; };
 for (const k in defaults)
   if (url.has(k)) {
     const v = url.get(k);
