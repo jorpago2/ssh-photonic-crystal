@@ -8,7 +8,7 @@
       content="Explore Bloch bands, Zak phase and guided edge modes of an SSH multilayer with a transfer-matrix solver."
     />
     <title>SSH photonic crystal · Jorge Parra Gómez</title>
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=3" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -54,6 +54,10 @@
         <small id="cladHint"></small>
         <h3>Layer thicknesses <span>nm</span></h3>
         <div id="dims"></div>
+        <div class="control" id="finiteControls" hidden>
+          <label for="cells">Number of unit cells N</label>
+          <input id="cells" type="number" min="1" max="12" step="1" value="5" />
+        </div>
         <div class="control">
           <label for="dimer">Δ / Λ at fixed period</label
           ><input id="dimer" type="number" step="any" /><input
@@ -84,7 +88,8 @@
         </div>
         <nav aria-label="Crystal model">
           <button data-tab="bulk">Infinite crystal</button
-          ><button data-tab="edge">Semi-infinite guide</button>
+          ><button data-tab="edge">Semi-infinite guide</button
+          ><button data-tab="finite">Finite guide</button>
         </nav>
         <section class="geometry">
           <div class="row">
@@ -209,6 +214,8 @@
         the same axes on both sides, using exp(−iωt).
       </p>
       <h3>Try changing the spacer</h3>
+      <h3>Finite guide</h3>
+      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
       <p>
         Choose the semi-infinite guide, keep the vacuum wavelength fixed and
         vary d₁ with matched cladding. Watch the mode index and penetration
@@ -225,6 +232,6 @@
         calculations run locally in your browser.
       </p>
     </dialog>
-    <script type="module" src="app.js?v=2"></script>
+    <script type="module" src="app.js?v=3"></script>
   </body>
 </html>

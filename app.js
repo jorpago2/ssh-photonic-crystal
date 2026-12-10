@@ -8,7 +8,10 @@ import {
   match,
   tau,
   weight,
-} from "./physics.js";
+  finiteModes,
+  finiteResidual,
+  finiteProfile,
+} from "./physics.js?v=3";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#00846d",
@@ -61,10 +64,14 @@ for (const k in defaults)
 if (p.nh <= p.nl) p = { ...defaults };
 if (p.linked) p.nc = p.nl;
 if (url.get("view") === "edge") tab = "edge";
+if (url.get("view") === "finite") tab = "finite";
+let cells = Math.min(12, Math.max(1, parseInt(url.get("cells")) || 5));
 if (url.get("hold") === "lambda") hold = "lambda";
 pick = Math.max(0, parseInt(url.get("mode")) || 0);
 if (location.hash) $("preset").value = "custom";
 const isEdge = () => tab === "edge",
+  isFiniteGuide = () => tab === "finite",
+  hasCladding = () => tab !== "bulk",
   wave = () => period(p) / p.f;
 const metric = (l, v) =>
   '<div class="metric"><span>' +
@@ -120,19 +127,21 @@ function sync() {
     $("n" + k).value = num(v);
     $("r" + k).value = v;
     for (const t of ["n", "r"])
-      $(t + k).disabled = k === "nc" && (p.linked || !isEdge());
+      $(t + k).disabled = k === "nc" && (p.linked || !hasCladding());
   }
   $("rlambda").min = period(p) / 0.85;
   $("rlambda").max = period(p) / 0.08;
   $("rlambda").step = "any";
   $("linked").checked = p.linked;
-  $("linked").disabled = !isEdge();
+  $("linked").disabled = !hasCladding();
+  $("finiteControls").hidden = !isFiniteGuide();
+  $("cells").value = cells;
   $("hold").value = hold;
-  $("cladHint").textContent = !isEdge()
+  $("cladHint").textContent = !hasCladding()
     ? "The infinite crystal has no cladding. Switch to the semi-infinite guide to set it."
     : p.linked
       ? "Uncheck to set an independent cladding index."
-      : "The cladding occupies z < 0.";
+      : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
   $("range").textContent =
     "Frequency range 0.08–0.85. Changing either value updates the other.";
   $("period").textContent = fmt(period(p)) + " nm";
@@ -152,9 +161,14 @@ function sync() {
   document
     .querySelectorAll("[data-tab]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab));
-  const u = new URLSearchParams({ ...p, view: tab, hold, mode: pick });
+  const u = new URLSearchParams({ ...p, view: tab, hold, mode: pick, cells });
   history.replaceState(null, "", "#" + u);
 }
+$("cells").onchange = (e) => {
+  const n = Number(e.target.value);
+  if (!Number.isInteger(n) || n < 1 || n > 12) { e.target.value = cells; return; }
+  cells = n; pick = 0; render();
+};
 function dimer(v) {
   const L = period(p),
     mid = (p.d1 + p.d3) / 2,
@@ -359,6 +373,24 @@ const svg = (w, h, s, label, click = false) =>
   s +
   "</svg>";
 function stack() {
+  if (isFiniteGuide()) {
+    const w = Math.max(300, $("stack").clientWidth), L = period(p),
+      left = 55, right = w - 55, u = (right-left)/cells,
+      a = p.d1/(2*L), b = p.d2/L;
+    let s = rect(9,32,w-18,36,"#e8e2f2") + rect(left,32,right-left,36,silica);
+    for(let i=0;i<cells;i++){
+      for(const q of [a,1-a-b]) s+=rect(left+(i+q)*u,32,b*u,36,film);
+      s+=line(left+i*u,27,left+i*u,72,K,1,"3 3");
+    }
+    s+=line(left,27,left,72,R,1.3)+line(right,27,right,72,R,1.3);
+    s+=txt(left/2,54,"Clad.",K,"middle",11)+txt((right+w)/2,54,"Clad.",K,"middle",11);
+    s+=txt((left+right)/2,18,cells+" cells · Λ = "+fmt(L)+" nm",K,"middle",12);
+    s+=txt(left,87,"z = −NΛ/2",K,"middle",11)+txt(right,87,"z = +NΛ/2",K,"middle",11);
+    $("stack").innerHTML=svg(w,96,s,"Finite multilayer with cladding on both sides");
+    $("geoTitle").textContent="Finite multilayer";
+    $("legend").innerHTML=sw(film,"Film  nₕ = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer  nℓ = "+fmt(p.nl),true)+sw("#c5b7df","Cladding = "+fmt(p.nc),true)+"<span>Propagation along y · Layers along z</span>";
+    return;
+  }
   const w = Math.max(300, $("stack").clientWidth),
     L = period(p),
     edge = isEdge(),
@@ -537,7 +569,7 @@ function projected() {
   }
   const { rows, max } = sweep,
     dy = max / rows.length,
-    xmax = Math.max(p.nh, isEdge() ? p.nc : 0) * max;
+    xmax = Math.max(p.nh, hasCladding() ? p.nc : 0) * max;
   const focus = modeData[pick]?.x ?? (p.f * (p.nl + p.nh)) / 2,
     dx = Math.max(0.035, p.f * 0.21),
     dyZoom = Math.max(0.035, p.f * 0.12);
@@ -576,6 +608,7 @@ function projected() {
       }
       s += line(l, Y(p.f), r, Y(p.f), K, 1.35, "5 4");
       if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
+      else if (isFiniteGuide()) for (const m of modeData) s += dot(X(m.x),Y(p.f),m.parity==="even"?G:V,4);
       else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
       return s;
     },
@@ -599,7 +632,7 @@ function projected() {
     (isEdge()
       ? sw(R, "Guided edge modes") +
         (p.nc !== p.nl ? sw(V, "Cladding light line") : "")
-      : "");
+      : isFiniteGuide() ? sw(G,"Finite even modes") + sw(V,"Finite odd modes") : "");
 }
 function requestSweep() {
   const next = [p.d1, p.d2, p.d3, p.nl, p.nh, p.nc, p.pol].join("/");
@@ -611,7 +644,7 @@ function requestSweep() {
     clearTimeout(timer);
     job?.terminate();
     timer = setTimeout(() => {
-      job = new Worker("./sweep.js", { type: "module" });
+      job = new Worker("./sweep.js?v=3", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;
@@ -821,6 +854,7 @@ function edge() {
     : "No bound edge mode found at this frequency.";
 }
 function drawField() {
+  if (isFiniteGuide()) return drawFiniteField();
   const m = modeData[pick],
     edge = isEdge(),
     name = p.pol === "TE" ? "Hₓ" : "Eₓ";
@@ -911,11 +945,50 @@ function drawField() {
         ? "At the zone boundary the field reverses sign each period while remaining continuous."
         : "At the zone centre the field repeats with the same sign each period.");
 }
+function finiteView() {
+  $("edgeExplanation").hidden = true;
+  $("rightTitle").textContent = "Finite guided-mode condition";
+  const m=modeData[pick];
+  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Guided modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
+  const lo=p.nc+1e-8, hi=p.nh-1e-8;
+  if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";return;}
+  chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Boundary mismatch",(X,Y,l,r)=>{
+    let s=line(l,Y(0),r,Y(0),"#adb6be");
+    for(const [parity,c] of [["even",G],["odd",V]]) {
+      const points=Array.from({length:501},(_,i)=>{const n=lo+(hi-lo)*i/500; return [X(n),Y(finiteResidual(p,p.f,n*p.f,cells,parity))]});
+      s+=path(points,c,2);
+    }
+    for(const v of modeData)s+=dot(X(v.x/p.f),Y(0),v.parity==="even"?G:V,4);
+    return s;
+  });
+  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero satisfies the field boundary condition at the cladding. Select a mode below to inspect its field.";
+  $("results").innerHTML=modeData.length?table(["Mode","nₑff","Symmetry"],modeData.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity])):"No guided modes found at this frequency.";
+}
+function drawFiniteField() {
+  const m=modeData[pick], name=p.pol==="TE"?"Hₓ":"Eₓ", L=period(p), a=p.d1/(2*L),b=p.d2/L;
+  $("fieldTitle").textContent="Finite guided-mode field";
+  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' · '+v.parity+' · nₑff '+fmt(v.x/p.f)+'</option>').join("");
+  $("mode").hidden=!m; $("mode").value=pick;
+  field=m?finiteProfile(p,p.f,cells,m):[];
+  if(!m){$("field").innerHTML='<div class="empty">No guided field at the selected frequency.</div>';$("fieldText").textContent="";return;}
+  const left=-cells/2, right=cells/2;
+  chart("field",left-1.5,right+1.5,-1.15,1.15,"Transverse position z / Λ","Normalized "+name,(X,Y,l,r,t,h)=>{
+    let s=rect(l,t,X(left)-l,h-t,"#f1edf6")+rect(X(right),t,r-X(right),h-t,"#f1edf6");
+    for(let i=0;i<cells;i++){
+      const start=left+i;
+      for(const q of [a,1-a-b])s+=rect(X(start+q),t,X(start+q+b)-X(start+q),h-t,"#d7e7f4");
+      s+=line(X(start),t,X(start),h,"#657385",1,"5 4");
+    }
+    s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
+    return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
+  },{h:265});
+  $("fieldText").textContent="The coloured layers show all "+cells+" cells. The field decays into the cladding at both ends. Parity is measured about the centre z = 0.";
+}
 function render() {
   $("error").textContent = "";
   sp = spectrum(p, p.f);
   ms = edges(p, p.f, sp);
-  modeData = isEdge()
+  modeData = isFiniteGuide() ? finiteModes(p,p.f,cells) : isEdge()
     ? ms
     : sp.bands.flatMap((b, i) =>
         [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
@@ -925,7 +998,7 @@ function render() {
   stack();
   requestSweep();
   projected();
-  isEdge() ? edge() : bulk();
+  isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
   drawField();
   document
     .querySelectorAll("[data-save]")
@@ -971,6 +1044,7 @@ $("csv").onclick = () => {
       ["gap", "neff", "cell_factor", "depth_periods"],
       ...ms.map((m) => [m.order, m.x / p.f, m.factor, m.depth]),
     );
+  if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity"],...modeData.map((m,i)=>[i+1,m.x/p.f,m.parity]),["cells",cells]);
   rows.push(
     [],
     ["z_over_period", "normalized_field"],

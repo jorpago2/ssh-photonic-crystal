@@ -186,3 +186,51 @@ export function profile(p, f, mode, count = 7) {
   const scale = out.reduce((s, [, v]) => Math.max(s, Math.abs(v)), 0);
   return out.map(([z, v]) => [bulk ? z - 0.5 : z, v / scale]);
 }
+// A symmetric finite stack of N full cells, with identical claddings.
+function finiteHalfLayers(p, N) {
+  const all = [];
+  for (let i=0;i<N;i++) for (const [n,t] of layers(p)) all.push([i, n, t]);
+  let pos=0, out=[];
+  for (const [,n,t] of all) {
+    const end=pos+t, begin=Math.max(pos,N/2);
+    if(end>begin+1e-14) out.push([n,end-begin]);
+    pos=end;
+  }
+  return out;
+}
+function finiteBoundary(p,f,x,N,parity) {
+  let v=parity==='even'?[1,0]:[0,1];
+  for (const [n,t] of finiteHalfLayers(p,N)) {
+    v=act(layer(p,n,t,f,x),v);
+    const norm=Math.hypot(...v); v=v.map(a=>a/norm);
+  }
+  const g=weight(p,p.nc)*tau*Math.sqrt(Math.max(0,x*x-(p.nc*f)**2));
+  return (v[1]+g*v[0])/Math.hypot(1,g);
+}
+export function finiteModes(p,f,N) {
+  const lo=p.nc*f+1e-10, hi=p.nh*f-1e-10, result=[];
+  if(lo>=hi)return result;
+  const steps=2400;
+  for(const parity of ['even','odd']) {
+    let x0=lo,y0=finiteBoundary(p,f,x0,N,parity);
+    for(let i=1;i<=steps;i++) {
+      const x=lo+(hi-lo)*i/steps, y=finiteBoundary(p,f,x,N,parity);
+      if(y0*y<0){const root=bisect(z=>finiteBoundary(p,f,z,N,parity),x0,x,y0);result.push({x:root,parity});}
+      x0=x;y0=y;
+    }
+  }
+  return result.sort((a,b)=>b.x-a.x);
+}
+export function finiteResidual(p,f,x,N,parity){return finiteBoundary(p,f,x,N,parity)}
+export function finiteProfile(p,f,N,mode) {
+  const parts=finiteHalfLayers(p,N), out=[[0,mode.parity==='even'?1:0]];
+  let v=mode.parity==='even'?[1,0]:[0,1], z=0;
+  for(const [n,t] of parts) {
+    for(let j=1;j<=16;j++)out.push([z+t*j/16,act(layer(p,n,t*j/16,f,mode.x),v)[0]]);
+    v=act(layer(p,n,t,f,mode.x),v);z+=t;
+  }
+  const gamma=tau*Math.sqrt(mode.x**2-(p.nc*f)**2);
+  for(let j=1;j<=40;j++)out.push([N/2+1.5*j/40,v[0]*Math.exp(-gamma*1.5*j/40)]);
+  const norm=Math.max(...out.map(v=>Math.abs(v[1]))), sign=mode.parity==='even'?1:-1;
+  return [...out.slice(1).reverse().map(([z,y])=>[-z,sign*y/norm]),...out.map(([z,y])=>[z,y/norm])];
+}

@@ -274,6 +274,9 @@ section,
   background: #139175;
   margin-right: 6px;
 }
+[hidden] {
+  display: none !important;
+}
 .edge-explanation {
   margin-top: 12px;
   padding-top: 10px;
@@ -533,11 +536,11 @@ dialog p {
     border: 0;
   }
   nav {
-    gap: 12px;
+    gap: 6px;
   }
   nav button {
     flex: 1;
-    font-size: 14px;
+    font-size: 12px;
   }
   .live {
     font-size: 11px;

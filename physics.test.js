@@ -59,3 +59,17 @@ test("standing waves join continuously and alternate at the zone boundary", () =
     for (let i = 0; i < 126; i++) near(a[i][1] * (m.k ? -1 : 1), a[i + 126][1]);
   }
 });
+
+test('finite even and odd edge modes approach the semi-infinite solution', async () => {
+  const {finiteModes, finiteResidual, finiteProfile} = await import('./physics.js');
+  const isolated=edges(p,.5)[0].x;
+  const pair=n=>finiteModes(p,.5,n).filter(m=>Math.abs(m.x-isolated)<.02);
+  const a=pair(5),b=pair(9);
+  assert.equal(a.length,2);assert.equal(b.length,2);
+  assert.ok(Math.abs(b[0].x-b[1].x)<Math.abs(a[0].x-a[1].x));
+  for(const m of b){
+    assert.ok(Math.abs(finiteResidual(p,.5,m.x,9,m.parity))<1e-8);
+    const field=finiteProfile(p,.5,9,m), s=m.parity==='even'?1:-1;
+    for(let i=0;i<field.length;i++)near(field[i][1],s*field[field.length-1-i][1]);
+  }
+});

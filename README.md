@@ -8,6 +8,7 @@ We follow the geometry and polarization convention of [H. da Silva et al., Excep
 
 * **Infinite crystal.** Select a band endpoint to see its signed field over three periods. Vary Δ/Λ at fixed period through zero. The first gap closes and reopens. Parity is measured about the centre of the d₃ layer. Its product at the two inversion-symmetric Bloch wavevectors determines the Zak phase of an isolated complete band for this choice of origin.
 * **Semi-infinite guide.** Start with the reference geometry, hold the vacuum wavelength at 1000 nm and vary d₁ alone. With matched cladding the guided branch retains its effective index while the penetration changes, as long as it remains localized. Uncheck the cladding match and repeat with index 1.8. The exterior boundary condition now shifts the mode.
+* **Finite guide.** Set N between 1 and 12 complete cells, each running from d₁/2 to d₁/2. Identical claddings surround the finite stack. At the selected frequency, find all guided modes by matching the field and its weighted derivative to the decaying cladding field. Even and odd symmetry is measured about the centre. The grey regions show infinite-crystal bands for comparison. Finite modes are plotted at the selected frequency, without a finite dispersion sweep.
 
 Use Copy link to share parameters. Export individual vector plots as SVG or download the numerical results as CSV.
 
@@ -20,6 +21,8 @@ Across each interface we propagate the continuous pair of scalar field and weigh
 Indices are real, isotropic and wavelength independent. The solver covers planar lossless structures and real guided propagation constants. It excludes finite widths, radiation resonances and absorption. A bulk Zak phase alone does not establish a guided mode for an arbitrary termination.
 
 The projected diagram samples 320 frequencies. Selected frequencies are solved separately by bracketing and bisection. Very narrow bands, nearly coincident roots and modes close to cutoff can be unresolved, particularly at high contrast. Treat the absence of a numerical root near a threshold with care.
+
+The finite solver samples the effective-index range to bracket roots separately by parity. Very narrowly spaced roots of the same parity can be missed. The guided modes have real effective indices above the cladding index. Radiation and leaky modes are not calculated.
 
 ## Local use
 
