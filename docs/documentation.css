@@ -80,7 +80,6 @@
   .home-resources { grid-template-columns:1fr; gap:0; }
 }
 @media(max-width:650px){
-  #modelNav { gap:1px; }
   #homeView .home-resources .design-card { padding:15px 38px 15px 16px; }
   #homeView .home-resources .design-card::after { right:10px; }
   #docsView article { padding:18px 15px; font-size:15.5px; }

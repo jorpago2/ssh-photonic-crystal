@@ -9,8 +9,8 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=61" />
-    <link rel="stylesheet" href="docs/documentation.css?v=52" />
+    <link rel="stylesheet" href="style.css?v=62" />
+    <link rel="stylesheet" href="docs/documentation.css?v=62" />
     <link rel="stylesheet" href="finite2d.css?v=54" />
     <link rel="stylesheet" href="design.css?v=54" />
     <link rel="stylesheet" href="projects.css?v=61" />
@@ -42,14 +42,15 @@
         <span id="copyStatus" role="status"></span>
       </div>
     </header>
-    <nav id="modelNav" aria-label="Crystal model" hidden>
+    <nav id="modelNav" aria-label="Models and tools" hidden>
+      <select id="mobileView" aria-label="Select a model, design tools or documentation" autocomplete="off"></select>
       <button data-tab="home" aria-label="Home" title="Home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg><span>Home</span>
       </button>
       <button data-tab="bulk">Infinite crystal</button>
       <button data-tab="edge">Semi-infinite waveguide</button>
-      <button data-tab="finite">Finite 1D</button>
-      <button id="open2d" data-tab="2d">Finite 2D</button>
+      <button data-tab="finite" data-full-name="Finite 1D waveguide">Finite 1D</button>
+      <button id="open2d" data-tab="2d" data-full-name="Finite 2D waveguide">Finite 2D</button>
       <button id="openDesign" data-tab="design">Design tools</button>
       <button data-tab="docs" aria-label="Documentation" title="Documentation">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Documentation</span>
@@ -281,7 +282,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=61"></script>
+    <script type="module" src="app.js?v=62"></script>
   </body>
 </html>
 

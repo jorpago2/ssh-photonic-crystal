@@ -91,6 +91,7 @@ function showPanel(view) {
   document.body.classList.remove("editing", "editing2d", "editingDesign");
   $("homeView").hidden = view !== "home";
   $("modelNav").hidden = view === "home";
+  $("mobileView").value = view;
   document.querySelector(".layout").hidden = !planar;
   $("twodView").hidden = view !== "2d";
   $("designView").hidden = view !== "design";
@@ -169,7 +170,9 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
       render();
     }
     if (!initial) {
-      const focus = view === "home" ? $("homeTitle") : view === "docs" ? $("chapterTitle") : document.querySelector('[data-tab][aria-pressed="true"]');
+      const activeControl = $("mobileView").getClientRects().length
+        ? $("mobileView") : document.querySelector('[data-tab][aria-pressed="true"]');
+      const focus = view === "home" ? $("homeTitle") : view === "docs" ? $("chapterTitle") : activeControl;
       focus?.focus({preventScroll:true});
     }
   } catch (error) {
@@ -492,16 +495,23 @@ document.querySelectorAll("[data-pol]").forEach(
       render();
     }),
 );
+function selectView(view) {
+  const current = requestedView(new URLSearchParams(location.hash.slice(1)));
+  if (view === current) return;
+  if (current === "2d") shareEdited2D();
+  const chapter = view === "docs" ? ({bulk:"bulk",edge:"edge",finite:"finite","2d":"eim",design:"dimer"})[current] : null;
+  openView(view,{push:true,chapter});
+}
+for (const button of $("modelNav").querySelectorAll("[data-tab]")) {
+  const label = button.dataset.fullName || button.textContent.trim();
+  $("mobileView").add(new Option(label,button.dataset.tab));
+}
+$("mobileView").onchange = event => selectView(event.target.value);
 document.querySelectorAll("[data-tab],[data-open]").forEach(control => {
   control.onclick = event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
-    const view = control.dataset.tab || control.dataset.open;
-    if (view === requestedView(new URLSearchParams(location.hash.slice(1)))) return;
-    const current=requestedView(new URLSearchParams(location.hash.slice(1)));
-    if(current==="2d")shareEdited2D();
-    const chapter=view==="docs" ? ({bulk:"bulk",edge:"edge",finite:"finite","2d":"eim",design:"dimer"})[current] : null;
-    openView(view,{push:true,chapter});
+    selectView(control.dataset.tab || control.dataset.open);
   };
 });
 $("openParams").onclick = () => {
