@@ -774,7 +774,7 @@ function edge() {
   $("fieldRatioDefinition").innerHTML = pol
     ? "<strong>TE field ratio at the interface.</strong> Z = E<sub>y</sub> / H<sub>x</sub> is the surface impedance, evaluated separately in the crystal and the cladding using the same field directions. Z<sub>0</sub> ≈ 376.730 Ω is the free-space impedance. The axis shows the imaginary part of the dimensionless ratio Z / Z<sub>0</sub>."
     : "<strong>TM field ratio at the interface.</strong> Y = −H<sub>y</sub> / E<sub>x</sub> is the surface admittance, evaluated separately in the crystal and the cladding using the same field directions. Y<sub>0</sub> = 1 / Z<sub>0</sub> is the free-space admittance, with Z<sub>0</sub> ≈ 376.730 Ω. The axis shows the imaginary part of the dimensionless ratio Y / Y<sub>0</sub>.";
-  $("rightTitle").textContent = "Edge-mode condition";
+  $("rightTitle").textContent = "Field matching at the interface";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
     metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
@@ -833,7 +833,7 @@ function edge() {
         : "No match in the displayed gap.") +
       " " +
       (pol ? " TE surface impedance." : " TM surface admittance.");
-    $("rightTitle").textContent = "Edge-mode condition";
+    $("rightTitle").textContent = "Field matching at the interface";
   } else {
     $("detail").innerHTML =
       '<div class="empty">No open internal gap overlaps the evanescent cladding range at this frequency.</div>';
@@ -947,12 +947,12 @@ function drawField() {
 }
 function finiteView() {
   $("edgeExplanation").hidden = true;
-  $("rightTitle").textContent = "Finite guided-mode condition";
+  $("rightTitle").textContent = "Field matching at the interface";
   const m=modeData[pick];
   $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Guided modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
   const lo=p.nc+1e-8, hi=p.nh-1e-8;
   if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";return;}
-  chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Boundary mismatch",(X,Y,l,r)=>{
+  chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Normalized field mismatch",(X,Y,l,r)=>{
     let s=line(l,Y(0),r,Y(0),"#adb6be");
     for(const [parity,c] of [["even",G],["odd",V]]) {
       const points=Array.from({length:501},(_,i)=>{const n=lo+(hi-lo)*i/500; return [X(n),Y(finiteResidual(p,p.f,n*p.f,cells,parity))]});
@@ -961,7 +961,7 @@ function finiteView() {
     for(const v of modeData)s+=dot(X(v.x/p.f),Y(0),v.parity==="even"?G:V,4);
     return s;
   });
-  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero satisfies the field boundary condition at the cladding. Select a mode below to inspect its field.";
+  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. The left interface is satisfied by symmetry. Select a mode below to inspect its field.<br><br>The plotted mismatch is (v₂ + g v₁) / (√(v₁² + v₂²) √(1 + g²)), evaluated at the right interface. Here v₁ is Hₓ for TE or Eₓ for TM, v₂ = s ∂v₁/∂(z/Λ), and g = s<sub>c</sub>Λ√(β² − k₀²n<sub>c</sub>²). We use s = 1/n² for TE and s = 1 for TM. The same field continuity is used in the semi-infinite view, where it is displayed as an intersection of surface field ratios.";
   $("results").innerHTML=modeData.length?table(["Mode","nₑff","Symmetry"],modeData.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
