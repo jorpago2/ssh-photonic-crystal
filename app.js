@@ -482,11 +482,11 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
       txt(l - 7, Y(y) + 4, fmt(y), K, "end");
   const math = (t) =>
     t.replace(
-      /k_z|kᵧ|k₀|Z₀|Y₀/g,
+      /n_eff|k_z|kᵧ|k₀|Z₀|Y₀/g,
       (v) =>
         v[0] +
         '<tspan baseline-shift="sub" font-size="11">' +
-        ({ k_z: "z", kᵧ: "y" }[v] || "0") +
+        ({ n_eff: "eff", k_z: "z", kᵧ: "y" }[v] || "0") +
         "</tspan>",
     );
   s +=
@@ -547,8 +547,8 @@ function projected() {
     zoom ? Math.min(xmax, focus + dx) : xmax,
     zoom ? Math.max(0, p.f - dyZoom) : 0,
     zoom ? Math.min(max, p.f + dyZoom) : max,
-    "kᵧΛ / (2π)",
-    "ωΛ / (2πc)",
+    "kᵧΛ / (2π) = n_eff Λ / λ",
+    "ωΛ / (2πc) = Λ / λ",
     (X, Y, l, r, t, b) => {
       let s = "",
         last = new Map();
@@ -641,7 +641,7 @@ function bulk() {
     0,
     p.nh * 1.04,
     "k_z Λ / π",
-    "Effective index  kᵧ / k₀",
+    "n_eff = kᵧ / k₀",
     (X, Y) => {
       let s = "";
       for (const [i, b] of sp.bands.entries()) {
