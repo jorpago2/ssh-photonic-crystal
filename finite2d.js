@@ -128,6 +128,20 @@ function showResults(){
  worker.onmessage=({data})=>{worker.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;if(data.error){$('status2d').textContent='Calculation failed.';$('warnings2d').textContent=data.error;$('results2d').textContent='No result.';$('map2d').textContent='No field available.';return;}result=data.result;$('status2d').textContent=`Completed with ${result.backend} · ${result.nx} × ${result.ny} cells · actual Δz = ${result.dxUm.toPrecision(5)} µm, actual Δx = ${result.dyUm.toPrecision(5)} µm`;showResults();if(JSON.stringify(vals())!==JSON.stringify(solved)){$('status2d').textContent+=' · Parameters changed; solve again.';$('status2d').className='stale';}};worker.onerror=e=>{$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Worker failed: '+e.message;worker?.terminate();worker=null;};worker.postMessage(config);
  }catch(e){$('limits').textContent=e.message;}};
 $('cancel2d').onclick=()=>{worker?.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Calculation cancelled.';$('results2d').textContent='No result.';$('map2d').textContent='No field available.';};
+$('open2dParams').onclick=()=>{document.body.classList.add('editing2d');window.scrollTo(0,0);$('reset2d').focus();};
+$('apply2dParams').onclick=()=>{document.body.classList.remove('editing2d');window.scrollTo(0,0);$('open2dParams').focus();};
+$('solve2dMain').onclick=()=>$('solve2d').click();
+$('cancel2dMain').onclick=()=>$('cancel2d').click();
+const syncMobileActions=()=>{
+ $('solve2dMain').disabled=$('solve2d').disabled;
+ $('cancel2dMain').disabled=$('cancel2d').disabled;
+ $('status2dMain').textContent=$('status2d').textContent;
+ $('status2dMain').className=$('status2d').className;
+ $('mobile2dError').textContent=$('limits').textContent;
+};
+const actionObserver=new MutationObserver(syncMobileActions);
+for(const id of ['solve2d','cancel2d','status2d','limits'])actionObserver.observe($(id),{attributes:true,childList:true,subtree:true,characterData:true});
+syncMobileActions();
 for(const id of fields)$(id).addEventListener('change',()=>{geometry();if(result){$('status2d').textContent='Parameters changed. Solve again to update the results.';$('status2d').className='stale';}});
 $('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('polarizationFilter').onchange=updateModeOptions;$('component').onchange=show;setSource(location.hash);
 

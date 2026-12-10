@@ -66,7 +66,7 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=13");
+      const response = await fetch("finite2d.html?panel=14");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
@@ -78,6 +78,7 @@ async function show2d(sourceHash = location.hash) {
         b.onclick = () => {
           $("twodView").hidden = true;
           document.querySelector(".layout").hidden = false;
+          document.body.classList.remove("editing2d");
           $("help").hidden = false;
           $("share").hidden = false;
           if (tab !== b.dataset.return) pick = 0;
@@ -86,10 +87,10 @@ async function show2d(sourceHash = location.hash) {
           window.scrollTo(0, 0);
         };
       });
-      panel.prepend(nav);
+      panel.insertBefore(nav, panel.querySelector(".intro"));
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=13");
+      twoDModule = await import("./finite2d.js?v=14");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
