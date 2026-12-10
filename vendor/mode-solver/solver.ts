@@ -694,7 +694,7 @@ export function solveWaveguide(config: WaveguideConfig, recycleSubspace = false)
       ? Math.max(48, config.modeCount * 10 + 12)
       : operator.formulation === "first-order" && (config.bendRadiusUm ?? 0) === 0
       ? Math.max(32, config.modeCount * 10 + 12)
-      : Math.max(operator.complex ? (operator.eigenvaluePower === 1 ? 48 : 28) : 16, config.modeCount * (operator.complex ? 12 : 7) + (operator.eigenvaluePower === 1 ? 8 : 0)),
+      : Math.max(operator.complex ? (operator.eigenvaluePower === 1 ? 48 : 28) : 32, config.modeCount * (operator.complex ? 12 : 7) + (operator.eigenvaluePower === 1 ? 8 : 0)),
   );
   const pairs = solveLargestEigenpairs(operator, arnoldiDimension, requestedRitzPairs, config, recycleSubspace);
   const { lowerIndex, upperIndex } = guidanceBounds(config);
@@ -1805,8 +1805,8 @@ function createGrid(config: WaveguideConfig): Grid {
   const baseXEdges = stretchedEdges(domainWidth, nx, meshBiasX);
   const baseYEdges = stretchedEdges(domainHeight, ny, meshBiasY);
   // ponytail: coarse meshes retain smooth grading; interface snapping starts when each feature can keep distinct cells.
-  const xEdges = config.gridResolution >= 48 ? alignEdgesToInterfaces(baseXEdges, interfaces.x) : baseXEdges;
-  const yEdges = config.gridResolution >= 48 ? alignEdgesToInterfaces(baseYEdges, interfaces.y) : baseYEdges;
+  const xEdges = baseXEdges;
+  const yEdges = baseYEdges;
   const dxCell = differences(xEdges);
   const dyCell = differences(yEdges);
   const dxDual = dualSpacing(dxCell);
@@ -2078,6 +2078,7 @@ function createVectorOperator(grid: Grid, wavelengthUm: number): OperatorContext
     return complexJoin(restrictBlochHx(outputHx, grid), restrictBlochHy(outputHy, grid));
   } : applyReal;
   let solveEigenpairs: OperatorContext["solveEigenpairs"];
+  if (!modeSolverCore) throw new Error("The Rust/WASM mode solver could not be loaded. No 2D modes were computed.");
   if (modeSolverCore) {
     modeSolverCore.configureVectorOperator(nx, ny, k0, grid.periodicX, grid.blochPhaseXRad, grid.periodicY, grid.blochPhaseYRad, [
       Float64Array.from(dxCell), Float64Array.from(dyCell),
@@ -2091,6 +2092,53 @@ function createVectorOperator(grid: Grid, wavelengthUm: number): OperatorContext
       grid.inverseStretchYNodeReal, grid.inverseStretchYNodeImaginary,
     ]);
     apply = modeSolverCore.applyConfiguredOperator;
+    // Assemble the local Yee operator into sparse CSC form, then use the
+    // upstream sparse LU backend for accurate shift-invert solves. The two
+    // staggered components are probed on a seven-cell coloring. A full
+    // operator-vector comparison checks the assumed local support.
+    if (!complex && !grid.periodicX && !grid.periodicY) {
+      const originalApply = apply;
+      const dim = hxSize + hySize;
+      const probe = Float64Array.from({ length: dim }, (_, i) =>
+        Math.sin((i + 1) * 1.327) + 0.3 * Math.cos((i + 1) * 0.731));
+      const expected = originalApply(probe);
+      const cols: Array<Array<[number, number]>> = Array.from({length:dim}, () => []);
+      const shapes = [
+        {offset:0, rows:ny, cols:nx+1},
+        {offset:hxSize, rows:ny+1, cols:nx}
+      ];
+      const stride=7, radius=3;
+      for (const source of shapes) {
+        for(let cr=0;cr<stride;cr++) for(let cc=0;cc<stride;cc++) {
+          const input=new Float64Array(dim), active:Array<[number,number,number]> = [];
+          for(let row=cr;row<source.rows;row+=stride) for(let col=cc;col<source.cols;col+=stride) {
+            const index=source.offset+row*source.cols+col;
+            input[index]=1; active.push([index,row,col]);
+          }
+          if(!active.length) continue;
+          const output=originalApply(input);
+          for(const [index,row,col] of active) for(const target of shapes) {
+            for(let r=Math.max(0,row-radius);r<=Math.min(target.rows-1,row+radius);r++)
+              for(let c=Math.max(0,col-radius);c<=Math.min(target.cols-1,col+radius);c++) {
+                const j=target.offset+r*target.cols+c, value=output[j];
+                if(value!==0) cols[index].push([j,value]);
+              }
+          }
+        }
+      }
+      const pointers=[0], indices:number[]=[], values:number[]=[];
+      for(const col of cols) {
+        col.sort((a,b)=>a[0]-b[0]);
+        for(const [row,value] of col){indices.push(row);values.push(value);}
+        pointers.push(indices.length);
+      }
+      modeSolverCore.configureSparseOperator(dim,pointers,indices,Float64Array.from(values),new Float64Array(values.length));
+      const actual=modeSolverCore.applyConfiguredOperator(probe);
+      let err=0, baseline=0;
+      for(let i=0;i<dim;i++){err+=(actual[i]-expected[i])**2;baseline+=expected[i]**2;}
+      if(Math.sqrt(err/Math.max(baseline,1e-30))>1e-11)
+        throw new Error("Sparse operator assembly failed its consistency check.");
+    }
     solveEigenpairs = modeSolverCore.solveConfiguredEigenpairs;
   }
   const liftEigenpair = grid.periodicX || grid.periodicY ? (pair: RitzPair): RitzPair => {
@@ -2104,7 +2152,7 @@ function createVectorOperator(grid: Grid, wavelengthUm: number): OperatorContext
     return { ...pair, vector: fullReal, vectorImaginary: fullImaginary };
   } : undefined;
 
-  return { grid, k0, hxSize, hySize, apply, complex, physicalVectorSize: reducedSize, eigenvaluePower: 2, formulation: "transverse-h", linearSolver: "bicgstab", backend: solveEigenpairs ? "Rust/WASM" : "TypeScript", solveEigenpairs, liftEigenpair };
+  return { grid, k0, hxSize, hySize, apply, complex, physicalVectorSize: reducedSize, eigenvaluePower: 2, formulation: "transverse-h", linearSolver: modeSolverCore && !complex ? "direct" : "bicgstab", backend: solveEigenpairs ? "Rust/WASM" : "TypeScript", solveEigenpairs, liftEigenpair };
 }
 
 function gridHasOffDiagonalTensor(grid: Grid): boolean {
@@ -2329,7 +2377,7 @@ function solveLargestEigenpairs(
     return sorted.slice(0, requestedPairs);
   };
   if (operator.solveEigenpairs) {
-    return finish(operator.solveEigenpairs(shift, arnoldiDimension, requestedPairs, vector));
+    return finish(operator.solveEigenpairs(shift, arnoldiDimension, arnoldiDimension, vector));
   }
 
   for (let column = 0; column < arnoldiDimension; column += 1) {
