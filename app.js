@@ -56,7 +56,7 @@ let p = { ...defaults },
   key = "",
   timer;
 const url = new URLSearchParams(location.hash.slice(1));
-const views = new Set(["home","bulk","edge","finite","2d","design"]);
+const views = new Set(["home","bulk","edge","finite","2d","design","docs"]);
 function requestedView(params) {
   const view = params.get("view");
   if (views.has(view)) return view;
@@ -65,14 +65,16 @@ function requestedView(params) {
   const query = new URLSearchParams(location.search);
   return query.has("tool") || query.has("group") ? "design" : "home";
 }
-let designModule, twoDModule, loading2D, twoDSourceKey = "";
+let docsModule, designModule, twoDModule, loading2D, twoDSourceKey = "";
 let navigation = 0;
 let sourceParams = new URLSearchParams(url);
 sourceParams.delete("view");
+sourceParams.delete("chapter");
 
-function viewHash(view) {
+function viewHash(view,chapter) {
   const params = new URLSearchParams(sourceParams);
   params.set("view",view);
+  if (view === "docs" && chapter) params.set("chapter",chapter);
   return "#" + params;
 }
 function showPanel(view) {
@@ -83,7 +85,9 @@ function showPanel(view) {
   document.querySelector(".layout").hidden = !planar;
   $("twodView").hidden = view !== "2d";
   $("designView").hidden = view !== "design";
-  $("help").hidden = $("share").hidden = !planar;
+  $("docsView").hidden = view !== "docs";
+  $("help").hidden = !planar;
+  $("share").hidden = !planar && view !== "docs";
   document.querySelectorAll("[data-tab]").forEach(button =>
     button.setAttribute("aria-pressed", button.dataset.tab === view));
   if (view === "home") {
@@ -97,6 +101,7 @@ function showPanel(view) {
 function sourceKey2D(params) {
   const values = { ...defaults, cells:9, mode:0, ...Object.fromEntries(params) };
   delete values.view;
+  delete values.chapter;
   delete values.hold;
   const key = new URLSearchParams(values);
   key.sort();
@@ -116,12 +121,12 @@ async function load2D() {
 
 // A view change keeps the working parameters and any solved 2D modes in memory.
 // Only the selected panel needs to load its solver or draw its plots.
-async function openView(view, {push=false, transfer=null, initial=false}={}) {
+async function openView(view, {push=false, transfer=null, initial=false, chapter=null}={}) {
   const id = ++navigation;
   $("navigationError").hidden = true;
   if (initial && view !== "home") $("homeView").hidden = true;
-  if (push) history.pushState(null,"",viewHash(view));
-  else if (!initial) history.replaceState(null,"",viewHash(view));
+  if (push) history.pushState(null,"",viewHash(view,chapter));
+  else if (!initial) history.replaceState(null,"",viewHash(view,chapter));
   try {
     if (view === "2d") {
       loading2D ??= load2D().catch(error => { loading2D = null; throw error; });
@@ -132,6 +137,12 @@ async function openView(view, {push=false, transfer=null, initial=false}={}) {
         twoDModule.setSource(viewHash(view));
         twoDSourceKey = key;
       }
+    } else if (view === "docs") {
+      docsModule ??= await import("./docs/documentation.js?v=51");
+      if (id !== navigation) return;
+      docsModule.showChapter($("docsView"),chapter,viewHash,
+        next=>openView("docs",{push:true,chapter:next}),
+        model=>openView(model,{push:true}));
     } else if (view === "design") {
       designModule ??= await import("./design.js?v=49");
       if (id !== navigation) return;
@@ -147,7 +158,7 @@ async function openView(view, {push=false, transfer=null, initial=false}={}) {
       render();
     }
     if (!initial) {
-      const focus = view === "home" ? $("homeTitle") : document.querySelector('[data-tab][aria-pressed="true"]');
+      const focus = view === "home" ? $("homeTitle") : view === "docs" ? $("chapterTitle") : document.querySelector('[data-tab][aria-pressed="true"]');
       focus?.focus({preventScroll:true});
     }
   } catch (error) {
@@ -187,6 +198,7 @@ window.addEventListener("popstate", () => {
   if (view !== "home") {
     const incoming = new URLSearchParams(params);
     incoming.delete("view");
+    incoming.delete("chapter");
     if (incoming.size && incoming.toString() !== sourceParams.toString()) {
       entered.clear();
       readSource(params);
@@ -196,7 +208,7 @@ window.addEventListener("popstate", () => {
       pick = Math.max(0,parseInt(params.get("mode")) || 0);
     }
   }
-  openView(view);
+  openView(view,{chapter:params.get("chapter")});
 });
 const isEdge = () => tab === "edge",
   isFiniteGuide = () => tab === "finite",
@@ -428,7 +440,9 @@ document.querySelectorAll("[data-tab],[data-open]").forEach(control => {
     event.preventDefault();
     const view = control.dataset.tab || control.dataset.open;
     if (view === requestedView(new URLSearchParams(location.hash.slice(1)))) return;
-    openView(view,{push:true});
+    const current=requestedView(new URLSearchParams(location.hash.slice(1)));
+    const chapter=view==="docs" ? ({bulk:"bulk",edge:"edge",finite:"finite","2d":"eim",design:"dimer"})[current] : null;
+    openView(view,{push:true,chapter});
   };
 });
 $("openParams").onclick = () => {
@@ -1253,4 +1267,4 @@ const plotResize = new ResizeObserver(() => {
 });
 plotResize.observe($("project"));
 plotResize.observe($("field"));
-openView(requestedView(url),{initial:true});
+openView(requestedView(url),{initial:true,chapter:url.get("chapter")});

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 124" fill="none">
+  <path d="M37 18h146v43H37z" fill="#dbeaf6"/>
+  <path d="M56 18h27v43H56zM137 18h27v43h-27z" fill="#32658d"/>
+  <path d="M37 10v60m146-60v60" stroke="#30495d" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <path d="M10 50C38 50 42 46 58 29S76 38 94 46S124 51 142 44S156 54 176 50H210" stroke="white" stroke-width="5"/>
+  <path d="M10 50C38 50 42 46 58 29S76 38 94 46S124 51 142 44S156 54 176 50H210" stroke="#c3540b" stroke-width="2.8"/>
+  <text x="110" y="106" text-anchor="middle" fill="#203549" font-family="Georgia,serif" font-size="29"><tspan font-weight="bold">u</tspan>(Λ) = <tspan font-style="italic">M</tspan> <tspan font-weight="bold">u</tspan>(0)</text>
+</svg>

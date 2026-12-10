@@ -10,6 +10,7 @@
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="style.css?v=50" />
+    <link rel="stylesheet" href="docs/documentation.css?v=51" />
     <link rel="stylesheet" href="finite2d.css?v=48" />
     <link rel="stylesheet" href="design.css?v=49" />
     <link rel="icon" href="mark.svg" />
@@ -38,6 +39,9 @@
       <button data-tab="finite">Finite 1D</button>
       <button id="open2d" data-tab="2d">Finite 2D</button>
       <button id="openDesign" data-tab="design">Design tools</button>
+      <button data-tab="docs" aria-label="Documentation" title="Documentation">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Documentation</span>
+      </button>
     </nav>
     <p id="navigationError" role="alert" hidden></p>
     <main id="homeView" aria-labelledby="homeTitle">
@@ -60,10 +64,16 @@
           <div><h2>Finite 2D waveguide</h2><p>Include the waveguide height and calculate mode fields with the effective index or full-vector method.</p></div>
         </a>
       </div>
+      <div class="home-resources">
       <a class="design-card" href="#view=design" data-open="design">
         <div><h2>Design tools</h2><p>Set a target dispersion, effective index or field profile. Adjust the geometry and check the resulting modes.</p></div>
         <img src="illustrations/design.svg" alt="" width="400" height="112" />
       </a>
+      <a class="design-card docs-card" href="#view=docs" data-open="docs">
+        <div><h2>Documentation</h2><p>Follow the mathematical derivations from Maxwell’s equations to edge modes, dispersion and waveguide design.</p></div>
+        <img src="illustrations/documentation.svg" alt="" width="220" height="124" />
+      </a>
+      </div>
       <footer><span>1D notation follows <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
         <a href="https://github.com/jorpago2/ssh-photonic-crystal">Source code</a></footer>
     </main>
@@ -214,6 +224,7 @@
     </div>
     <div id="twodView" hidden></div>
     <div id="designView" hidden></div>
+    <main id="docsView" hidden aria-label="Documentation"></main>
     <dialog id="about">
       <form method="dialog"><button aria-label="Close">Close</button></form>
       <h2>How to read the model</h2>
@@ -276,7 +287,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=50"></script>
+    <script type="module" src="app.js?v=51"></script>
   </body>
 </html>
 
