@@ -83,3 +83,11 @@ test('finite edge selector separates gap-localized and bulk-like modes', async (
   assert.ok(modes.some(m=>m.kind==='bulk-like'));
   assert.equal(classify({...p,d1:150,d3:150}).filter(m=>m.kind==='edge-localized').length,0);
 });
+
+test('40-cell example retains finite edge profiles', async () => {
+ const {finiteModes,finiteResidual,finiteProfile,classifyFiniteMode} = await import('./physics.js');
+ const sp=spectrum(p,.5);
+ const modes=finiteModes(p,.5,40).map(m=>classifyFiniteMode(p,.5,40,m,sp)).filter(m=>m.kind==='edge-localized');
+ assert.equal(modes.length,2);
+ for(const m of modes){assert.ok(Math.abs(finiteResidual(p,.5,m.x,40,m.parity))<1e-8);assert.ok(finiteProfile(p,.5,40,m).every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)));}
+});

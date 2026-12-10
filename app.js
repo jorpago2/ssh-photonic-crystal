@@ -68,7 +68,7 @@ if (p.nh <= p.nl) p = { ...defaults };
 if (p.linked) p.nc = p.nl;
 if (url.get("view") === "edge") tab = "edge";
 if (url.get("view") === "finite") tab = "finite";
-let cells = Math.min(12, Math.max(1, parseInt(url.get("cells")) || 5));
+let cells = Math.min(40, Math.max(1, parseInt(url.get("cells")) || 5));
 if (url.get("hold") === "lambda") hold = "lambda";
 pick = Math.max(0, parseInt(url.get("mode")) || 0);
 if (location.hash) $("preset").value = "custom";
@@ -178,7 +178,7 @@ function sync() {
 }
 $("cells").onchange = (e) => {
   const n = Number(e.target.value);
-  if (!Number.isInteger(n) || n < 1 || n > 12) { e.target.value = cells; return; }
+  if (!Number.isInteger(n) || n < 1 || n > 40) { e.target.value = cells; return; }
   cells = n; pick = 0; render();
 };
 function dimer(v) {
@@ -998,7 +998,8 @@ function drawFiniteField() {
     s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
     return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
   },{h:265});
-  $("fieldText").textContent="Edge-localized means the effective index lies in an internal bandgap of the infinite crystal and the mean squared field in the outer quarters exceeds that in the central half of the finite crystal. This practical criterion depends on N and does not establish a topological origin. Parity is measured about z = 0.";
+  $("fieldText").textContent="Edge-localized means the effective index lies in an internal bandgap of the infinite crystal and the mean squared field in the outer quarters exceeds that in the central half of the finite crystal. This practical criterion depends on N and does not establish a topological origin. Parity is measured about z = 0." +
+    (modeData.some((v,i)=>modeData.some((u,j)=>i!==j && Math.abs(v.x-u.x)/p.f<0.001)) ? " Some mode indices differ by less than 0.001 and can appear identical when rounded; very small splittings can be numerically unresolved." : "");
 }
 function render() {
   $("error").textContent = "";

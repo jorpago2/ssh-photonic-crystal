@@ -22,5 +22,25 @@ test('finite 2D vector modes satisfy the eigenproblem', { timeout: 60000 }, asyn
  assert.ok(Math.abs(result.dxUm-.07)<1e-12);
  assert.ok(Math.abs(result.dyUm-.1)<1e-12);
  for(const m of result.modes){assert.ok(m.neff>1.6&&m.neff<3.5);assert.ok(m.residual<1e-8);assert.ok(m.fields.Ex.real.flat().every(Number.isFinite));}
+ // Exercise the full 40-cell geometry with distinct spacer and cladding.
+ const many=40, span=many*L, segments=[];
+ for(let i=0;i<many;i++) for(const [len,index] of [[d1/2,1.6],[d2,3.5],[d3,1.6],[d2,3.5],[d1/2,1.6]]) {
+  if(segments.length && segments.at(-1).index===index)segments.at(-1).len+=len;
+  else segments.push({len,index});
+ }
+ let z=-span/2;
+ const manyRegions=segments.map((seg,i)=>{
+  const left=Math.max(-span/2,z), right=Math.min(span/2,z+seg.len);
+  z+=seg.len;
+  return {name:'Layer '+i,material:'custom',index:seg.index,vertices:[{xUm:left,yUm:-.4},{xUm:right,yUm:-.4},{xUm:right,yUm:.4},{xUm:left,yUm:.4}]};
+ });
+ assert.equal(manyRegions.length,161);
+ const second=new Promise(resolve=>resolveReply=resolve);
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:span,heightUm:.8,coreIndex:3.5,claddingIndex:1.4,paddingUm:1,gridResolution:24,meshStepXUm:.1,meshStepYUm:.24,modeCount:1,polygonRegions:manyRegions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ const longGuide=await second;
+ assert.equal(longGuide.error,undefined);
+ assert.equal(longGuide.result.nx,220);
+ assert.equal(longGuide.result.ny,12);
+ assert.ok(longGuide.result.modes.length>0);
  delete globalThis.self;
 });

@@ -563,7 +563,7 @@ export function validateWaveguide(config: WaveguideConfig): string[] {
   }
   const polygonRegions = config.polygonRegions ?? [];
   if ((config.geometry ?? "channel") === "polygon") {
-    if (polygonRegions.length < 1 || polygonRegions.length > 12) errors.push("Polygon geometry requires between one and twelve material regions.");
+    if (polygonRegions.length < 1 || polygonRegions.length > 161) errors.push("Polygon geometry requires between one and 161 material regions.");
     if ((config.stackLayers?.length ?? 0) > 0) errors.push("Polygon geometry cannot be combined with the separate vertical-stack model.");
     if (new Set(polygonRegions.map((region) => region.name.trim().toLowerCase())).size !== polygonRegions.length
       || polygonRegions.some((region) => !region.name.trim())) errors.push("Polygon region names must be non-empty and unique.");
