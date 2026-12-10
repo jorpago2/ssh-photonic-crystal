@@ -14,8 +14,9 @@ import {
   classifyFiniteMode,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
-import {indicesAt,rangeOf} from "./material-laws.js?v=54";
-import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=55";
+import {builtins,indicesAt,rangeOf,hasExtinction,extinctionAt} from "./material-laws.js?v=56";
+import {createComplexView} from "./complex-view.js?v=56";
+import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=56";
 import {installProjects,views as viewNames} from "./projects.js?v=54";
 import {captureFigures,captureTables,downloadFile} from "./workspace-export.js?v=53";
 import {formatResult as fmt, setParameter, readParameter} from "./parameter-input.js?v=2";
@@ -28,6 +29,13 @@ const $ = (id) => document.getElementById(id),
   grey = "#c7d4df",
   film = "#2e608d",
   silica = "#e4eff7";
+// Illustrative geometry. The film uses measured passive crystal data.
+function perovskiteExample(){
+  const q={...defaults,d1:60,d2:85,d3:150,materials:{
+    nh:builtins.find(m=>m.id==='cspbbr3'),nl:builtins.find(m=>m.id==='silica')
+  }};
+  return indicesAt({...q,f:period(q)/550},550);
+}
 const presets = {
   paper: {},
   sin: { d1: 150, d2: 160, d3: 200, nl: 1.45, nh: 2.014, nc: 1.45, f: 0.67 },
@@ -85,6 +93,7 @@ function viewHash(view,chapter) {
 function showPanel(view) {
   const planar = ["bulk","edge","finite"].includes(view);
   document.body.classList.remove("editing", "editing2d", "editingDesign");
+  $("realOnly").hidden=!["bulk","2d","design","docs"].includes(view)||!hasExtinction(p);
   $("homeView").hidden = view !== "home";
   $("modelNav").hidden = view === "home";
   document.querySelector(".layout").hidden = !planar;
@@ -205,7 +214,14 @@ function readSource(params) {
   cells = Math.min(40, Math.max(1, parseInt(params.get("cells")) || 9));
   hold = params.get("hold") === "lambda" ? "lambda" : "f";
   pick = Math.max(0, parseInt(params.get("mode")) || 0);
+  $("complexQuantity").value=params.get("profile")||"components";
+  if(!$("complexQuantity").value)$("complexQuantity").value="components";
+  const length=Number(params.get("distance"));
+  $("powerLength").value=length>0&&length<=1e6?length:1;
   $("preset").value = Object.keys(defaults).some(k => params.has(k)) ? "custom" : "paper";
+  if(params.get("example")==="perovskite"&&!params.has("materials")){
+    p=perovskiteExample();hold="lambda";cells=9;$("preset").value="perovskite";
+  }
 }
 let initialError;
 try{readSource(url);}catch(error){
@@ -237,6 +253,7 @@ window.addEventListener("popstate", () => {
 const isEdge = () => tab === "edge",
   isFiniteGuide = () => tab === "finite",
   hasCladding = () => tab !== "bulk",
+  complexGuide = () => hasCladding() && hasExtinction(p),
   wave = () => period(p) / p.f;
 const metric = (l, v) =>
   '<div class="metric"><span>' +
@@ -314,6 +331,7 @@ function encodeGuide(values){
 }
 function checkedIndices(q){
   const values=indicesAt(q,period(q)/q.f);
+  if(hasExtinction(q))extinctionAt(q,period(q)/q.f);
   if(![values.nh,values.nl,values.nc].every(n=>n>=1&&n<=4.2))throw Error("Material indices must stay between 1 and 4.2.");
   if(values.nh<=values.nl)throw Error("The film index must exceed the spacer index.");
   return values;
@@ -348,7 +366,9 @@ function sync() {
   $("holdHint").textContent = hold === "f"
     ? "The wavelength scales with the period so that Λ/λ stays constant."
     : "Changing the period changes Λ/λ while the wavelength stays fixed.";
-  const showEdgeHoldHint = isEdge() && Math.abs(p.nc - p.nl) < 1e-10;
+  const k=extinctionAt(p,wave());
+  const showEdgeHoldHint = isEdge() && Math.abs(p.nc - p.nl) < 1e-10 && Math.abs(k.nc-k.nl)<1e-14;
+  $("realOnly").hidden=tab!=="bulk"||!hasExtinction(p);
   $("edgeHoldHint").hidden = !showEdgeHoldHint;
   $("edgeHoldHint").textContent = showEdgeHoldHint
     ? "With matched cladding and fixed λ, d₂ and d₃, changing d₁ alters the penetration depth. The effective index stays constant as long as the edge mode exists."
@@ -376,6 +396,10 @@ function sync() {
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
   sourceParams = encodeGuide({ ...p, hold, mode: pick, cells });
+  if(complexGuide()){
+    sourceParams.set("profile",$("complexQuantity").value);
+    sourceParams.set("distance",$("powerLength").value);
+  }
   history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
@@ -460,9 +484,11 @@ $("hold").onchange = (e) => {
 };
 function preset(k) {
   entered.clear();
-  p = { ...defaults, ...presets[k] };
-  if (k === "paper") cells = 9;
-  hold = "f";
+  p = k==="perovskite"?perovskiteExample():{ ...defaults, ...presets[k] };
+  if (k === "paper"||k==="perovskite") cells = 9;
+  hold = k==="perovskite"?"lambda":"f";
+  $("powerLength").value=1;
+  $("complexQuantity").value="components";
   pick = 0;
   $("preset").value = k;
   render();
@@ -599,6 +625,8 @@ const svg = (w, h, s, label, click = false) =>
   s +
   "</svg>";
 function stack() {
+  const kappa=complexGuide()?extinctionAt(p,wave()):null;
+  const index=k=>fmt(p[k])+(!kappa?.[k]?"":(kappa[k]>0?" + ":" − ")+fmt(Math.abs(kappa[k]))+"i");
   const width = Math.max(300, $("stack").clientWidth),
     w = width - 68,
     orientation = axes(width - 43, 58),
@@ -617,7 +645,7 @@ function stack() {
     s+=txt(left,87,"z = −NΛ/2",K,"middle",11)+txt(right,87,"z = +NΛ/2",K,"middle",11);
     $("stack").innerHTML=svg(width,96,s+orientation,"Finite multilayer with cladding on both sides. Light propagates along +y, out of the page.");
     $("geoTitle").textContent="Finite multilayer";
-    $("legend").innerHTML=sw(film,"Film n<sub>h</sub> = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer n<sub>ℓ</sub> = "+fmt(p.nl),true)+sw("#c5b7df","Cladding n<sub>c</sub> = "+fmt(p.nc),true)+"<span>Propagation along +y, out of the page</span>";
+    $("legend").innerHTML=sw(film,"Film n<sub>h</sub> = "+index("nh"),true)+sw("#b5d3e6","Spacer n<sub>ℓ</sub> = "+index("nl"),true)+sw("#c5b7df","Cladding n<sub>c</sub> = "+index("nc"),true)+"<span>Propagation along +y, out of the page</span>";
     return;
   }
   const edge = isEdge(),
@@ -670,12 +698,12 @@ function stack() {
     ? "Semi-infinite multilayer"
     : "Periodic multilayer";
   $("legend").innerHTML =
-    sw(film, "Film n<sub>h</sub> = " + fmt(p.nh), true) +
-    sw("#b5d3e6", "Spacer n<sub>ℓ</sub> = " + fmt(p.nl), true) +
+    sw(film, "Film n<sub>h</sub> = " + index("nh"), true) +
+    sw("#b5d3e6", "Spacer n<sub>ℓ</sub> = " + index("nl"), true) +
     (edge
       ? sw(
           p.nc === p.nl ? "#b5d3e6" : "#c5b7df",
-          "Cladding n<sub>c</sub> = " + fmt(p.nc),
+          "Cladding n<sub>c</sub> = " + index("nc"),
           true,
         )
       : "") +
@@ -841,6 +869,8 @@ function projected() {
       if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
       else if (isFiniteGuide()) for (const m of finiteAll) s += dot(X(m.x),Y(p.f),m.kind==="edge-localized"?R:m.kind==="bulk-like"?K:"#7B3294",4);
       else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
+      if(complexGuide()&&modeData[pick])
+        s+='<circle cx="'+X(modeData[pick].x)+'" cy="'+Y(p.f)+'" r="8" fill="none" stroke="'+K+'" stroke-width="1.7"/>';
       return s;
     },
     {
@@ -882,8 +912,8 @@ function requestSweep() {
         if (e.data.id !== seq) return;
         sweep = e.data;
         if (!document.querySelector(".layout").hidden) projected();
-        $("status").textContent = "Up to date";
-        $("csv").disabled = false;
+        $("status").textContent = complex.pending?"Solving modes":"Up to date";
+        $("csv").disabled = complex.pending;
         $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
       job.onerror = () => {
@@ -896,8 +926,8 @@ function requestSweep() {
       job.postMessage({id,p,min:period(p)/hi,max:Math.min(.9,period(p)/lo)});
     }, 90);
   }
-  $("status").textContent = sweep ? "Up to date" : "Updating map";
-  $("csv").disabled = !sweep;
+  $("status").textContent = sweep ? complex.pending?"Solving modes":"Up to date" : "Updating map";
+  $("csv").disabled = !sweep||complex.pending;
 }
 function bulk() {
   $("edgeExplanation").hidden = true;
@@ -1226,28 +1256,51 @@ function drawFiniteField() {
     (closePair ? " Two modes can have the same rounded index. Very small splittings may be below the numerical resolution." : "");
 
 }
+function drawResults(){
+  if(complexGuide())complex.draw(pick);
+  else{
+    isFiniteGuide()?finiteView():isEdge()?edge():bulk();
+    drawField();
+  }
+  document.querySelectorAll("[data-save]").forEach(b=>b.disabled=!$(b.dataset.save).querySelector("svg"));
+}
+const complex=createComplexView({chart,metric,table,line,rect,path,sw,
+  onReady(){
+    if(!document.querySelector(".layout").hidden&&complexGuide()){
+      drawResults();
+      if(sweep)$("status").textContent="Up to date";
+      $("csv").disabled=!sweep;
+      $("projectsDialog").dispatchEvent(new Event("bandsReady"));
+    }
+  },
+  onChange(){sync();drawResults();}
+});
 function render() {
   if (document.querySelector(".layout").hidden) return;
+  const active=complexGuide();
+  for(const id of ["complexNote","complexQuantity","powerControl"])$(id).hidden=!active;
+  $("bandsTitle").textContent=active?"Reference bands":"Projected bands";
+  $("bandHint").textContent=active?"The ring marks the selected mode in the lossless reference (κ = 0). Select a point to solve at that wavelength.":"Select a frequency in the diagram. The dashed line marks your selection.";
   $("error").textContent = "";
   $("additionalTitle").textContent = isEdge() ? "Field matching at the interface" : isFiniteGuide() ? "Field matching" : "Bloch bands at the selected frequency";
   sp = spectrum(p, p.f);
   ms = edges(p, p.f, sp);
   finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map((m,i)=>({...classifyFiniteMode(p,p.f,cells,m,sp),number:i+1})) : [];
-  modeData = isFiniteGuide() ? finiteAll.filter(m=>m.kind==="edge-localized") : isEdge()
+  modeData = isFiniteGuide() ? (active
+    ? [...finiteAll].sort((a,b)=>Number(b.kind==="edge-localized")-Number(a.kind==="edge-localized"))
+    : finiteAll.filter(m=>m.kind==="edge-localized")) : isEdge()
     ? ms
     : sp.bands.flatMap((b, i) =>
         [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
       );
+  if(active)complex.set(p,isFiniteGuide()?cells:0,modeData);
+  else complex.clear();
   pick = Math.min(pick, Math.max(0, modeData.length - 1));
   sync();
   stack();
   requestSweep();
   projected();
-  isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
-  drawField();
-  document
-    .querySelectorAll("[data-save]")
-    .forEach((b) => (b.disabled = !$(b.dataset.save).querySelector("svg")));
+  drawResults();
 }
 document.querySelectorAll("[data-save]").forEach(
   (b) =>
@@ -1274,6 +1327,7 @@ function planarCSV() {
     ["view", tab],
     ["field_selection", $("mode").selectedOptions[0]?.textContent || "none"],
     [],
+    ...(complexGuide()?[...complex.csv(),[],["lossless_reference_only","Bands, classification and projected sweep below use real indices."]]:[]),
     ["f", "band", "ky_min", "ky_max", "zak"],
   ];
   sp.bands.forEach((b, i) => rows.push([p.f, i + 1, b.l.x, b.h.x, b.zak]));
@@ -1286,8 +1340,7 @@ function planarCSV() {
   if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity","classification"],...finiteAll.map(m=>[m.number,m.x/p.f,m.parity,m.kind]),["cells",cells]);
   rows.push(
     [],
-    ["z_over_period", "normalized_field"],
-    ...field,
+    ...(complexGuide()?[]:[["z_over_period", "normalized_field"],...field]),
     [],
     ["f", "type", "index", "ky_low", "ky_high"],
   );
@@ -1306,9 +1359,12 @@ const plotResize = new ResizeObserver(() => {
   if (!$("project").clientWidth) return;
   stack();
   projected();
-  drawField();
-  if ($("additionalAnalysis").open) {
-    isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
+  if(complexGuide())drawResults();
+  else{
+    drawField();
+    if ($("additionalAnalysis").open) {
+      isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
+    }
   }
 });
 plotResize.observe($("project"));
@@ -1377,10 +1433,12 @@ function captureProject(){
     Object.assign(record,docsModule.captureDimerProject(cells));
   }else{
     root=document.querySelector(".layout main");
-    if(!sweep&&$("status").textContent!=="Map failed")return {pending:true};
+    if(complex.pending||(!sweep&&$("status").textContent!=="Map failed"))return {pending:true};
+    if(complexGuide())record.source=sourceParams.toString();
     if(view==="finite")record.guide.mode=pick;
     record.settings={zoom,additional:$("additionalAnalysis").open};
     record.note=$("mode").selectedOptions[0]?.textContent||"No field selected.";
+    if(complexGuide())record.note+=". Complex 1D mode. Bands and classification use the lossless reference. "+$("complexSummary").textContent;
     record.csv.push({name:"Bands, modes and field",text:planarCSV()});
   }
   record.figures??=captureFigures(root);
@@ -1453,6 +1511,7 @@ async function applyMaterials(g){
       adopt(params);
       history.replaceState(null,"",viewHash(view));
     }
+    $("realOnly").hidden=!hasExtinction(g.p);
     if(view==="2d")twoDSourceKey=sourceKey2D(sourceParams);
   }else{
     await openProjectView(view,paramsFor(g,0,hold),current.get("chapter"));

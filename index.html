@@ -9,12 +9,12 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=50" />
+    <link rel="stylesheet" href="style.css?v=56" />
     <link rel="stylesheet" href="docs/documentation.css?v=52" />
     <link rel="stylesheet" href="finite2d.css?v=54" />
     <link rel="stylesheet" href="design.css?v=54" />
     <link rel="stylesheet" href="projects.css?v=53" />
-    <link rel="stylesheet" href="material-library.css?v=54" />
+    <link rel="stylesheet" href="material-library.css?v=56" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -48,6 +48,7 @@
       </button>
     </nav>
     <p id="navigationError" role="alert" hidden></p>
+    <p id="realOnly" class="hint" hidden>This view uses only the real refractive indices. Open the semi-infinite or finite 1D waveguide to calculate absorption and gain.</p>
     <main id="homeView" aria-labelledby="homeTitle">
       <h1 id="homeTitle" tabindex="-1">Crystal and waveguide models</h1>
       <p id="homeMaterials" hidden></p>
@@ -58,7 +59,7 @@
         </a>
         <a href="#view=edge" data-open="edge" aria-description="The orange field decays from the left edge into the repeating layers.">
           <img src="illustrations/edge.svg" alt="" width="320" height="172" />
-          <div><h2>Semi-infinite waveguide</h2><p>Find edge modes and their penetration depth at a single crystal boundary.</p></div>
+          <div><h2>Semi-infinite waveguide</h2><p>Find edge modes at a single boundary. Calculate penetration depth, absorption and gain.</p></div>
         </a>
         <a href="#view=finite" data-open="finite" aria-description="The even edge mode has a field maximum near each end of the finite stack.">
           <img src="illustrations/finite.svg" alt="" width="320" height="172" />
@@ -92,6 +93,7 @@
         ><select id="preset">
           <option value="paper">da Silva et al. (Δ/Λ = 0.05)</option>
           <option value="sin">Si₃N₄ / SiO₂ at 1 µm</option>
+          <option value="perovskite">CsPbBr₃ / SiO₂ at 550 nm</option>
           <option value="uniform">Equal spacings (Δ = 0)</option>
           <option value="reverse">Reversed dimerization</option>
           <option value="custom" disabled>Custom design</option>
@@ -102,7 +104,7 @@
           ><button data-pol="TM">TM (E<sub>x</sub>)</button>
         </div>
         <details class="parameter-group"><summary>Refractive indices</summary>
-        <button type="button" id="assignMaterials">Choose materials</button>
+        <button type="button" id="assignMaterials">Materials, absorption and gain</button>
         <p id="assignedMaterials" class="hint" hidden></p>
         <div id="materials"></div>
         <label class="check" id="lock"
@@ -156,18 +158,27 @@
           </div>
           <div id="stack"></div>
           <div class="metrics" id="metrics"></div>
+          <div id="complexNote" hidden>
+            <p class="hint" id="complexSummary" role="status"></p>
+            <details><summary>How to interpret loss and gain</summary>
+              <p id="complexIndices"></p>
+              <p>We follow each guided mode from the real-index reference as we turn on the imaginary part of each layer index. The branches and markers in the band diagram identify those starting modes. A branch can lose confinement or become difficult to track. We report unresolved branches separately.</p>
+              <p>With fields proportional to exp(iβy − iωt), a positive Im(n<sub>eff</sub>) gives loss and a negative value gives gain. The signed power attenuation is α = 4π Im(n<sub>eff</sub>)/λ. Thus P(y) = P(0) exp(−αy). The last metric gives the change in power in dB per centimetre, positive for amplification.</p>
+              <p>We impose transverse decay and solve at real vacuum wavelength. This calculation excludes outgoing radiation modes and modes with no guided reference branch. The residual measures boundary matching. It cannot establish the accuracy of arbitrarily small losses.</p>
+            </details>
+          </div>
         </section>
         <div class="plots">
           <section>
             <div class="row">
-              <h2>Projected bands</h2>
+              <h2 id="bandsTitle">Projected bands</h2>
               <div class="tools"><button class="link" id="zoom">Zoom in</button
               ><button class="save" data-save="project" aria-label="Download projected bands as SVG">SVG ↓</button></div>
             </div>
             <div id="project" class="graph"></div>
             <div class="plot-caption">
               <div class="legend" id="specKey"></div>
-              <p class="hint">Select a frequency in the diagram. The dashed line marks your selection.</p>
+              <p class="hint" id="bandHint">Select a frequency in the diagram. The dashed line marks your selection.</p>
             </div>
           </section>
           <section class="field">
@@ -175,6 +186,12 @@
               <h2 id="fieldTitle"></h2>
               <div class="tools">
                 <select id="mode" aria-label="Field solution"></select>
+                <select id="complexQuantity" aria-label="Mode profile quantity" hidden>
+                  <option value="components">Real and imaginary parts</option>
+                  <option value="magnitude">Magnitude</option>
+                  <option value="phase">Phase</option>
+                  <option value="heat">Absorbed power density</option>
+                </select>
                 <button class="save" data-save="field" aria-label="Download field as SVG">SVG ↓</button>
               </div>
             </div>
@@ -195,6 +212,9 @@
               <h2 id="rightTitle"></h2>
               <button class="save" data-save="detail" aria-label="Download additional plot as SVG">SVG ↓</button>
             </div>
+            <label id="powerControl" hidden>Propagation distance (mm)
+              <input id="powerLength" type="number" min="0" max="1000000" step="any" value="1" />
+            </label>
             <div id="detail" class="graph"></div>
             <div id="detailText" class="hint"></div>
             <div id="edgeExplanation" class="edge-explanation" hidden>
@@ -223,7 +243,7 @@
           <div id="results"></div>
         </section>
         <footer>
-          <span>The transfer-matrix model assumes lossless, isotropic layers and follows the notation of
+          <span>The transfer-matrix model uses isotropic layers and follows the notation of
             <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
           <a href="https://github.com/jorpago2/ssh-photonic-crystal">Source code</a>
         </footer>
@@ -239,7 +259,12 @@
           <div class="ml-actions"><h3>Waveguide materials</h3><button class="ml-mobile" id="mlBrowse">Library ↓</button></div>
           <label>Wavelength (nm)<input id="mlLambda" type="number" step="any" min="0"></label>
           <div id="mlLayers"></div>
-          <p class="ml-hint">Each layer uses one real index. For a birefringent crystal, choose the principal index for your orientation. The solver neglects absorption.</p>
+          <details class="ml-help">
+            <summary>How do absorption and gain work?</summary>
+            <p>The semi-infinite and finite 1D waveguides use n + iκ. Positive κ attenuates the field and negative κ amplifies it. The other models use the real index. For a birefringent crystal, choose the principal index for your orientation.</p>
+            <p>Each override replaces the material absorption in that layer. Enter a positive magnitude for loss or gain in cm⁻¹, or enter κ with its sign. The power coefficient is α = 4πκ/λ, with λ in cm. Power varies as exp(−αL) in a uniform medium.</p>
+            <p>Gain is a prescribed small-signal value. The model keeps n fixed when you change κ and omits pump dynamics, saturation and spontaneous emission. Use measured n and κ together to represent a pumped spectrum.</p>
+          </details>
           <p id="mlContext" class="ml-hint"></p>
           <p class="ml-hint">Shared model links include the assigned coefficients or CSV data.</p>
           <p id="mlError" role="alert"></p>
@@ -258,10 +283,12 @@
             <button data-quantity="n">Index <i>n</i><b></b></button>
             <button data-quantity="ng">Group index <i>n</i><sub>g</sub><b></b></button>
             <button data-quantity="D">Material <i>D</i><b></b></button>
+            <button data-quantity="kappa">Extinction <i>κ</i><b></b></button>
+            <button data-quantity="alpha">Signed <i>α</i><b></b></button>
           </div>
           <div id="mlPlot"></div>
           <p id="mlPlotError" role="alert"></p>
-          <p class="ml-hint">Select a quantity and click the curve to inspect a wavelength. Material dispersion is in fs/(nm cm).</p>
+          <p class="ml-hint">Select a quantity and click the curve to inspect a wavelength. D is in fs/(nm cm). Positive α means absorption and negative α means gain, both in cm⁻¹.</p>
           <div class="ml-actions"><button id="mlCSV">Download CSV</button><button id="mlSVG">Download SVG</button><button id="mlEdit">Edit</button><button id="mlCopy">Duplicate</button><button id="mlDelete">Delete</button></div>
           <p id="mlConfirm" hidden><span></span> <button id="mlCancelDelete">Cancel</button> <button id="mlRemove">Delete material</button></p>
           <p id="mlNotice" role="status"></p>
@@ -275,6 +302,8 @@
         <label>Index model<select id="mlKind"><option value="constant">Constant index</option><option value="sellmeier">Sellmeier</option><option value="cauchy">Cauchy</option><option value="table">Tabulated index (CSV)</option></select></label>
         <div id="mlBounds" class="ml-range"><label>Minimum wavelength (nm)<input type="number" step="any" id="mlLo"></label><label>Maximum wavelength (nm)<input type="number" step="any" id="mlHi"></label></div>
         <div id="mlCoefficients"></div>
+        <div id="mlEditorLoss"></div>
+        <p class="ml-hint">Positive κ gives absorption. Negative κ gives small-signal gain. For absorption or gain in cm⁻¹, enter a positive power coefficient. A constant setting replaces any κ column in the CSV.</p>
         <p id="mlEditorError" role="alert"></p>
         <div class="ml-actions"><button class="ml-primary" type="submit">Save material</button><button type="button" id="mlCancel">Cancel</button></div>
       </form>
@@ -318,7 +347,7 @@
         The cladding occupies z &lt; 0. The calculation selects the decaying
         Bloch solution in each gap and matches both tangential fields at z = 0.
         The cladding index can differ from the spacer index. There is no second
-        edge. Only bound modes with real propagation constants are shown. A gap
+        edge. We require transverse decay on both sides. A gap
         mode alone does not establish a topological origin.
       </p>
       <p>
@@ -336,10 +365,15 @@
         wavelength.
       </p>
       <h3>Finite waveguide</h3>
-      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
+      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. We exclude outgoing leaky modes.</p>
+      <h3>Absorption and small-signal gain in the 1D waveguides</h3>
+      <p>To try the model, select <strong>CsPbBr₃ / SiO₂ at 550 nm</strong> under Reference design. The example uses an illustrative geometry and passive optical constants measured on a bulk crystal. Actual films can differ.</p>
+      <p>Open Materials to assign a complex index to any layer. For the convention exp(iβy − iωt), positive κ in n + iκ means absorption. A negative κ represents net material gain at the specified operating point. A passive extinction spectrum alone cannot predict gain under pumping.</p>
+      <p>We first find guided modes with κ = 0. We then increase κ continuously to its assigned value and solve the complex boundary conditions at each step. For a semi-infinite crystal we require |ζ| &lt; 1. For a finite stack we retain the reflection symmetry of each mode and require decay in both claddings. The field selector includes the bulk-like reference branches in this calculation.</p>
+      <p>The projected bands, gap labels and edge classification describe the real-index reference. The mode profile, complex effective index and power change describe the actual layers. The solver can miss branches near degeneracies and modes that appear only when κ is nonzero. We prescribe the material response and omit pump dynamics, spontaneous emission and gain saturation.</p>
       <h3>Calculation and export</h3>
       <p>
-        Indices are real. In Materials, each layer can use a fixed index or a wavelength-dependent model. The sampled dispersion
+        In Materials, each layer can use a fixed index or a wavelength-dependent model. The sampled dispersion
         map may miss very narrow features. Select a frequency to solve that
         slice independently. Frequency and propagation constant in the CSV are
         normalized as on the plot axes. CSV contains the current parameters,
@@ -348,7 +382,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=55"></script>
+    <script type="module" src="app.js?v=56"></script>
   </body>
 </html>
 
