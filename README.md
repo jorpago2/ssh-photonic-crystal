@@ -19,6 +19,8 @@ The finite-mode selector shows edge-localized modes only. The table also lists o
 
 Use Copy link to share parameters. Export individual vector plots as SVG or download the numerical results as CSV.
 
+[Topological mode classification](https://jorpago2.github.io/ssh-photonic-crystal/?group=topology&tool=origin#view=design) follows the first gap of the bare semi-infinite crystal at fixed wavelength and period. The complex-plane plot uses the reduced matched-dimer coupling q = ρ + exp(i k_z Λ). The solver calculates the first-band Zak phase independently from inversion parities about the centre of d₃. An edge assignment also requires the boundary solution. A failed trace leaves the origin unresolved.
+
 ## Model and limits
 
 Propagation is along y. The stack starts at z = 0 with d₁/2, d₂, d₃, d₂, d₁/2. The period Λ is their sum. Normalized frequency is Λ/λ and normalized propagation constant is kᵧΛ/(2π). Their ratio gives the effective index.

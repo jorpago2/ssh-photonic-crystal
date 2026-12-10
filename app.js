@@ -107,9 +107,10 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=39");
+    if (!designModule) designModule = await import("./design.js?v=40");
     const source = {p: {...p}, n: cells, lambda: wave()};
-    designModule.mountDesign(source);
+    const initialTool = !$("designView").childElementCount && initialDesignSource ? new URLSearchParams(location.search).get("tool") : null;
+    designModule.mountDesign(source,initialTool);
     showPanel("design");
     const sourceHash = new URLSearchParams(location.hash.slice(1)); sourceHash.set("view", "design");
     history.replaceState(null, "", "#" + sourceHash);

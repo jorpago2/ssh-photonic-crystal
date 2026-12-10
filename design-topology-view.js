@@ -1,7 +1,7 @@
 import {period} from './physics.js?v=9';
 import {axes} from './diagram.js?v=1';
 import {$,value,fmt} from './design-toolkit.js?v=34';
-import {topology,bulkOnly} from './design-topology.js?v=39';
+import {topology,bulkOnly} from './design-topology.js?v=40';
 
 export function configureTopology(task){
   const tool=topology[task];
@@ -69,6 +69,7 @@ export function topologyPreview(task,guide,step){
   const {p}=guide;
   if(task==='bandgap'&&step===1)return {title:'Requested gap',html:gapTarget()};
   const notes={
+    origin:'The crystal begins halfway through the spacer and extends to the right. We measure the parity of the Bloch fields about the dashed line at the centre of d₃.',
     phase:'We vary both spacings on the map. The dashed line marks the inversion centre used to define the Zak phase.',
     transition:'As one spacer widens, the other narrows by the same amount. The period and film thickness stay fixed. We measure parity about the dashed line.',
     bandgap:'The dashed line marks the cell origin used for band parity and Zak phase. The search changes the dimensions within your limits.',
@@ -79,4 +80,4 @@ export function topologyPreview(task,guide,step){
     '<p class="hint">Light propagates along +y, out of the page. The layers are uniform along x.</p>'};
 }
 
-export const suggestedNext={phase:'transition',transition:'existence',bandgap:'existence',existence:'protection',protection:'existence',bic:'algebraic'};
+export const suggestedNext={origin:'existence',phase:'transition',transition:'origin',bandgap:'existence',existence:'protection',protection:'existence',bic:'algebraic'};

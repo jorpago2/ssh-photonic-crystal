@@ -10,8 +10,8 @@ export const groups = [
   {title:'Field profile', tools:['penetration','profile','inverse','apodization','overlap','isolation']},
   {title:'Edge coupling and size', tools:['minimum','coupling','couplingBand']},
   {title:'Topology and interfaces',id:'topology',
-    tools:['phase','bandgap','transition','existence','protection','bic','topoInterface','interface'],
-    description:'Start with the bands of the periodic crystal. Then choose a termination or join two domains to see whether a localized mode exists and which changes it survives.'},
+    tools:['origin','phase','bandgap','transition','existence','protection','bic','topoInterface','interface'],
+    description:'Classify an edge mode, explore the bulk bands or join two crystals to design an interface mode.'},
   {title:'Coatings and confinement', tools:['coating','broadCoating','confinement']},
   {title:'Combined objectives and tolerances', tools:['family','algebraic','disorder','robust']}
 ];

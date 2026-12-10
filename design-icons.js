@@ -21,6 +21,10 @@ const stack = (xs,y,h) => box(4,y,118,h,pale)+films(xs,y,h);
 export function goalGraphic(task) {
   let drawing;
   switch (task) {
+    case 'origin':
+      drawing=axes('n','Δ / Λ')+path('M25 14L117 59',grey,2,true)+path('M25 59L117 14',orange,2)+
+        path('M71 36.5Q96 33 117 36',blue,3)+dot(113,35.6,blue);
+      break;
     case 'phase':
       drawing=path('M25 10H117V64H25Z',ink,1.3)+
         '<path d="M26 11H116L26 63Z" fill="#cfe6f5"/><path d="M116 11V63H26Z" fill="#fbe1c8"/>'+

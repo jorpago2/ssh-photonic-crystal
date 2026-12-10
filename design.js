@@ -1,12 +1,12 @@
-import {topology,bulkOnly} from './design-topology.js?v=39';
-import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=39';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=39';
-import {preliminaryReport} from './design-preliminary.js?v=39';
+import {topology,bulkOnly} from './design-topology.js?v=40';
+import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=40';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=40';
+import {preliminaryReport} from './design-preliminary.js?v=40';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=39';
+import {mountSteps} from './design-steps.js?v=40';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -18,12 +18,12 @@ import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
-import {goalGraphic} from './design-icons.js?v=39';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=39';
+import {goalGraphic} from './design-icons.js?v=40';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=40';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=39';
+import {tools} from './design-tools.js?v=40';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
 Object.assign(goals,tools);
@@ -91,6 +91,12 @@ function plot(title,xlabel,ylabel,series,stack){
  const marker=stack?featurePosition(stack,state.outputOptions||state.options):null;
  const index=charts.push({title,xlabel,ylabel,series,stack,marker})-1;
  return `<div class="design-chart" data-chart="${index}"></div>`;
+}
+// Keep the resize observer and the chart data in sync as the user moves a slider.
+function updatePlot(node,title,xlabel,ylabel,series,stack){
+ const chart={title,xlabel,ylabel,series,stack};
+ charts[Number(node.dataset.chart)]=chart;
+ if(node.clientWidth)node.innerHTML=chartSvg(chart,node.clientWidth,0);
 }
 function chartSvg({title,xlabel,ylabel,series,stack,marker},W,pairedHeight){
  const pts=series.flatMap(s=>s.data.filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)));
@@ -184,7 +190,7 @@ function topologyResult(o,result,inspection={}){
   charts=[];
   showCharts(tool.report(result,o,plot));
   const next=$('topologyNext'),tail=o.task==='bic';
-  const destinations=tail?['algebraic']:['phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
+  const destinations=tail?['algebraic']:['origin','phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
   next.replaceChildren(...destinations.filter(id=>id!==o.task).map(id=>new Option(goals[id].title,id)));
   next.value=suggestedNext[o.task];
   $('topologyUse').textContent=tail?'Check finite truncation':'Use this cell';
@@ -196,7 +202,7 @@ function topologyResult(o,result,inspection={}){
       :'The selected termination has an extra layer. Choose an uncoated cell to continue.';
     $('topologyUse').onclick=()=>{
       if(!p)return;
-      const task=next.value,order=o.gap??o.order??(o.task==='transition'?1:undefined);
+      const task=next.value,order=o.gap??o.order??(['transition','origin'].includes(o.task)?1:undefined);
       // Bulk calculations have no exterior. Restore an independently chosen
       // cladding if it is still compatible with the new film index.
       const prior=state.source.p;
@@ -222,7 +228,7 @@ function topologyResult(o,result,inspection={}){
     };
   };
   choose(result.p,result.lambda??o.lambda);
-  tool.bind?.(host,result,o,choose);
+  tool.bind?.(host,result,o,choose,updatePlot);
   const controls=Array.from(host.querySelectorAll('select[id],input[type="range"][id]'));
   for(const el of controls){
     if(!(el.id in inspection))continue;
@@ -447,7 +453,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=39',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=40',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -1464,7 +1470,7 @@ function nextStep() {
   }else if(!state.canRun)return;
   navigate(state.step+1);
 }
-export function mountDesign(source) {
+export function mountDesign(source,initialTool) {
   const key=JSON.stringify(source);
   if (state?.sourceKey===key) return;
   stopWorker();
@@ -1637,4 +1643,5 @@ export function mountDesign(source) {
     status('');
     previewStructure(!!e.target.closest('[data-part]'));
   };
+  if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
 }
