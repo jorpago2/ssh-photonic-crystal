@@ -7,6 +7,10 @@
   container-type:inline-size;
 }
 .two-d .parameter-scan {margin:0}
+@media (max-width:900px) {
+  .parameter-scan,.two-d .parameter-scan {margin-bottom:12px}
+  body.editing2d .two-d .parameter-scan {display:none}
+}
 .parameter-scan > summary {cursor:pointer;font-weight:600;padding:13px 18px}
 .scan-body {border-top:1px solid var(--line);padding:16px 18px;min-width:0}
 .scan-body label {display:grid;gap:5px;min-width:0;font-size:13px;color:var(--muted)}

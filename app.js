@@ -7,7 +7,7 @@ import {
   finiteProfile,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
-import {mountScan} from "./scan-view.js?v=60";
+import {mountScan} from "./scan-view.js?v=61";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
@@ -95,7 +95,6 @@ function showPanel(view) {
   $("twodView").hidden = view !== "2d";
   $("designView").hidden = view !== "design";
   $("docsView").hidden = view !== "docs";
-  $("help").hidden = !planar;
   $("share").hidden = !planar && view !== "docs";
   document.querySelectorAll("[data-tab]").forEach(button =>
     button.setAttribute("aria-pressed", button.dataset.tab === view));
@@ -119,13 +118,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=60");
+  const response = await fetch("finite2d.html?panel=61");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=60");
+  const module = await import("./finite2d.js?v=61");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -265,9 +264,6 @@ const metric = (l, v) =>
   "</b></div>";
 const math = (tex, displayMode = false) =>
   window.katex.renderToString(tex, { throwOnError: false, displayMode });
-document.querySelectorAll("[data-tex]").forEach((el) => {
-  el.innerHTML = math(el.dataset.tex);
-});
 const sw = (c, l, block = false) =>
   '<span class="key"><i class="swatch ' +
   (block ? "block" : "") +
@@ -519,21 +515,25 @@ $("applyMobile").onclick = () => {
   $("openParams").focus();
   requestAnimationFrame(()=>render());
 };
-$("help").onclick = () => $("about").showModal();
-document.body.classList.toggle(
-  "dark",
-  localStorage.getItem("theme") === "dark",
-);
-$("theme").onclick = () =>
-  localStorage.setItem(
-    "theme",
-    document.body.classList.toggle("dark") ? "dark" : "light",
-  );
+function setTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  const label = dark ? "Switch to light theme" : "Switch to dark theme";
+  $("theme").title = label;
+  $("theme").setAttribute("aria-label", label);
+}
+setTheme(localStorage.getItem("theme") === "dark");
+$("theme").onclick = () => {
+  const dark = !document.body.classList.contains("dark");
+  setTheme(dark);
+  localStorage.setItem("theme", dark ? "dark" : "light");
+};
+let copyTimer;
 $("share").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href);
-    $("share").textContent = "Copied";
-    setTimeout(() => ($("share").textContent = "Copy link"), 1400);
+    clearTimeout(copyTimer);
+    $("copyStatus").textContent = "Link copied";
+    copyTimer = setTimeout(() => ($("copyStatus").textContent = ""), 1600);
   } catch {
     prompt("Copy this link", location.href);
   }

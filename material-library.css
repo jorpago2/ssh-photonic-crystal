@@ -54,13 +54,6 @@
   .ml-metrics button { font-size:13px; }
   .ml-metrics b { font-size:16px; }
 }
-@media(max-width:570px){
-  header { height:auto; min-height:54px; flex-wrap:wrap; padding-block:8px; }
-  header .brand b { font-size:15px; }
-  header:has(#share:not([hidden])) .tools { width:100%; justify-content:flex-start; }
-  header:has(#share:not([hidden])) .tools button { flex:auto; }
-}
 @media(max-width:380px){
-  header .tools { flex-shrink:1; }
   #materialDialog .ml-range label { font-size:12px; }
 }

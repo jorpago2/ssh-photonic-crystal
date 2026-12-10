@@ -1,4 +1,3 @@
-#projectsButton { display:inline-flex; align-items:center; gap:7px; }
 #projectsDialog {
   width:min(770px,96vw);
   max-height:90dvh;
@@ -43,20 +42,10 @@
 .pr-figures img { display:block; width:100%; height:168px; object-fit:contain; background:white; padding:7px; }
 .pr-figures button { border:0; border-top:1px solid var(--line); flex:1; }
 @media(max-width:650px){
-  #projectsButton svg { display:none; }
   #projectsDialog { padding:0 15px 20px; }
   .pr-tabs button { flex:1; padding-inline:4px; }
   .pr-row input,.pr-row select { flex-basis:100%; }
   .pr-row button { width:100%; }
   .pr-figures { grid-template-columns:1fr; }
   .pr-buttons button { padding:8px; }
-}
-@media(max-width:430px){
-  header .brand { min-width:0; }
-  header .brand b { font-size:13px; }
-  header .tools { flex-shrink:0; }
-}
-@media(max-width:365px){
-  header .brand img { display:none; }
-  header button { padding-inline:4px; }
 }

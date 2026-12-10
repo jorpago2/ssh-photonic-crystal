@@ -121,6 +121,18 @@ export function mountScan(host,applyPoint){
  const ui=Object.fromEntries([...host.querySelectorAll('[data-s]')].map(e=>[e.dataset.s,e]));
  const vector=host.id==='vectorScan';
  const field=document.querySelector(vector?'.two-field':'.layout .field');
+ const results=document.querySelector(vector?'.two-comparison':'.layout .geometry');
+ // Move the existing panel so keyboard order follows the layout and the
+ // current sweep survives a change of orientation.
+ const mobile=matchMedia('(max-width:900px)');
+ const edit=document.getElementById(vector?'open2dParams':'openParams').parentElement;
+ const desktopNext=host.nextElementSibling;
+ function placePanel(){
+   if(mobile.matches)edit.after(host);
+   else desktopNext.before(host);
+ }
+ mobile.addEventListener('change',placePanel);
+ if(mobile.matches)placePanel();
  const back=document.createElement('div'),backButton=document.createElement('button'),appliedText=document.createElement('span');
  back.className='scan-return';back.hidden=true;
  backButton.type='button';
@@ -251,9 +263,8 @@ export function mountScan(host,applyPoint){
    backButton.focus({preventScroll:true});
    // Keep the structure in view on wide screens. On a phone the field is
    // below the band diagram or cross-section, so go directly to the field.
-   const top=vector?host.nextElementSibling:host.previousElementSibling;
    const y=Math.min(field.getBoundingClientRect().top-12,
-     Math.max(top.getBoundingClientRect().top-12,back.getBoundingClientRect().bottom+24-window.innerHeight));
+     Math.max(results.getBoundingClientRect().top-12,back.getBoundingClientRect().bottom+24-window.innerHeight));
    window.scrollBy(0,y);
  }
  backButton.onclick=()=>{

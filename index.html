@@ -9,13 +9,13 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=60" />
+    <link rel="stylesheet" href="style.css?v=61" />
     <link rel="stylesheet" href="docs/documentation.css?v=52" />
     <link rel="stylesheet" href="finite2d.css?v=54" />
     <link rel="stylesheet" href="design.css?v=54" />
-    <link rel="stylesheet" href="projects.css?v=53" />
-    <link rel="stylesheet" href="material-library.css?v=54" />
-    <link rel="stylesheet" href="scan.css?v=60" />
+    <link rel="stylesheet" href="projects.css?v=61" />
+    <link rel="stylesheet" href="material-library.css?v=61" />
+    <link rel="stylesheet" href="scan.css?v=61" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -24,15 +24,22 @@
         <img src="mark.svg" width="31" height="31" alt="" /><b>SSH photonic crystal</b>
       </a><span class="by">Jorge Parra Gómez</span>
       <div class="tools">
-        <button id="openMaterials" aria-haspopup="dialog">Materials</button>
-        <button id="projectsButton" aria-haspopup="dialog" aria-label="Projects" title="Save projects, share structures and export results"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h8l2.4 3H22v12H2z"/></svg>Projects</button>
-        <button
-          id="theme"
-          aria-label="Toggle dark theme"
-          title="Toggle dark theme"
-        >
-          ◐</button
-        ><button id="help" hidden>Model</button><button id="share" hidden>Copy link</button>
+        <button id="openMaterials" aria-haspopup="dialog" aria-label="Materials" title="Materials">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>
+        </button>
+        <button id="projectsButton" aria-haspopup="dialog" aria-label="Projects" title="Projects and exports">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v10H2z"/></svg>
+        </button>
+        <button id="theme" aria-label="Switch to dark theme" title="Switch to dark theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="moon" d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/>
+            <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+          </svg>
+        </button>
+        <button id="share" aria-label="Copy link" title="Copy link" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-5-2 2-2a5 5 0 0 1 7 7l-2 2m-3 3-2 2a5 5 0 0 1-7-7l2-2"/></svg>
+        </button>
+        <span id="copyStatus" role="status"></span>
       </div>
     </header>
     <nav id="modelNav" aria-label="Crystal model" hidden>
@@ -273,68 +280,8 @@
       <div class="pr-body"></div>
       <div class="pr-preview" hidden></div>
     </dialog>
-    <dialog id="about">
-      <form method="dialog"><button aria-label="Close">Close</button></form>
-      <h2>How to read the model</h2>
-      <p>
-        Light propagates along +<i>y</i>, out of the page. The index varies across the layers
-        along <i>z</i>. We use the photonic-crystal convention of
-        <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a> TE has
-        H<sub>x</sub> along the invariant axis and TM has E<sub>x</sub>.
-      </p>
-      <h3>Geometry</h3>
-      <p>
-        The Δ / Λ control adjusts both spacers while holding the period and film
-        thickness fixed. Individual thickness controls leave the other layers
-        unchanged. The period is <span data-tex="\Lambda=d_1+2d_2+d_3"></span> and <span data-tex="\Delta=(d_3-d_1)/4"></span>. The cell
-        runs from the middle of one d₁ spacer to the middle of the next. The
-        reference preset uses the dimerization of Fig. 2 and nine periods for the
-        finite case. Material indices are evaluated at the selected wavelength.
-      </p>
-      <h3>Infinite crystal</h3>
-      <p>
-        Grey regions contain extended Bloch waves. The transverse bands resolve
-        these states in k<sub>z</sub> at the selected frequency. Bands are
-        numbered downwards in effective index. For an isolated, complete band,
-        opposite H<sub>x</sub> or E<sub>x</sub> parities at the zone centre and boundary give a Zak
-        phase of π. Equal parities give zero. We use the midpoint of d₃ as the
-        inversion centre. Moving the origin by half a period swaps these labels.
-      </p>
-      <h3>Semi-infinite waveguide</h3>
-      <p>
-        The cladding occupies z &lt; 0. The calculation selects the decaying
-        Bloch solution in each gap and matches both tangential fields at z = 0.
-        The cladding index can differ from the spacer index. There is no second
-        edge. Only bound modes with real propagation constants are shown. A gap
-        mode alone does not establish a topological origin.
-      </p>
-      <p>
-        The cell factor ζ multiplies the field after one period. The amplitude
-        penetration depth is <span data-tex="-\Lambda/\ln|\zeta|"></span>. Plots show a finite window of the
-        analytical semi-infinite field.
-      </p>
-      <h3>Try changing the spacer</h3>
-      <p>
-        Choose the semi-infinite waveguide, keep the vacuum wavelength fixed and
-        vary d₁ with matched cladding. Watch the mode index and penetration
-        depth. Then uncheck the match box and change the cladding. With a fixed
-        normalized frequency instead, changing the period also changes the
-        wavelength.
-      </p>
-      <h3>Finite waveguide</h3>
-      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
-      <h3>Calculation and export</h3>
-      <p>
-        Indices are real. In Materials, each layer can use a fixed index or a wavelength-dependent model. The sampled dispersion
-        map may miss very narrow features. Select a frequency to solve that
-        slice independently. Frequency and propagation constant in the CSV are
-        normalized as on the plot axes. CSV contains the current parameters,
-        dispersion samples, selected spectrum and displayed field. All
-        calculations run locally in your browser.
-      </p>
-    </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=60"></script>
+    <script type="module" src="app.js?v=61"></script>
   </body>
 </html>
 
