@@ -26,4 +26,4 @@ The finite solver samples the effective-index range to bracket roots separately 
 
 ## Local use
 
-Run `npm start` with Python available, then open http://127.0.0.1:8080/. Run `npm test` with recent Node.js. There are no package dependencies or build steps.
+Run `npm start` with Python available, then open http://127.0.0.1:8080/. Run `npm test` with recent Node.js. Mathematical notation is rendered locally with the bundled KaTeX library. There is no installation or build step.

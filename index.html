@@ -8,7 +8,8 @@
       content="Explore Bloch bands, Zak phase and guided edge modes of an SSH multilayer with a transfer-matrix solver."
     />
     <title>SSH photonic crystal · Jorge Parra Gómez</title>
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="style.css?v=4" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -185,7 +186,7 @@
       <p>
         The Δ / Λ control adjusts both spacers while holding the period and film
         thickness fixed. Individual thickness controls leave the other layers
-        unchanged. The period is Λ = d₁ + 2d₂ + d₃ and Δ = (d₃ − d₁)/4. The cell
+        unchanged. The period is <span data-tex="\Lambda=d_1+2d_2+d_3"></span> and <span data-tex="\Delta=(d_3-d_1)/4"></span>. The cell
         runs from the middle of one d₁ spacer to the middle of the next. The
         reference preset uses the dimerization of Fig. 2 and constant material
         indices.
@@ -209,7 +210,7 @@
       </p>
       <p>
         The cell factor ζ multiplies the field after one period. The amplitude
-        penetration depth is −Λ / ln |ζ|. Plots show a finite window of the
+        penetration depth is <span data-tex="-\Lambda/\ln|\zeta|"></span>. Plots show a finite window of the
         analytical semi-infinite field. The surface impedance is calculated with
         the same axes on both sides, using exp(−iωt).
       </p>
@@ -232,6 +233,7 @@
         calculations run locally in your browser.
       </p>
     </dialog>
-    <script type="module" src="app.js?v=4"></script>
+    <script src="vendor/katex/katex.min.js"></script>
+    <script type="module" src="app.js?v=5"></script>
   </body>
 </html>

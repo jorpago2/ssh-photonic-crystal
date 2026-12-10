@@ -79,6 +79,11 @@ const metric = (l, v) =>
   "</span><b>" +
   v +
   "</b></div>";
+const math = (tex, displayMode = false) =>
+  window.katex.renderToString(tex, { throwOnError: false, displayMode });
+document.querySelectorAll("[data-tex]").forEach((el) => {
+  el.innerHTML = math(el.dataset.tex);
+});
 const sw = (c, l, block = false) =>
   '<span class="key"><i class="swatch ' +
   (block ? "block" : "") +
@@ -772,8 +777,8 @@ function edge() {
   const m = ms[pick],
     pol = p.pol === "TE";
   $("fieldRatioDefinition").innerHTML = pol
-    ? "<strong>TE field ratio at the interface.</strong> Z = E<sub>y</sub> / H<sub>x</sub> is the surface impedance, evaluated separately in the crystal and the cladding using the same field directions. Z<sub>0</sub> ≈ 376.730 Ω is the free-space impedance. The axis shows the imaginary part of the dimensionless ratio Z / Z<sub>0</sub>."
-    : "<strong>TM field ratio at the interface.</strong> Y = −H<sub>y</sub> / E<sub>x</sub> is the surface admittance, evaluated separately in the crystal and the cladding using the same field directions. Y<sub>0</sub> = 1 / Z<sub>0</sub> is the free-space admittance, with Z<sub>0</sub> ≈ 376.730 Ω. The axis shows the imaginary part of the dimensionless ratio Y / Y<sub>0</sub>.";
+    ? "<strong>TE field ratio at the interface.</strong> " + math(String.raw`Z=E_y/H_x`) + " is the surface impedance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Z_0\approx 376.730\,\Omega`) + " is the free-space impedance. The axis shows " + math(String.raw`\operatorname{Im}(Z/Z_0)`) + "."
+    : "<strong>TM field ratio at the interface.</strong> " + math(String.raw`Y=-H_y/E_x`) + " is the surface admittance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Y_0=1/Z_0`) + " is the free-space admittance, with " + math(String.raw`Z_0\approx 376.730\,\Omega`) + ". The axis shows " + math(String.raw`\operatorname{Im}(Y/Y_0)`) + ".";
   $("rightTitle").textContent = "Field matching at the interface";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
@@ -961,7 +966,9 @@ function finiteView() {
     for(const v of modeData)s+=dot(X(v.x/p.f),Y(0),v.parity==="even"?G:V,4);
     return s;
   });
-  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. The left interface is satisfied by symmetry. Select a mode below to inspect its field.<br><br>The plotted mismatch is (v₂ + g v₁) / (√(v₁² + v₂²) √(1 + g²)), evaluated at the right interface. Here v₁ is Hₓ for TE or Eₓ for TM, v₂ = s ∂v₁/∂(z/Λ), and g = s<sub>c</sub>Λ√(β² − k₀²n<sub>c</sub>²). We use s = 1/n² for TE and s = 1 for TM. The same field continuity is used in the semi-infinite view, where it is displayed as an intersection of surface field ratios.";
+  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. The left interface is satisfied by symmetry. Select a mode below to inspect its field.<br><br>The normalized mismatch at the right interface is" +
+    '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
+    "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
   $("results").innerHTML=modeData.length?table(["Mode","nₑff","Symmetry"],modeData.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
