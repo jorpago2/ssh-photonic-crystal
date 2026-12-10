@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runTask, designBranch, designDispersion} from './design-engine.js?v=6';
+import {runTask, designBranch, designDispersion} from './design-engine.js?v=34';
 import {refineEnvelope, measuredEnvelope, envelopeRms} from './design-envelope.js?v=1';
 import {solveStack} from './design-physics.js';
 import {recoverSpectrum} from './design-joint.js';

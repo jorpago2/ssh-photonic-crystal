@@ -1,7 +1,7 @@
-import {runTask} from './design-engine.js?v=6';
+import {runTask} from './design-engine.js?v=34';
 import {fieldStack} from './design-physics.js?v=2';
 import {predictEnvelope,measuredEnvelope,refineEnvelope} from './design-envelope.js?v=1';
-import {recoverSpectrum} from './design-joint.js?v=1';
+import {recoverSpectrum} from './design-joint.js?v=34';
 import {referenceSweep,sensitivities,isolatedEdges} from './design-reference.js?v=1';
 
 // The mode picker has already solved the reference problem and identified

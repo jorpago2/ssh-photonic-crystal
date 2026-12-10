@@ -1,10 +1,19 @@
+import {resolvedMode} from './design-boundary-field.js?v=34';
 import {envelopeLevels} from './design-envelope.js?v=1';
 import {period,edges,bisect} from './physics.js';
 import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields,nodeCount} from './design-physics.js';
 const C=299792458;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const stackLength=stack=>stack.reduce((sum,layer)=>sum+layer.thickness,0);
-function modeField(p,stack,lambda,m){return {...m,field:fieldStack(p,stack,lambda,m.neff,{samples:4}).points};}
+function modeField(p,stack,lambda,m){
+ // A coating can localize the mode far from the midpoint. Match the two
+ // solutions where their boundary states agree best in that case.
+ if(stack[0].kind==='coating'){
+  const joined=resolvedMode(p,stack,lambda,m);
+  if(joined)return {...m,field:joined.field};
+ }
+ return {...m,field:fieldStack(p,stack,lambda,m.neff,{samples:4}).points};
+}
 export function modes(p,stack,lambda){return solveStack(p,stack,lambda).map(m=>modeField(p,stack,lambda,m));}
 function pick(p,stack,lambda,reference){
  const all=solveStack(p,stack,lambda);if(!all.length)return null;

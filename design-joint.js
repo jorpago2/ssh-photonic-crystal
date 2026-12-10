@@ -1,4 +1,4 @@
-import {designBranch, designDispersion, withDimer} from './design-engine.js?v=6';
+import {designBranch, designDispersion, withDimer} from './design-engine.js?v=34';
 import {measuredEnvelope, envelopeRms} from './design-envelope.js?v=1';
 import {fieldStack, solveStack} from './design-physics.js';
 
@@ -10,7 +10,7 @@ export function recoverSpectrum(o, result) {
   const unchanged = (reason, before = null) =>
     ({...result, joint: {before, after: before, reason}});
   if (s.pol !== p.pol || s.lambda !== lambda)
-    return unchanged('The previous target uses a different polarization or centre wavelength.');
+    return unchanged('The previous target uses a different polarization or operating wavelength.');
 
   const band = s.objective === 'band' || s.objective === 'flat';
   const targetD = s.targetD ?? 0;
@@ -28,19 +28,24 @@ export function recoverSpectrum(o, result) {
     if (!(quality > .99999)) return null;
     const rms = envelopeRms(measuredEnvelope(points, layers), target);
     const centre = {...mode, lambda, field: points};
-    const mid = (count - 1) / 2, values = [];
-    for (let i = 0; i < count; i++) {
-      const l = i === mid ? lambda : lambda + s.band * (i - mid) / (count - 1);
-      const branch = i === mid ? centre : designBranch(q, layers, l, centre);
-      if (!branch) return null;
-      const D = designDispersion(q, layers, l, branch);
-      if (!Number.isFinite(D)) return null;
+    const wavelengths=new Set([lambda]);
+    if(band){
+      const low=s.low??lambda-s.band/2,high=s.high??lambda+s.band/2;
+      for(let i=0;i<count;i++)wavelengths.add(i===count-1?high:low+(high-low)*i/(count-1));
+    }
+    const values=[];
+    for(const l of wavelengths){
+      const branch=l===lambda?centre:designBranch(q,layers,l,centre);
+      if(!branch)return null;
+      const D=designDispersion(q,layers,l,branch);
+      if(!Number.isFinite(D))return null;
       values.push(D);
     }
-    const score = Math.hypot(...values.map(D => D - targetD)) / Math.sqrt(count);
+    const errors=values.map(D=>D-targetD);
+    const score=s.tolerance?Math.max(...errors.map(Math.abs)):Math.hypot(...errors)/Math.sqrt(values.length);
     const indexError = s.targetIndex == null ? 0 : (mode.neff - s.targetIndex) / indexScale;
     const loss = Math.hypot(rms / envelopeScale, score / dispersionScale, indexError);
-    const metrics = {d2: q.d2, d3: q.d3, neff: mode.neff, D: values[mid], score, rms, loss};
+    const metrics = {d2: q.d2, d3: q.d3, neff: mode.neff, D: values[0], score, rms, loss, wavelengths:[...wavelengths]};
     return {metrics, selected: centre};
   }
 

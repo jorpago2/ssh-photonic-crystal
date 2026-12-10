@@ -1,3 +1,4 @@
+import {targetRange,toleranceNote} from './design-toolkit.js?v=34';
 import {measuredEnvelope, envelopeRms} from './design-envelope.js?v=1';
 import {formatResult as fmt} from './parameter-input.js?v=2';
 
@@ -56,7 +57,7 @@ function spectralReport(result, o) {
   const heading = o.joint ? 'Dimer adjustment and the spectral target' : 'Dispersion with the new spacers';
   const note = reason ? `<p class="stage-note">${escapeText(reason)}</p>` : '';
   if (!before && !after) return `<section><h2>Previous spectral target</h2>${note}</section>`;
-  const range = band ? `from ${fmt(o.lambda - s.band / 2)} to ${fmt(o.lambda + s.band / 2)} nm` : `at ${fmt(o.lambda)} nm`;
+  const range = targetRange(s);
   const units = 'fs/(nm cm)';
   const target = `The previous target was <i>D</i> = ${fmt(s.targetD)} ${units} ${range}.${s.targetIndex == null ? '' :
     ` The target effective index was ${fmt(s.targetIndex)} at ${fmt(o.lambda)} nm.`}`;
@@ -67,13 +68,13 @@ function spectralReport(result, o) {
     row('Dimer gap <i>d</i><sub>3</sub> (nm)', 'd3'),
     row('Effective index', 'neff'),
     row(`<i>D</i> at ${fmt(o.lambda)} nm (${units})`, 'D'),
-    row(`${band ? 'RMS' : 'Absolute'} dispersion error (${units})`, 'score'),
+    row(`${s.tolerance ? 'Maximum' : band ? 'RMS' : 'Absolute'} dispersion error (${units})`, 'score'),
     row('RMS amplitude error', 'rms')
   ];
   return `<section><h2>${heading}</h2><p>${target}</p>
     ${table(o.joint ? ['Quantity', 'Before', 'After'] : ['Quantity', 'Finite waveguide'], rows)}
     ${o.joint ? '<p class="stage-note">We keep the spacers fixed and vary the film thickness and dimer gap. The search balances the errors relative to their chosen scales, so one error can increase while the combined error falls.</p>' : ''}
-    ${note}</section>`;
+    ${toleranceNote(s,after)}${note}</section>`;
 }
 
 export function envelopeResults(result, o, plot) {

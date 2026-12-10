@@ -4,21 +4,34 @@ import {overlapFields} from './design-physics.js?v=2';
 // Keep the solved layers and mode, never the rounded values printed in the UI.
 export function completedDesign(o,result){
  const stack=result.stack;
- const reference=['optimize','inverse'].includes(o.task)?{...o.p,d2:stack[1].thickness,d3:stack[2].thickness}:o.p;
+ const reference=result.p??(['optimize','inverse'].includes(o.task)?{...o.p,d2:stack[1].thickness,d3:stack[2].thickness}:o.p);
  const targets=['lambda','targetD','targetIndex','indexScale','dispersionScale','objective','band','d2min','d2max','d3min','d3max'];
- const spectral=o.task==='optimize'?{pol:o.p.pol,...Object.fromEntries(targets.map(k=>[k,o[k]]))}:o.spectral;
+ const settings={pol:o.p.pol,...Object.fromEntries(targets.map(k=>[k,o[k]]))};
+ let spectral=o.spectral;
+ if(o.task==='optimize')spectral=settings;
+ // A usable band need not be centred at the operating wavelength.
+ if(o.task==='bandwidth'){
+  const {low,high,width}=result.final;
+  spectral={...settings,objective:width>0?'band':'point',band:width,low,high,
+   tolerance:o.tolerance,dispersionScale:o.tolerance};
+ }
+ if(o.task==='zeros')spectral=o.targets.length===1&&o.targets[0]===o.lambda?
+   {...settings,objective:'point',targetD:0,band:0}:undefined;
+ if(['indexDesign','groupIndex','family','cutoffDesign'].includes(o.task))spectral=undefined;
  const cell=repeatingCell(reference,stack);
- const feature=o.task==='interface'?{interfaceKind:o.interfaceKind,cell:o.cell}:o.feature;
+ const feature=result.feature??(o.task==='interface'?{interfaceKind:o.interfaceKind,cell:o.cell}:o.feature);
  // Only expose the three uniform thickness controls if they describe the whole stack.
- const uniform=!!cell && !feature && cell.d1>=10 && cell.d1<=800;
+ const uniform=!!cell && !feature && cell.d1>=10 && cell.d1<=800 && cell.d2>=10 && cell.d2<=600 && cell.d3>=10 && cell.d3<=800;
  const p=uniform?cell:reference;
  const identical=stack.every(a=>a.kind==='spacer'||a.thickness===(a.kind==='film'?p.d2:p.d3));
- return {p,n:o.n,lambda:o.lambda,stack,mode:result.selected,task:o.task,feature,uniform,identical,spectral};
+ return {p,n:result.n??o.n,lambda:result.lambda??o.lambda,stack,mode:result.selected,task:o.task,feature,uniform,identical,spectral:result.spectral??spectral,name:result.name};
 }
 
-export function compatible(source,task){
+export function compatible(source,task,scope){
  if(!source?.stack)return true;
- if(task==='interface')return source.uniform;
+ if(source.stack[0].kind==='coating')return ['dispersion','disorder','overlap','confinement'].includes(task);
+ if(scope==='uniform'||task==='interface')return source.uniform;
+ if(scope==='identical')return source.identical&&!source.feature;
  if(['apodization','inverse','optimize'].includes(task))return source.identical&&!source.feature;
  return true;
 }

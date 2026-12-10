@@ -385,7 +385,7 @@ body.dark #designStatus.problem { color: #ffc480; }
 }
 
 .stage-table { white-space: normal; }
-.stage-table td { overflow-wrap: anywhere; }
+.stage-table td { overflow-wrap: normal; }
 .stage-table sub { white-space: nowrap; }
 @container (max-width: 560px) {
   .wide-comparison, .wide-comparison tbody, .wide-comparison tr { display: block; }
@@ -393,4 +393,19 @@ body.dark #designStatus.problem { color: #ffc480; }
   .wide-comparison tbody th { display: block; font-weight: 650; }
   .wide-comparison td { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; }
   .wide-comparison td::before { content: attr(data-column); color: var(--muted); text-align: left; }
+}
+
+.tool-filter { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); padding-bottom:14px; }
+.tool-filter button { background:var(--paper); color:var(--fg); padding:7px 11px; font-size:14px; }
+.tool-filter button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,var(--paper)); font-weight:600; }
+#designProgress.short-flow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#designInputs .design-tool > * { min-width:0; }
+.design-results .formula { max-width:100%; overflow-x:auto; }
+.design-results .stage-scroll { max-width:100%; }
+#continuePanel:has(#variantPicker:not([hidden])) { flex-wrap:wrap; }
+#continuePanel:has(#variantPicker:not([hidden])) > div { flex-basis:100%; }
+@media (max-width:620px) {
+  .tool-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tool-filter button { text-align:left; font-size:13px; }
+  #designProgress.short-flow { display:flex; }
 }

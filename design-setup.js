@@ -1,4 +1,4 @@
-import {apodized} from './design-engine.js?v=6';
+import {apodized} from './design-engine.js?v=34';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -6,9 +6,11 @@ const value = id => readParameter($(id));
 const round = x => Number(x.toPrecision(8));
 
 export const groups = [
-  {title:'Dispersion and guidance', tools:['dispersion','optimize','cutoff']},
-  {title:'Field profile and localization', tools:['apodization','inverse','interface']},
-  {title:'Fabrication tolerances', tools:['disorder']}
+  {title:'Spectral response', tools:['dispersion','indexDesign','groupIndex','optimize','zeros','bandwidth','cutoff','cutoffDesign']},
+  {title:'Field profile', tools:['penetration','profile','inverse','apodization','overlap','isolation']},
+  {title:'Edge coupling and size', tools:['minimum','coupling','couplingBand']},
+  {title:'Interfaces and coatings', tools:['interface','topoInterface','coating','broadCoating','confinement']},
+  {title:'Combined objectives and tolerances', tools:['family','algebraic','disorder','robust']}
 ];
 
 export const goals = {
