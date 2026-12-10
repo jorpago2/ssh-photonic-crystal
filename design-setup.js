@@ -19,7 +19,7 @@ export const groups = [
 export const goals = {
   dispersion: {
     title:'Calculate mode dispersion', step:'Wavelength sweep',
-    description:'Follow the effective index, group index and dispersion as the wavelength changes.',
+    description:'Track a mode in 1D or 2D and calculate its group index and dispersion. In 2D, choose the effective index method or the full-vector solver.',
     hint:'Include the operating wavelength in the sweep.',
     method:[
       "We solve for a mode that decays into a semi-infinite crystal and into the cladding. We follow the same bandgap as the wavelength changes.",

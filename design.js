@@ -1,3 +1,4 @@
+import {mountDispersion2D} from './dispersion2d-view.js?v=48';
 import {topology,bulkOnly} from './design-topology.js?v=43';
 import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
 import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=46';
@@ -20,7 +21,7 @@ import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
 import {goalGraphic} from './design-icons.js?v=45';
 import {startingMethod,startLabels,matchesMethod} from './design-start.js?v=46';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=46';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=48';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
@@ -1130,6 +1131,13 @@ function renderFitStep(current){
   const optional=spectral||['dispersion','cutoff','disorder','apodization'].includes(state.task);
   $('dispersionPath').hidden=!optional||state.step!==1||!!(state.source.stack&&!state.source.uniform);
   $('dispersionModel').options[0].textContent=spectral||state.task==='apodization'?'Semi-infinite, matched cladding':'Semi-infinite edge';
+  const models=$('dispersionModel');
+  const isSweep=state.task==='dispersion';
+  models.options[1].textContent=isSweep?'1D finite waveguide':'Existing finite waveguide';
+  if(isSweep){
+    models.options[0].textContent='1D semi-infinite edge';
+    if(!models.options[2])models.add(new Option('2D finite waveguide','2d'));
+  }else if(models.options[2])models.remove(2);
   $('pathHint').textContent=state.matched
     ?'The cladding matches the spacer. We fit the dimer first, then choose the penetration depth. The finite waveguide is optional.'
     :state.staged?'We solve for one edge first. You can keep that result or continue to the finite waveguide.'
@@ -1151,7 +1159,10 @@ function renderFitStep(current){
   if(k==='size')setupFiniteStack();
 }
 function bindFitControls(){
-  $('dispersionModel').onchange=()=>switchModel($('dispersionModel').value==='matched');
+  $('dispersionModel').onchange=()=>{
+    if($('dispersionModel').value==='2d')openDispersion2D(null,designGuide());
+    else switchModel($('dispersionModel').value==='matched');
+  };
   $('predictionGap').onchange=()=>predict(number('predictionGap'));
   $('openPrediction').onclick=resumePrediction;
   $('dimerSelect').onchange=()=>{
@@ -1549,15 +1560,40 @@ function nextStep() {
   }else if(!state.canRun)return;
   navigate(state.step+1);
 }
+let disposeSweep=null;
+export function openDispersion2D(transfer=null,guide=state.original){
+  disposeSweep?.();
+  stopWorker();
+  chartObserver.disconnect();
+  const host=$('dispersion2dFlow');
+  $('goalPicker').hidden=$('designFlow').hidden=true;
+  host.hidden=false;
+  const leave=()=>{
+    disposeSweep?.();
+    disposeSweep=null;
+    host.hidden=true;
+    const url=new URL(location.href);
+    for(const k of ['model','solver','tool'])url.searchParams.delete(k);
+    history.replaceState(null,'',url);
+  };
+  disposeSweep=mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,
+    onExit:()=>{leave();goTo(0);},
+    on1D:(source,first)=>{leave();chooseGoal('dispersion',source,first,false);}
+  });
+}
+
 export function mountDesign(source,initialTool) {
   const key=JSON.stringify(source);
   if (state?.sourceKey===key) return;
+  disposeSweep?.();
+  disposeSweep=null;
   stopWorker();
   chartObserver.disconnect();
   state={sourceKey:key,original:source,sourceId:0,step:0};
   $('designView').innerHTML=`<main class="design-view">
+    <div id="dispersion2dFlow" hidden></div>
     <div id="goalPicker">
-      <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
+      <h1 id="goalTitle" tabindex="-1">Waveguide design tools</h1>
       <p class="design-lead">Choose what you want to design and how to start. An analytical starting point can still require numerical root finding or refinement.</p>
       ${reading}
       <section id="savedPredictions" hidden>
@@ -1738,5 +1774,6 @@ export function mountDesign(source,initialTool) {
     status('');
     previewStructure(e.target.id==='studyMaterial'||!!e.target.closest('[data-part]'));
   };
-  if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
+  if(initialTool==='dispersion'&&query.get('model')==='2d')openDispersion2D();
+  else if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
 }

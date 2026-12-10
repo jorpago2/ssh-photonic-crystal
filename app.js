@@ -78,14 +78,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=47");
+      const response = await fetch("finite2d.html?panel=48");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=47");
+      twoDModule = await import("./finite2d.js?v=48");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -105,12 +105,14 @@ async function show2d(sourceHash = location.hash) {
     $("open2d").disabled = false;
   }
 }
-async function showDesign() {
+window.addEventListener("dispersion2d", event => showDesign(event.detail));
+async function showDesign(transfer = null) {
   try {
-    if (!designModule) designModule = await import("./design.js?v=46");
+    if (!designModule) designModule = await import("./design.js?v=48");
     const source = {p: {...p}, n: cells, lambda: wave()};
     const initialTool = !$("designView").childElementCount && initialDesignSource ? new URLSearchParams(location.search).get("tool") : null;
-    designModule.mountDesign(source,initialTool);
+    designModule.mountDesign(source,transfer ? null : initialTool);
+    if (transfer) designModule.openDispersion2D(transfer);
     showPanel("design");
     const sourceHash = new URLSearchParams(location.hash.slice(1)); sourceHash.set("view", "design");
     history.replaceState(null, "", "#" + sourceHash);
