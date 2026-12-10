@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Explore Bloch bands, Zak phase and guided edge modes of an SSH multilayer with a transfer-matrix solver."
+      content="Explore SSH photonic crystals and finite waveguides in 1D and 2D. Calculate bands and mode fields, or design for dispersion and localization."
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=50" />
     <link rel="stylesheet" href="finite2d.css?v=48" />
     <link rel="stylesheet" href="design.css?v=49" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
     <header>
-      <img src="mark.svg" width="31" height="31" alt="" /><b
-        >SSH photonic crystal</b
-      ><span class="by">Jorge Parra Gómez</span>
+      <a class="brand" href="#view=home" data-open="home" aria-label="SSH photonic crystal home">
+        <img src="mark.svg" width="31" height="31" alt="" /><b>SSH photonic crystal</b>
+      </a><span class="by">Jorge Parra Gómez</span>
       <div class="tools">
         <button
           id="theme"
@@ -26,17 +26,48 @@
           title="Toggle dark theme"
         >
           ◐</button
-        ><button id="help">Model</button><button id="share">Copy link</button>
+        ><button id="help" hidden>Model</button><button id="share" hidden>Copy link</button>
       </div>
     </header>
-    <nav aria-label="Crystal model">
+    <nav id="modelNav" aria-label="Crystal model" hidden>
+      <button data-tab="home" aria-label="Home" title="Home">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg><span>Home</span>
+      </button>
       <button data-tab="bulk">Infinite crystal</button>
       <button data-tab="edge">Semi-infinite waveguide</button>
-      <button data-tab="finite">Finite waveguide</button>
+      <button data-tab="finite">Finite 1D</button>
       <button id="open2d" data-tab="2d">Finite 2D</button>
       <button id="openDesign" data-tab="design">Design tools</button>
     </nav>
-    <div class="layout">
+    <p id="navigationError" role="alert" hidden></p>
+    <main id="homeView" aria-labelledby="homeTitle">
+      <h1 id="homeTitle" tabindex="-1">Crystal and waveguide models</h1>
+      <div class="model-cards">
+        <a href="#view=bulk" data-open="bulk" aria-description="The orange curve shows a Bloch field across the blue films. The crystal repeats on both sides.">
+          <img src="illustrations/infinite.svg" alt="" width="320" height="172" />
+          <div><h2>Infinite crystal</h2><p>Calculate Bloch bands, mode symmetry and Zak phases in a periodic multilayer.</p></div>
+        </a>
+        <a href="#view=edge" data-open="edge" aria-description="The orange field decays from the left edge into the repeating layers.">
+          <img src="illustrations/edge.svg" alt="" width="320" height="172" />
+          <div><h2>Semi-infinite waveguide</h2><p>Find edge modes and their penetration depth at a single crystal boundary.</p></div>
+        </a>
+        <a href="#view=finite" data-open="finite" aria-description="The even edge mode has a field maximum near each end of the finite stack.">
+          <img src="illustrations/finite.svg" alt="" width="320" height="172" />
+          <div><h2>Finite 1D waveguide</h2><p>Identify edge and bulk modes. Vary the number of cells to study coupling between the edges.</p></div>
+        </a>
+        <a href="#view=2d" data-open="2d" aria-description="The red and blue lobes show opposite field signs at the two edges of a finite-height waveguide.">
+          <img src="illustrations/cross-section.svg" alt="" width="320" height="172" />
+          <div><h2>Finite 2D waveguide</h2><p>Include the waveguide height and calculate mode fields with the effective index or full-vector method.</p></div>
+        </a>
+      </div>
+      <a class="design-card" href="#view=design" data-open="design">
+        <div><h2>Design tools</h2><p>Set a target dispersion, effective index or field profile. Adjust the geometry and check the resulting modes.</p></div>
+        <img src="illustrations/design.svg" alt="" width="400" height="112" />
+      </a>
+      <footer><span>1D notation follows <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
+        <a href="https://github.com/jorpago2/ssh-photonic-crystal">Source code</a></footer>
+    </main>
+    <div class="layout" hidden>
       <aside>
         <div class="row">
           <h2>Parameters</h2>
@@ -245,7 +276,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=49"></script>
+    <script type="module" src="app.js?v=50"></script>
   </body>
 </html>
 

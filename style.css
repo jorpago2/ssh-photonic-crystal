@@ -642,3 +642,107 @@ dialog p {
 .additional-analysis { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; margin-bottom: 14px; }
 .additional-analysis > summary { cursor: pointer; font-weight: 600; padding: 14px 18px; }
 .additional-analysis > section { margin: 0; border: 0; border-top: 1px solid var(--line); }
+
+/* The model chooser shares the solver palette. Illustrations keep the same
+   light background in both themes so signed fields retain their colour scale. */
+header .brand {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:inherit;
+  text-decoration:none;
+}
+#modelNav [data-tab="home"] { display:flex; align-items:center; gap:7px; }
+#navigationError { max-width:1192px; margin:18px auto; padding:0 20px; }
+#homeView {
+  max-width:1248px;
+  margin:auto;
+  padding:clamp(28px,6vh,68px) 28px 30px;
+}
+#homeTitle { font-size:clamp(23px,2.4vw,32px); margin:0 0 24px; letter-spacing:-.7px; }
+#homeTitle:focus { outline:none; }
+.model-cards {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:18px;
+}
+#homeView [data-open] {
+  position:relative;
+  border:1px solid var(--line);
+  border-radius:9px;
+  overflow:hidden;
+  color:var(--fg);
+  text-decoration:none;
+  background:var(--paper);
+  box-shadow:0 2px 5px #132f4807;
+}
+#homeView [data-open]:is(:hover,:focus-visible) {
+  border-color:var(--accent);
+  box-shadow:0 3px 12px #16375817;
+}
+#homeView [data-open]:is(:hover,:focus-visible) h2 { color:var(--accent); }
+#homeView h2 { font-size:19px; letter-spacing:-.35px; }
+#homeView p { margin:9px 0 0; color:var(--muted); line-height:1.55; }
+.model-cards img {
+  display:block;
+  width:100%;
+  height:auto;
+  padding:8px;
+  background:white;
+  border-bottom:1px solid var(--line);
+}
+.model-cards a > div { padding:19px 19px 54px; }
+#homeView [data-open]::after {
+  content:"";
+  position:absolute;
+  right:20px;
+  bottom:18px;
+  width:23px;
+  height:20px;
+  background:var(--accent);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M2 10h19m-8-8 8 8-8 8' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+#homeView .design-card {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:28px;
+  margin-top:20px;
+  padding:22px 80px 22px 24px;
+  background:var(--soft);
+  border-color:color-mix(in srgb,var(--accent) 23%,var(--paper));
+}
+#homeView .design-card::after { top:50%; transform:translateY(-50%); right:26px; }
+#homeView .design-card h2 { font-size:22px; color:var(--accent); }
+.design-card p { max-width:62ch; }
+.design-card img { width:32%; max-width:340px; height:auto; }
+.dark .design-card img { background:#e6f0fa; border-radius:5px; padding:6px; }
+#homeView footer { display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; margin-top:26px; }
+@media(max-width:1100px){
+  #homeView { max-width:960px; }
+  .model-cards { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .model-cards a { display:flex; align-items:center; }
+  .model-cards img { width:36%; align-self:stretch; height:auto; object-fit:contain; border:0; border-right:1px solid var(--line); padding:3px; }
+  .model-cards a > div { padding:18px 16px 38px; }
+  #homeView [data-open]::after { bottom:12px; right:14px; width:19px; }
+  #homeView h2 { font-size:17px; }
+  #homeView p { font-size:14px; }
+}
+@media(max-width:900px){
+  header .brand { gap:7px; }
+  #modelNav [data-tab="home"] span { display:none; }
+  #modelNav [data-tab="home"] { flex:0 0 33px; justify-content:center; }
+}
+@media(max-width:760px){
+  #homeView { max-width:620px; padding:24px 14px; }
+  #homeTitle { margin-bottom:16px; }
+  .model-cards { grid-template-columns:1fr; gap:11px; }
+  .model-cards img { width:32%; }
+  .model-cards a > div { padding:15px 32px 15px 14px; }
+  #homeView [data-open]::after { top:50%; transform:translateY(-50%); right:10px; width:16px; }
+  #homeView p { margin-top:5px; line-height:1.4; }
+  #homeView .design-card { margin-top:12px; padding:16px 36px 16px 16px; }
+  #homeView .design-card::after { right:10px; }
+  #homeView .design-card h2 { font-size:19px; }
+  .design-card img { display:none; }
+}

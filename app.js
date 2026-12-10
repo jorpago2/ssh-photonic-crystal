@@ -56,83 +56,148 @@ let p = { ...defaults },
   key = "",
   timer;
 const url = new URLSearchParams(location.hash.slice(1));
-const initial2DSource = url.get("view") === "2d" ? location.hash : null;
-const initialDesignSource = url.get("view") === "design";
-let designModule;
-let twoDModule, twoDSourceKey = "";
+const views = new Set(["home","bulk","edge","finite","2d","design"]);
+function requestedView(params) {
+  const view = params.get("view");
+  if (views.has(view)) return view;
+  // Older shared links may contain crystal parameters without an explicit view.
+  if ([...params.keys()].some(k => k in defaults || ["cells","mode","hold"].includes(k))) return "bulk";
+  const query = new URLSearchParams(location.search);
+  return query.has("tool") || query.has("group") ? "design" : "home";
+}
+let designModule, twoDModule, loading2D, twoDSourceKey = "";
+let navigation = 0;
+let sourceParams = new URLSearchParams(url);
+sourceParams.delete("view");
+
+function viewHash(view) {
+  const params = new URLSearchParams(sourceParams);
+  params.set("view",view);
+  return "#" + params;
+}
 function showPanel(view) {
-  const planar = view !== "2d" && view !== "design";
+  const planar = ["bulk","edge","finite"].includes(view);
   document.body.classList.remove("editing", "editing2d", "editingDesign");
+  $("homeView").hidden = view !== "home";
+  $("modelNav").hidden = view === "home";
   document.querySelector(".layout").hidden = !planar;
   $("twodView").hidden = view !== "2d";
   $("designView").hidden = view !== "design";
   $("help").hidden = $("share").hidden = !planar;
   document.querySelectorAll("[data-tab]").forEach(button =>
     button.setAttribute("aria-pressed", button.dataset.tab === view));
+  if (view === "home") {
+    for (const link of $("homeView").querySelectorAll("[data-open]")) link.hash = viewHash(link.dataset.open);
+  }
   window.scrollTo(0, 0);
 }
-async function show2d(sourceHash = location.hash) {
-  $("open2d").disabled = true;
+
+// Explicit defaults and a short link describe the same 2D starting point.
+// Compare the physical inputs so a round trip through 1D retains solved modes.
+function sourceKey2D(params) {
+  const values = { ...defaults, cells:9, mode:0, ...Object.fromEntries(params) };
+  delete values.view;
+  delete values.hold;
+  const key = new URLSearchParams(values);
+  key.sort();
+  return key.toString();
+}
+async function load2D() {
+  const response = await fetch("finite2d.html?panel=48");
+  if (!response.ok) throw new Error("Unable to load the 2D panel.");
+  const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+  const panel = doc.querySelector("main.two-d");
+  if (!panel) throw new Error("The 2D panel is unavailable.");
+  $("twodView").replaceChildren(panel);
+  const module = await import("./finite2d.js?v=48");
+  twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
+  return module;
+}
+
+// A view change keeps the working parameters and any solved 2D modes in memory.
+// Only the selected panel needs to load its solver or draw its plots.
+async function openView(view, {push=false, transfer=null, initial=false}={}) {
+  const id = ++navigation;
+  $("navigationError").hidden = true;
+  if (initial && view !== "home") $("homeView").hidden = true;
+  if (push) history.pushState(null,"",viewHash(view));
+  else if (!initial) history.replaceState(null,"",viewHash(view));
   try {
-    const source = new URLSearchParams(sourceHash.replace(/^#/, ""));
-    source.delete("view");
-    const key = source.toString();
-    if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=48");
-      if (!response.ok) throw new Error("Unable to load the 2D panel.");
-      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
-      const panel = doc.querySelector("main.two-d");
-      if (!panel) throw new Error("The 2D panel is unavailable.");
-      $("twodView").append(panel);
-      // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=48");
-      twoDSourceKey = new URLSearchParams(location.hash.slice(1));
-      twoDSourceKey.delete("view");
-      twoDSourceKey = twoDSourceKey.toString();
+    if (view === "2d") {
+      loading2D ??= load2D().catch(error => { loading2D = null; throw error; });
+      twoDModule = await loading2D;
+      if (id !== navigation) return;
+      const key = sourceKey2D(sourceParams);
+      if (key !== twoDSourceKey) {
+        twoDModule.setSource(viewHash(view));
+        twoDSourceKey = key;
+      }
+    } else if (view === "design") {
+      designModule ??= await import("./design.js?v=49");
+      if (id !== navigation) return;
+      const source = {p: {...p}, n: cells, lambda: wave()};
+      const tool = initial ? new URLSearchParams(location.search).get("tool") : null;
+      designModule.mountDesign(source,tool);
+      if (transfer) designModule.openDispersion2D(transfer);
     }
-    if (key !== twoDSourceKey) {
-      twoDModule.setSource(sourceHash);
-      twoDSourceKey = key;
+    showPanel(view);
+    if (["bulk","edge","finite"].includes(view)) {
+      if (tab !== view) pick = 0;
+      tab = view;
+      render();
     }
-    showPanel("2d");
-    source.set("view", "2d");
-    history.replaceState(null, "", "#" + source);
+    if (!initial) {
+      const focus = view === "home" ? $("homeTitle") : document.querySelector('[data-tab][aria-pressed="true"]');
+      focus?.focus({preventScroll:true});
+    }
   } catch (error) {
-    if (!twoDModule) $("twodView").replaceChildren();
-    showPanel(tab);
-    $("error").textContent = error instanceof Error ? error.message : "Unable to open the 2D view.";
-  } finally {
-    $("open2d").disabled = false;
+    if (id !== navigation) return;
+    showPanel("home");
+    history.replaceState(null,"",viewHash("home"));
+    $("navigationError").textContent = error.message || "Unable to open the selected view.";
+    $("navigationError").hidden = false;
   }
 }
-window.addEventListener("dispersion2d", event => showDesign(event.detail));
-async function showDesign(transfer = null) {
-  try {
-    if (!designModule) designModule = await import("./design.js?v=49");
-    const source = {p: {...p}, n: cells, lambda: wave()};
-    const initialTool = !$("designView").childElementCount && initialDesignSource ? new URLSearchParams(location.search).get("tool") : null;
-    designModule.mountDesign(source,transfer ? null : initialTool);
-    if (transfer) designModule.openDispersion2D(transfer);
-    showPanel("design");
-    const sourceHash = new URLSearchParams(location.hash.slice(1)); sourceHash.set("view", "design");
-    history.replaceState(null, "", "#" + sourceHash);
-  } catch (error) { $("error").textContent = error.message || "Unable to open the design tools."; }
-}
-for (const k in defaults)
-  if (url.has(k)) {
-    const v = url.get(k);
+window.addEventListener("dispersion2d", event => openView("design",{push:true,transfer:event.detail}));
+let cells;
+function readSource(params) {
+  p = { ...defaults };
+  for (const k in defaults) {
+    if (!params.has(k)) continue;
+    const v = params.get(k);
     if (k === "pol") p.pol = v === "TM" ? "TM" : "TE";
     else if (k === "linked") p.linked = v === "true";
     else if (+v >= ranges[k][1] && +v <= ranges[k][2]) p[k] = +v;
   }
-if (p.nh <= p.nl) p = { ...defaults };
-if (p.linked) p.nc = p.nl;
-if (url.get("view") === "edge") tab = "edge";
-if (url.get("view") === "finite") tab = "finite";
-let cells = Math.min(40, Math.max(1, parseInt(url.get("cells")) || 9));
-if (url.get("hold") === "lambda") hold = "lambda";
-pick = Math.max(0, parseInt(url.get("mode")) || 0);
-if (location.hash) $("preset").value = "custom";
+  if (p.nh <= p.nl) p = { ...defaults };
+  if (p.linked) p.nc = p.nl;
+  const view = requestedView(params);
+  tab = ["edge","finite"].includes(view) ? view : "bulk";
+  cells = Math.min(40, Math.max(1, parseInt(params.get("cells")) || 9));
+  hold = params.get("hold") === "lambda" ? "lambda" : "f";
+  pick = Math.max(0, parseInt(params.get("mode")) || 0);
+  $("preset").value = Object.keys(defaults).some(k => params.has(k)) ? "custom" : "paper";
+}
+readSource(url);
+window.addEventListener("popstate", () => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const view = requestedView(params);
+  // A pasted link can change only the fragment, without reloading the page.
+  // A bare Home or model link keeps the current settings.
+  if (view !== "home") {
+    const incoming = new URLSearchParams(params);
+    incoming.delete("view");
+    if (incoming.size && incoming.toString() !== sourceParams.toString()) {
+      entered.clear();
+      readSource(params);
+      sourceParams = incoming;
+    } else if (params.has("mode") && ["bulk","edge","finite"].includes(view)) {
+      tab = view;
+      pick = Math.max(0,parseInt(params.get("mode")) || 0);
+    }
+  }
+  openView(view);
+});
 const isEdge = () => tab === "edge",
   isFiniteGuide = () => tab === "finite",
   hasCladding = () => tab !== "bulk",
@@ -256,8 +321,8 @@ function sync() {
   document
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
-  const u = new URLSearchParams({ ...p, view: tab, hold, mode: pick, cells });
-  history.replaceState(null, "", "#" + u);
+  sourceParams = new URLSearchParams({ ...p, hold, mode: pick, cells });
+  history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
   const n = Number(e.target.value);
@@ -357,16 +422,13 @@ document.querySelectorAll("[data-pol]").forEach(
       render();
     }),
 );
-document.querySelectorAll("[data-tab]").forEach(button => {
-  button.onclick = () => {
-    const view = button.dataset.tab;
-    if (button.getAttribute("aria-pressed") === "true") return;
-    if (view === "2d") return show2d();
-    if (view === "design") return showDesign();
-    if (tab !== view) pick = 0;
-    tab = view;
-    showPanel(tab);
-    render();
+document.querySelectorAll("[data-tab],[data-open]").forEach(control => {
+  control.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
+    event.preventDefault();
+    const view = control.dataset.tab || control.dataset.open;
+    if (view === requestedView(new URLSearchParams(location.hash.slice(1)))) return;
+    openView(view,{push:true});
   };
 });
 $("openParams").onclick = () => {
@@ -754,7 +816,7 @@ function requestSweep() {
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;
-        projected();
+        if (!document.querySelector(".layout").hidden) projected();
         $("status").textContent = "Up to date";
         $("csv").disabled = false;
       };
@@ -1097,6 +1159,7 @@ function drawFiniteField() {
 
 }
 function render() {
+  if (document.querySelector(".layout").hidden) return;
   $("error").textContent = "";
   $("additionalTitle").textContent = isEdge() ? "Field matching at the interface" : isFiniteGuide() ? "Field matching" : "Bloch bands at the selected frequency";
   sp = spectrum(p, p.f);
@@ -1190,7 +1253,4 @@ const plotResize = new ResizeObserver(() => {
 });
 plotResize.observe($("project"));
 plotResize.observe($("field"));
-showPanel(tab);
-render();
-if (initial2DSource) show2d(initial2DSource);
-if (initialDesignSource) showDesign();
+openView(requestedView(url),{initial:true});
