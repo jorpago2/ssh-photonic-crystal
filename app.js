@@ -14,6 +14,8 @@ import {
   classifyFiniteMode,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
+import {installProjects,views as viewNames} from "./projects.js?v=53";
+import {captureFigures,captureTables,downloadFile} from "./workspace-export.js?v=53";
 import {formatResult as fmt, setParameter, readParameter} from "./parameter-input.js?v=2";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
@@ -115,14 +117,14 @@ async function load2D() {
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=48");
+  const module = await import("./finite2d.js?v=53");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
 
 // A view change keeps the working parameters and any solved 2D modes in memory.
 // Only the selected panel needs to load its solver or draw its plots.
-async function openView(view, {push=false, transfer=null, initial=false, chapter=null}={}) {
+async function openView(view, {push=false, transfer=null, initial=false, chapter=null, replaceDesign=false}={}) {
   const id = ++navigation;
   const experiment = new URLSearchParams(location.hash.slice(1)).get("experiment");
   $("navigationError").hidden = true;
@@ -140,17 +142,17 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
         twoDSourceKey = key;
       }
     } else if (view === "docs") {
-      docsModule ??= await import("./docs/documentation.js?v=52");
+      docsModule ??= await import("./docs/documentation.js?v=53");
       if (id !== navigation) return;
       docsModule.showChapter($("docsView"),chapter,viewHash,
         next=>openView("docs",{push:true,chapter:next}),
         model=>openView(model,{push:true}),{p,lambda:wave(),experiment});
     } else if (view === "design") {
-      designModule ??= await import("./design.js?v=49");
+      designModule ??= await import("./design.js?v=53");
       if (id !== navigation) return;
       const source = {p: {...p}, n: cells, lambda: wave()};
       const tool = initial ? new URLSearchParams(location.search).get("tool") : null;
-      designModule.mountDesign(source,tool);
+      designModule.mountDesign(source,tool,!replaceDesign);
       if (transfer) designModule.openDispersion2D(transfer);
     }
     showPanel(view);
@@ -169,7 +171,9 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
     history.replaceState(null,"",viewHash("home"));
     $("navigationError").textContent = error.message || "Unable to open the selected view.";
     $("navigationError").hidden = false;
+    return false;
   }
+  return true;
 }
 window.addEventListener("dispersion2d", event => openView("design",{push:true,transfer:event.detail}));
 let cells;
@@ -444,6 +448,7 @@ document.querySelectorAll("[data-tab],[data-open]").forEach(control => {
     const view = control.dataset.tab || control.dataset.open;
     if (view === requestedView(new URLSearchParams(location.hash.slice(1)))) return;
     const current=requestedView(new URLSearchParams(location.hash.slice(1)));
+    if(current==="2d")shareEdited2D();
     const chapter=view==="docs" ? ({bulk:"bulk",edge:"edge",finite:"finite","2d":"eim",design:"dimer"})[current] : null;
     openView(view,{push:true,chapter});
   };
@@ -836,11 +841,13 @@ function requestSweep() {
         if (!document.querySelector(".layout").hidden) projected();
         $("status").textContent = "Up to date";
         $("csv").disabled = false;
+        $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
       job.onerror = () => {
         $("status").textContent = "Map failed";
         $("error").textContent =
           "Could not compute the map. Reload the page or check the local server.";
+        $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
       job.postMessage({ id, p, max: 0.9 });
     }, 90);
@@ -1198,14 +1205,6 @@ function render() {
     .querySelectorAll("[data-save]")
     .forEach((b) => (b.disabled = !$(b.dataset.save).querySelector("svg")));
 }
-function download(name, data, type) {
-  const u = URL.createObjectURL(new Blob([data], { type })),
-    a = document.createElement("a");
-  a.href = u;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(u), 5000);
-}
 document.querySelectorAll("[data-save]").forEach(
   (b) =>
     (b.onclick = () => {
@@ -1214,18 +1213,19 @@ document.querySelectorAll("[data-save]").forEach(
       const copy = g.cloneNode(true);
       copy.setAttribute("width", g.viewBox.baseVal.width);
       copy.setAttribute("height", g.viewBox.baseVal.height);
-      download(
+      downloadFile(
         "ssh-" + tab + "-" + b.dataset.save + ".svg",
         new XMLSerializer().serializeToString(copy),
         "image/svg+xml",
       );
     }),
 );
-$("csv").onclick = () => {
+function planarCSV() {
   const rows = [
     ["quantity", "value"],
     ...Object.entries(p),
     ["period_nm", period(p)],
+    ["wavelength_nm", wave()],
     ["view", tab],
     ["field_selection", $("mode").selectedOptions[0]?.textContent || "none"],
     [],
@@ -1246,16 +1246,13 @@ $("csv").onclick = () => {
     [],
     ["f", "type", "index", "ky_low", "ky_high"],
   );
-  for (const r of sweep.rows) {
+  for (const r of sweep?.rows || []) {
     r.b.forEach(([a, b], i) => rows.push([r.f, "bulk", i + 1, a, b]));
     if (isEdge()) r.e.forEach(([i, x]) => rows.push([r.f, "edge", i, x, x]));
   }
-  download(
-    "ssh-" + tab + ".csv",
-    rows.map((r) => r.join(",")).join("\n"),
-    "text/csv",
-  );
-};
+  return rows.map(row=>row.map(x=>/[,"\n\r]/.test(String(x))?'"'+String(x).replaceAll('"','""')+'"':x).join(",")).join("\n");
+}
+$("csv").onclick = () => downloadFile("ssh-"+tab+".csv",planarCSV(),"text/csv");
 $("additionalAnalysis").addEventListener("toggle", () => { if ($("additionalAnalysis").open) render(); });
 // Both 1D plots share a CSS height. Redraw on viewport height changes as well
 // as width changes so the SVG axes and pointer coordinates stay aligned.
@@ -1270,4 +1267,114 @@ const plotResize = new ResizeObserver(() => {
 });
 plotResize.observe($("project"));
 plotResize.observe($("field"));
+
+// A transferable structure uses the common 1D convention (nm). Keep native
+// solver settings separately, including the 2D height, mesh and solved fields.
+function sharedGuide(){return {p:{...p},n:cells,lambda:wave()};}
+function incompatible(g){
+  if(!g||!Number.isInteger(g.n)||g.n<1||g.n>40)return "The common models require 1 to 40 cells.";
+  if(!(g.p.nh>g.p.nl)||!["TE","TM"].includes(g.p.pol))return "The common models require a higher film index and a TE or TM polarization.";
+  for(const k of ["d1","d2","d3","nl","nh","nc","f"]){
+    const [,lo,hi]=ranges[k],value=k==="f"?period(g.p)/g.lambda:g.p[k];
+    if(!(value>=lo-1e-12&&value<=hi+1e-12)){
+      const name=k==="f"?"Λ/λ":k;
+      return "This structure is outside the shared range for "+name+" ("+lo+" to "+hi+(k.startsWith("d")?" nm":"")+"). You can still save and reopen the original project.";
+    }
+  }
+  return "";
+}
+function paramsFor(g,mode=g.mode??0,fixed="lambda"){
+  const {d1,d2,d3,nh,nl,nc,linked,pol}=g.p;
+  const f=Math.max(.08,Math.min(.85,period(g.p)/g.lambda));
+  return new URLSearchParams({d1,d2,d3,nh,nl,nc,linked:!!linked&&nc===nl,pol,f,cells:g.n,mode,hold:fixed});
+}
+function adopt(params){
+  entered.clear();
+  readSource(params);
+  sourceParams=new URLSearchParams(params);
+  for(const k of ["view","chapter","experiment"])sourceParams.delete(k);
+}
+function shareEdited2D(){
+  let g;
+  try{g=twoDModule.currentGuide2D();}catch{return;}
+  if(incompatible(g))return;
+  const next=paramsFor(g);
+  const before=paramsFor(sharedGuide());
+  if([...next].every(([k,v])=>v===before.get(k)||Math.abs(Number(v)-Number(before.get(k)))<1e-12))return;
+  adopt(next);
+  twoDSourceKey=sourceKey2D(sourceParams);
+}
+function captureProject(){
+  const q=new URLSearchParams(location.hash.slice(1)),view=requestedView(q);
+  if(view==="home")return null;
+  if(["editing","editing2d","editingDesign"].some(c=>document.body.classList.contains(c))){
+    throw Error("Return to the results view before saving so the figures are visible.");
+  }
+  const source=new URLSearchParams({...p,cells,mode:pick,hold}).toString();
+  const record={view,source,title:viewNames[view],guide:sharedGuide(),csv:[],note:"",settings:{}};
+  let root;
+  if(view==="2d"){
+    root=$("twodView");
+    Object.assign(record,twoDModule.captureProject2D({includeFields:false}));
+    record.hasField=twoDModule.hasField2D(record.settings);
+  }else if(view==="design"){
+    root=$("designView");
+    Object.assign(record,designModule.captureDesignProject());
+    if(record.settings.sweep)record.title=record.settings.sweep.design?"2D dispersion design":"2D mode dispersion";
+    else if(record.settings.data)record.title=$("designFlow").querySelector("h1")?.textContent||record.title;
+  }else if(view==="docs"){
+    root=$("docsView").querySelector("article");
+    record.chapter=q.get("chapter")||"fields";
+    record.experiment=q.get("experiment");
+    record.title=root.querySelector(".doc-context span").textContent;
+    record.note="This chapter uses illustrative examples. The shared structure is available in the models.";
+    Object.assign(record,docsModule.captureDimerProject(cells));
+  }else{
+    root=document.querySelector(".layout main");
+    if(!sweep&&$("status").textContent!=="Map failed")return {pending:true};
+    if(view==="finite")record.guide.mode=pick;
+    record.settings={zoom,additional:$("additionalAnalysis").open};
+    record.note=$("mode").selectedOptions[0]?.textContent||"No field selected.";
+    record.csv.push({name:"Bands, modes and field",text:planarCSV()});
+  }
+  record.figures??=captureFigures(root);
+  record.tables??=captureTables(root);
+  return record;
+}
+async function openProjectView(view,params,chapter,experiment){
+  params.set("view",view);
+  if(chapter)params.set("chapter",chapter);
+  if(experiment)params.set("experiment",experiment);
+  adopt(params);
+  const url=new URL(location.href);
+  for(const key of ["tool","group","model","solver"])url.searchParams.delete(key);
+  url.hash=params.toString();
+  history.pushState(null,"",url);
+  if(!await openView(view,{chapter,replaceDesign:true}))throw Error($("navigationError").textContent||"Could not open this model.");
+}
+async function resumeProject(record){
+  const {view,settings,guide}=record;
+  const params=view==="2d"&&!incompatible(guide)?paramsFor(guide):new URLSearchParams(record.source);
+  if(["bulk","edge","finite"].includes(view)){
+    zoom=settings.zoom;
+    $("zoom").textContent=zoom?"Full map":"Zoom in";
+    $("additionalAnalysis").open=settings.additional;
+  }
+  await openProjectView(view,params,record.chapter,record.experiment);
+  if(view==="2d")twoDModule.restoreProject2D(settings);
+  if(view==="design")designModule.restoreDesignProject(settings);
+}
+installProjects({
+  capture:captureProject,resume:resumeProject,incompatible,
+  canExplore:({p,lambda})=>p.d1>=30&&p.d1<=400&&p.d3>=30&&p.d3<=400&&p.d2>=40&&p.d2<=220&&lambda>=700&&lambda<=2500,
+  transfer:(g,view)=>{
+    if(incompatible(g))throw Error(incompatible(g));
+    if(view==="2d")twoDSourceKey="";
+    return openProjectView(view,paramsFor(g,view==="2d"?g.mode:0),view==="docs"?"dimer":null);
+  },
+  fieldFile:async settings=>{
+    loading2D??=load2D().catch(error=>{loading2D=null;throw error;});
+    return (await loading2D).fieldCSV2D(settings);
+  }
+});
 openView(requestedView(url),{initial:true,chapter:url.get("chapter")});

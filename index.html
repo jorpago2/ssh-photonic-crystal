@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="docs/documentation.css?v=52" />
     <link rel="stylesheet" href="finite2d.css?v=48" />
     <link rel="stylesheet" href="design.css?v=49" />
+    <link rel="stylesheet" href="projects.css?v=53" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -21,6 +22,7 @@
         <img src="mark.svg" width="31" height="31" alt="" /><b>SSH photonic crystal</b>
       </a><span class="by">Jorge Parra Gómez</span>
       <div class="tools">
+        <button id="projectsButton" aria-haspopup="dialog" aria-label="Projects" title="Save projects, share structures and export results"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h8l2.4 3H22v12H2z"/></svg>Projects</button>
         <button
           id="theme"
           aria-label="Toggle dark theme"
@@ -225,6 +227,13 @@
     <div id="twodView" hidden></div>
     <div id="designView" hidden></div>
     <main id="docsView" hidden aria-label="Documentation"></main>
+    <dialog id="projectsDialog" aria-labelledby="projectsTitle">
+      <div class="pr-top"><h2 id="projectsTitle">Projects</h2><button data-close aria-label="Close projects">Close</button></div>
+      <div class="pr-tabs"><button data-current>Current work</button><button data-saved>Saved projects</button></div>
+      <p role="status" aria-live="polite"></p>
+      <div class="pr-body"></div>
+      <div class="pr-preview" hidden></div>
+    </dialog>
     <dialog id="about">
       <form method="dialog"><button aria-label="Close">Close</button></form>
       <h2>How to read the model</h2>
@@ -287,7 +296,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=52"></script>
+    <script type="module" src="app.js?v=53"></script>
   </body>
 </html>
 

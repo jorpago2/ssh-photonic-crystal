@@ -185,12 +185,14 @@ export function designReport({$,output,method,material,linked,goal,seed,observer
     tolerance:goal.tolerance,band_nm:goal.band,step_nm:plan2D(goal).step,
     target_met:met,max_error:best.score,polarization:mode.polarization,units:'fs/(nm cm)',padding_nm:v.padding*1000,
     dx_max_nm:method==='vector'?v.dx*1000:null,dz_max_nm:method==='vector'?v.dz*1000:null};
-  $('logCSV').onclick=()=>downloadRows('dispersion-design-trials.csv',history.map(r=>({...context,...r})));
-  $('next').onclick=()=>downloadRows('dispersion-design-'+method+'.csv',best.rows.map((r,i)=>({
+  const trials=history.map(r=>({...context,...r}));
+  const rows=best.rows.map((r,i)=>({
     ...context,...Object.fromEntries(keys.map(k=>[k+'_nm',1000*v[k]])),wavelength_nm:r.lambda,in_target:r.inBand,
     start_D:initial.rows[i].D,D:r.D,error:r.inBand?Math.abs(r.D-goal.target):null,neff:r.neff,ng:r.ng,
     nh:r.nh,nl:r.nl,nc:r.nc,search_target:r.target,overlap:r.overlap,residual:r.residual,derivative:r.derivativeNote
-  })));
+  }));
+  $('logCSV').onclick=()=>downloadRows('dispersion-design-trials.csv',trials);
+  $('next').onclick=()=>downloadRows('dispersion-design-'+method+'.csv',rows);
   const next={v,method,material,linked,result:best.centre,index:best.index,component:dominantComponent(mode)};
   $('spectrum').onclick=()=>continue2D(next,false);
   $('again').onclick=()=>continue2D({...next,goal},true);
@@ -198,4 +200,5 @@ export function designReport({$,output,method,material,linked,goal,seed,observer
     v:{...v,target:mode.neff,count:Math.max(v.count,12)},method:'vector',material,linked,goal,
     seed:{v,method,centre:best.centre,index:best.index,D:best.D}
   },true);
+  return {rows,trials};
 }

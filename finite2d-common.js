@@ -74,28 +74,40 @@ export function dominantComponent(mode){
  return mode.polarization==='quasi-TE'?'Ez':'Ex';
 }
 
+export function normalizedField(m,component='Ex'){
+ const eim=!!(m.field&&m.vertical);
+ const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'};
+ const field=eim?null:m.fields[map[component]].real;
+ const peak=a=>a.reduce((p,v)=>Math.max(p,Math.abs(v)),0);
+ const max=(eim?peak(m.field)*peak(m.vertical):field.reduce((p,row)=>Math.max(p,peak(row)),0))||1;
+ return (i,j)=>Math.max(-1,Math.min(1,(eim?m.field[i]*m.vertical[j]:field[j][i])/max));
+}
+
 export function fieldSvg(v,result,index,component='Ex'){
  const m=result.modes[index],eim=!!(m.field&&m.vertical);
  const c=eim?dominantComponent(m):component;
- const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'};
- const field=eim?null:m.fields[map[c]].real,x=result.xEdgesUm,y=result.yEdgesUm;
- const peak=a=>a.reduce((p,v)=>Math.max(p,Math.abs(v)),0);
- const max=(eim?peak(m.field)*peak(m.vertical):field.reduce((p,row)=>Math.max(p,peak(row)),0))||1;
- const f=frame(v), svg=f.svg;
+ const sample=normalizedField(m,c),x=result.xEdgesUm,y=result.yEdgesUm;
  // A raster image avoids creating one DOM element for each mesh cell.
  const canvas=document.createElement('canvas');canvas.width=x.length-1;canvas.height=y.length-1;
  const ctx=canvas.getContext('2d'),img=ctx.createImageData(canvas.width,canvas.height);
  for(let j=0;j<canvas.height;j++)for(let i=0;i<canvas.width;i++){
-  const sample=eim?m.field[i]*m.vertical[j]:field[j][i];
-  const t=Math.max(-1,Math.min(1,sample/max)),k=Math.round(255*(1-Math.abs(t))),strong=Math.round(255-65*Math.abs(t)),offset=4*((canvas.height-1-j)*canvas.width+i);
+  const t=sample(i,j),k=Math.round(255*(1-Math.abs(t))),strong=Math.round(255-65*Math.abs(t)),offset=4*((canvas.height-1-j)*canvas.width+i);
   img.data[offset]=t>=0?strong:k;img.data[offset+1]=k;img.data[offset+2]=t>=0?k:strong;img.data[offset+3]=255;
  }
  ctx.putImageData(img,0,0);
- const image=el('image',{x:0,y:0,width:500,height:f.H,href:canvas.toDataURL('image/png'),preserveAspectRatio:'none',style:'image-rendering:pixelated'});
+ return fieldFromPng(v,canvas.toDataURL('image/png'),(eim?'Estimated normalized ':'Normalized real ')+c+' field for mode '+(Number(index)+1));
+}
+
+// Saved sweeps retain the normalized image at each wavelength. Rebuild the
+// axes and outlines from the dimensions without parsing stored markup.
+export function fieldFromPng(v,png,label){
+ if(!png.startsWith('data:image/png;base64,'))throw Error('Invalid saved field map.');
+ const f=frame(v),svg=f.svg;
+ const image=el('image',{x:0,y:0,width:500,height:f.H,href:png,preserveAspectRatio:'none',style:'image-rendering:pixelated'});
  svg.insertBefore(image,svg.children[1]);
  // Repaint the material boundaries, without obscuring the field.
  while(svg.children.length>0&&svg.children[2]?.tagName==='rect'&&svg.children[2].getAttribute('fill')!=='none')svg.removeChild(svg.children[2]);
  for(const r of f.config.polygonRegions){const a=r.vertices[0],b=r.vertices[2];svg.append(el('rect',{x:(a.xUm+f.w/2)*f.s,y:(f.h/2-b.yUm)*f.s,width:(b.xUm-a.xUm)*f.s,height:(b.yUm-a.yUm)*f.s,fill:'none',stroke:'#273e51','stroke-width':.8}));}
- svg.setAttribute('aria-label',(eim?'Estimated normalized ':'Normalized real ')+c+' field for mode '+(Number(index)+1));
+ svg.setAttribute('aria-label',label);
  return svg;
 }

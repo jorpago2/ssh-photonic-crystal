@@ -128,6 +128,6 @@ export const dispersionControls=`
     <p id="keepHint"></p>
     <button id="keepDesign" type="button"></button>
     <button id="exportSpectrum" type="button" class="link">Download CSV</button>
-    <p class="hint">Saved designs stay in this tab until reload. The CSV retains full precision.</p>
+    <p class="hint">To reopen this calculation after reloading, save it in Projects. The CSV retains full precision.</p>
   </div>
   <p id="finiteDimensions" hidden></p>`;

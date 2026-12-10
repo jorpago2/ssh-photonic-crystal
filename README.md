@@ -4,6 +4,16 @@
 
 We follow the geometry and polarization convention of [H. da Silva et al., Exceptional Light Propagation via Generalized Bulk-Edge Correspondence](https://doi.org/10.1002/nap2.70168). The browser solves the layered wave equation locally. No installation or external simulation service is needed.
 
+## Projects and exports
+
+Open **Projects** in the header to save a named copy of the active calculation. **Saved projects** lets you inspect archived figures and tables, reopen the model, or delete a copy. Projects live in IndexedDB for this browser, device and site. Clearing site data removes them. No project data is uploaded or synced.
+
+**Use this structure** transfers compatible periodic layers, refractive indices, polarization, physical wavelength and cell count to another model. The destination uses its own mode selection and solver settings. An apodized or defective stack stays in its design tool. Opening the interactive dimer matches the cladding to the spacer.
+
+A project records the active view. Planar models regenerate their plots when reopened. Finite 2D saves the current solver result and selected field when available. Design tools retain the active calculation rather than every temporary design in the tab. Large vector fields may exceed the browser storage quota.
+
+Download individual figures as SVG and data as CSV. Tables use displayed precision, whereas numerical datasets use the solver values. **Preview / Save PDF** prepares a report with figures and tables. Choose **Print / Save PDF** and select the PDF destination in the browser.
+
 ## Reference design
 
 The default finite example uses nine periods, nₗ = 1.60, nₕ = 3.50, d₁ = 0.1 µm, d₂ = 0.1 µm and d₃ = 0.2 µm, giving Λ = 0.5 µm and Δ/Λ = 0.05. It follows the finite example in the cited paper. The initial wavelength of 1 µm is an operating point for the app. In the 2D extension, the 0.8 µm height and numerical mesh are additional choices and are not part of the planar 1D paper.

@@ -1,8 +1,9 @@
 import {fit2D} from './design2d-fit.js?v=49';
-import {designControls,designReport} from './design2d-view.js?v=49';
+import {designControls,designReport} from './design2d-view.js?v=53';
+import {rowsCSV,sharedCell} from './design-project.js?v=53';
 import {period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=9';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
-import {structureSvg,fieldSvg,meshSize,vectorConfig,dominantComponent} from './finite2d-common.js?v=48';
+import {structureSvg,fieldSvg,fieldFromPng,meshSize,vectorConfig,dominantComponent} from './finite2d-common.js?v=53';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {makeSession,atLambda,sweep} from './dispersion2d-run.js?v=49';
 import {minOverlap,minMargin,maxResidual} from './dispersion2d-physics.js?v=48';
@@ -94,7 +95,7 @@ const layout=`
   <div id="sw-results" hidden></div>
   <div class="design-actions"><button id="sw-back">Back</button><div class="sw-status"><span id="sw-status" role="status"></span><progress id="sw-progress" hidden></progress></div><button id="sw-cancel" hidden>Cancel</button><button id="sw-next" class="primary"></button></div>`;
 
-export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,chartSvg,downloadRows,onExit,on1D}){
+export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,chartSvg,downloadRows,onExit,on1D,saved}){
   host.innerHTML=layout;
   const $=k=>host.querySelector('#sw-'+k),num=k=>readParameter($(k));
   const from1D=design&&!transfer&&guide.mode&&guide.goal;
@@ -118,6 +119,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
   let centre=transfer?.result,index=transfer?.index??0,step=0,session=null,revision=0,component;
   let v=start,material=transfer?.material??'constant',linked=transfer?.linked??(transfer?start.nl===start.nc:!!guide.p.linked);
   const maps=new Map();
+  let report=null,files={};
   const observer=new ResizeObserver(entries=>{
     for(const {target,contentRect:{width}} of entries)if(width&&target.isConnected)
       target.innerHTML=chartSvg(target.chart,width,260);
@@ -143,7 +145,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
     stop();
     step=next;
     observer.disconnect();
-    if(step!==2){maps.clear();$('results').replaceChildren();}
+    if(step!==2){maps.clear();report=null;files={};$('results').replaceChildren();}
     ['setup','select','results'].forEach((id,i)=>{
       $(id).hidden=i!==step;
       host.querySelectorAll('.sw-steps li')[i].setAttribute('aria-current',step===i?'step':'false');
@@ -335,12 +337,19 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
       $('sampleInfo').innerHTML=`n<sub>eff</sub> = ${fmt(r.neff)}, n<sub>g</sub> = ${fmt(r.ng)}, D = ${fmt(r.D)} fs/(nm cm). ${r.derivativeNote}`;
     };
     $('sample').onchange();
-    $('next').onclick=()=>downloadRows('dispersion-2d-'+method+'.csv',rows.map(({lambda,D,index,target,...r})=>({
+    files.rows=rows.map(({lambda,D,index,target,...r})=>({
       wavelength_nm:lambda,neff:r.neff,ng:r.ng,D_fs_per_nm_cm:D,mode_number:index<0?null:index+1,
       ...r,search_target:target,solver:method,material,linked_cladding:linked,cells:v.n,
       ...Object.fromEntries(lengths.slice(1).filter(k=>method==='vector'||!['dx','dz'].includes(k)).map(k=>[k+'_nm',1000*v[k]])),
       requested_modes:v.count,reference_nm:mid.lambda,reference_mode:mid.index+1
-    })));
+    }));
+    $('next').onclick=()=>downloadRows('dispersion-2d-'+method+'.csv',files.rows);
+  }
+
+  function displayReport(output,goal){
+    report={output,goal};
+    if(design)files=designReport({$,output,method,material,linked,goal,seed,observer,downloadRows,continue2D});
+    else results(output);
   }
 
   async function run(){
@@ -375,7 +384,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
         if(current!==revision)return;
         navigate(2);
         current=revision;
-        designReport({$,output,method,material,linked,goal,seed,observer,downloadRows,continue2D});
+        displayReport(output,goal);
       }else{
         const span=num('span'),points=num('points');
         if(1000*v.lambda-span/2<200||1000*v.lambda+span/2>1e6)throw Error('Keep the entire sweep between 200 and 1,000,000 nm.');
@@ -392,7 +401,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
         if(current!==revision)return;
         navigate(2);
         current=revision;
-        results(output);
+        displayReport(output);
       }
     }catch(error){
       if(current!==revision)return;
@@ -413,7 +422,54 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
   $('next').onclick=run;
   transfer=null;
   updateUrl();
-  navigate(centre?1:0);
+  navigate(centre&&saved?.step!==0?1:0);
   preview();
-  return ()=>{stop();observer.disconnect();maps.clear();host.replaceChildren();};
+  if(saved){
+    manualIndices=saved.manualIndices;
+    for(const el of $('select').querySelectorAll('input[id],select[id]')){
+      const item=saved.inputs[el.id];
+      if(!item)continue;
+      if(el.type==='checkbox')el.checked=item.value;
+      else if(el.type==='number')setParameter(el,item.value);
+      else el.value=item.value;
+      if(item.custom)el.dataset.custom=item.custom;
+      if(item.edited)el.dataset.edited=item.edited;
+    }
+    if(step===1){
+      fit?.configure(v,method);
+      range();
+      if(seed)fit?.suggest(centre);
+    }
+    if(saved.report){
+      navigate(2);
+      for(const {lambda,png,label} of saved.maps)maps.set(lambda,fieldFromPng(v,png,label));
+      displayReport(saved.report.output,saved.report.goal);
+      if(!design&&saved.sample){$('sample').value=saved.sample;$('sample').onchange();}
+    }
+  }
+  const dispose=()=>{stop();observer.disconnect();maps.clear();host.replaceChildren();};
+  dispose.capture=()=>{
+    if(session)throw Error('Wait for the 2D calculation to finish or cancel it before saving.');
+    const start=step?v:settings(),best=report?.output.best;
+    const cell=best?.v??start,mode=best?best.centre.modes[best.index]:centre?.modes[index];
+    const family=mode?.polarization||cell.family;
+    const pol=family==='quasi-TE'?'TE':family==='quasi-TM'?'TM':guide.p.pol;
+    const p={nh:cell.nh,nl:cell.nl,nc:cell.nc,linked,pol,d1:1000*cell.d1,d2:1000*cell.d2,d3:1000*cell.d3};
+    const inputs={};
+    for(const el of $('select').querySelectorAll('input[id],select[id]')){
+      const value=el.type==='checkbox'?el.checked:el.type==='number'?readParameter(el):el.value;
+      inputs[el.id]={value,custom:el.dataset.custom,edited:el.dataset.edited};
+    }
+    const savedMaps=report?[...maps].map(([lambda,svg])=>({
+      lambda,png:svg.querySelector('image').getAttribute('href'),label:svg.getAttribute('aria-label')
+    })):[];
+    const transfer={v:start,material,linked,method,result:centre,index,component,seed};
+    return {
+      guide:sharedCell({p,n:cell.n,lambda:1000*cell.lambda}),
+      settings:{sweep:{guide,design,transfer,step,manualIndices,inputs,report,maps:savedMaps,sample:$('sample')?.value}},
+      csv:Object.entries(files).map(([name,rows])=>({name:'dispersion-2d-'+name+'.csv',text:rowsCSV(rows)})),
+      note:(design?'2D dispersion design':'2D dispersion')+' with '+names[method]+'. The shared cell uses the material indices at the centre wavelength and '+pol+' polarization. The project keeps the height and solver settings.'
+    };
+  };
+  return dispose;
 }

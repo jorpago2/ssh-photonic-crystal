@@ -1,10 +1,11 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
-import {vectorConfig,meshSize,structureSvg,fieldSvg,dominantComponent,materialColors} from './finite2d-common.js?v=48';
+import {vectorConfig,meshSize,structureSvg,fieldSvg,dominantComponent,normalizedField,materialColors} from './finite2d-common.js?v=53';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 const $=id=>document.getElementById(id);
 let worker=null, solved=null, result=null;
 let method=new URLSearchParams(location.search).get('solver')==='eim'?'eim':'vector';
+let sourcePol=defaults.pol,sourceLinked=defaults.linked;
 const cache=new Map();
 const isEIM=()=>method==='eim';
 function emptyField(message){
@@ -32,6 +33,7 @@ export function setSource(hash, resetExtras=false){
  const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
  let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);
  one.pol=q.get('pol')==='TE'?'TE':'TM';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
+ sourcePol=one.pol;sourceLinked=one.linked;
  const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
  for(const k of ['nh','nl','nc'])setParameter($(k),one[k]);
  for(const k of ['d1','d2','d3'])setParameter($(k),one[k]/1000);
@@ -69,7 +71,10 @@ for (const id of fields) {
   if (!['n','count'].includes(id)) $(id).step='any';
 }
 const vals=()=>({...Object.fromEntries(fields.map(k=>[k,readParameter($(k))])),family:$('eimFamily').value});
-const settingsKey=v=>JSON.stringify(isEIM()?{...v,dx:null,dz:null}:{...v,family:null});
+// Compare saved inputs in form order even if a project file reordered its keys.
+const settingsKey=v=>JSON.stringify([
+ ...fields.map(k=>isEIM()&&(k==='dx'||k==='dz')?null:v[k]),isEIM()?v.family:null
+]);
 function validateForm(v){
  for(const k of fields){
    if(isEIM()&&['dx','dz'].includes(k))continue;
@@ -77,6 +82,90 @@ function validateForm(v){
    if(el.value.trim()==='' || !Number.isFinite(v[k])) throw Error(label+' requires a number.');
    if(!el.checkValidity()) throw Error(label+' must be between '+el.min+' and '+el.max+(el.step==='1'?' and must be an integer.':'.'));
  }
+}
+
+// Keep native 2D lengths in µm for a lossless return to this solver. Other
+// views consume the same geometry in nm and the selected polarization family.
+function projectInputs(){
+ const v=vals();
+ validateForm(v);
+ if(v.nh<=Math.max(v.nl,v.nc))throw Error('The film index must exceed the spacer and cladding indices.');
+ return v;
+}
+function selectedIndex(v){
+ if(!result||!solved||settingsKey(v)!==settingsKey(solved)||$('mode2d').value==='')return null;
+ const i=Number($('mode2d').value);
+ return result.modes[i]?i:null;
+}
+function guideFor(v,index){
+ const family=[result?.modes[index]?.polarization,$('polarizationFilter').value,isEIM()?v.family:null]
+   .find(x=>x==='quasi-TE'||x==='quasi-TM');
+ const lambda=v.lambda*1000;
+ const p={d1:v.d1*1000,d2:v.d2*1000,d3:v.d3*1000,nh:v.nh,nl:v.nl,nc:v.nc,
+   linked:sourceLinked&&v.nl===v.nc,pol:family?family.slice(6):sourcePol};
+ p.f=period(p)/lambda;
+ return {p,n:v.n,lambda};
+}
+export function currentGuide2D(){
+ const v=projectInputs();
+ return guideFor(v,selectedIndex(v));
+}
+export function hasField2D(settings){
+ return !!settings?.result?.modes?.[settings.selected];
+}
+export function fieldCSV2D(settings){
+ if(!hasField2D(settings))return null;
+ const {result:r,selected}=settings,m=r.modes[selected],eim=settings.method==='eim';
+ const component=eim?dominantComponent(m):settings.component;
+ const sample=normalizedField(m,component);
+ // One row per x and one column per z avoids duplicating the coordinates
+ // millions of times on a fine mesh. Values reproduce the signed map.
+ const centres=edges=>Array.from({length:edges.length-1},(_,i)=>(edges[i]+edges[i+1])/2);
+ const z=centres(r.xEdgesUm),x=centres(r.yEdgesUm);
+ const lines=[['x_um / z_um',...z].join(',')];
+ for(let j=0;j<x.length;j++){
+   const row=z.map((_,i)=>sample(i,j));
+   lines.push([x[j],...row].join(','));
+ }
+ return {name:'mode-'+(selected+1)+'-'+component+'-normalized-real.csv',text:lines.join('\n')+'\n'};
+}
+export function captureProject2D({includeFields=true}={}){
+ const v=projectInputs(),selected=selectedIndex(v);
+ const active=solved&&settingsKey(v)===settingsKey(solved)?result:null;
+ const settings={method,v,selected,result:active,sourcePol,sourceLinked,
+   component:$('component').value,modeFilter:$('modeFilter').value,polarizationFilter:$('polarizationFilter').value};
+ const csv=[];
+ if(active){
+   const rows=[['method','wavelength_um','height_um','cells','d1_um','d2_um','d3_um','n_h','n_l','n_c',
+     'mode','neff_real','neff_imag','polarization','localization','outer_quarters_fraction','peak_cells','lateral_parity','residual']];
+   active.modes.forEach((m,i)=>rows.push([method,v.lambda,v.height,v.n,v.d1,v.d2,v.d3,v.nh,v.nl,v.nc,
+     i+1,m.neff,m.imaginary,m.polarization,m.localization.kind,m.localization.fraction,m.localization.peaks.join(' '),m.parity,m.residual]));
+   csv.push({name:'finite-2d-modes.csv',text:rows.map(row=>row.join(',')).join('\n')+'\n'});
+   if(includeFields&&selected!==null)csv.push(fieldCSV2D(settings));
+ }
+ const count=active?.modes.length;
+ const status=active?count+' calculated mode'+(count===1?'':'s')+(selected===null?'':', mode '+(selected+1)+' selected'):
+   worker?'Inputs only. The calculation is still running':'Inputs only. No saved modes';
+ return {guide:guideFor(v,selected),settings,csv,note:(isEIM()?'Effective index method':'Full-vector method')+
+   ', height '+fmt(v.height)+' µm. '+status+'.'};
+}
+export function restoreProject2D(settings){
+ const {method:savedMethod,v,result:saved,selected}=settings;
+ if(!['eim','vector'].includes(savedMethod)||!v||saved&&!Array.isArray(saved.modes))throw Error('Invalid 2D project.');
+ for(const [id,value] of Object.entries({eimFamily:v.family,component:settings.component,modeFilter:settings.modeFilter,polarizationFilter:settings.polarizationFilter})){
+   if(!Array.from($(id).options).some(o=>o.value===value))throw Error('Unsupported 2D option for '+id+'.');
+ }
+ sourcePol=settings.sourcePol==='TE'?'TE':'TM';
+ sourceLinked=settings.sourceLinked!==false;
+ method=savedMethod;
+ for(const id of fields)setParameter($(id),v[id]);
+ $('eimFamily').value=v.family;
+ $('component').value=settings.component;
+ cache.clear();
+ if(saved)cache.set(method,{v,key:settingsKey(v),result:saved,selected:selected==null?'':String(selected)});
+ $('oneDReference').textContent='The geometry and search target come from the saved 2D project.';
+ writeMethod();
+ updateMethod(settings);
 }
 function geometry(){
  try{
@@ -175,9 +264,11 @@ function updateModeOptions(){
 function showSlabIndices(){
  const info=document.createElement('div');
  info.className='eim-steps';
- const indices=result.slabs.map(s=>s.polarization+' ('+(s.polarization==='quasi-TE'?'TE₀':'TM₀')+'): film '+fmt(s.film)+', spacer '+fmt(s.spacer)).join('<br>');
- info.innerHTML='<strong>Vertical slab indices used in the lateral calculation</strong><br>'+indices+
-   (solved.nl===solved.nc?'<br>The spacer is uniform cladding, so its index stays at '+fmt(solved.nc)+'.':'');
+ const heading=document.createElement('strong');
+ heading.textContent='Vertical slab indices used in the lateral calculation';
+ info.append(heading);
+ for(const s of result.slabs)info.append(document.createElement('br'),s.polarization+' ('+(s.polarization==='quasi-TE'?'TE₀':'TM₀')+'): film '+fmt(s.film)+', spacer '+fmt(s.spacer));
+ if(solved.nl===solved.nc)info.append(document.createElement('br'),'The spacer is uniform cladding, so its index stays at '+fmt(solved.nc)+'.');
  $('results2d').append(info);
 }
 function showResults(){
@@ -254,7 +345,7 @@ function refresh(){
  const entry=cache.get(method);
  if(entry&&entry.key===settingsKey(vals()))displaySolution(entry);
 }
-function updateMethod(){
+function updateMethod(filters={}){
  $('vectorMethod').setAttribute('aria-pressed',String(!isEIM()));
  $('eimMethod').setAttribute('aria-pressed',String(isEIM()));
  for(const el of document.querySelectorAll('.two-d [data-vector]'))el.hidden=isEIM();
@@ -262,7 +353,8 @@ function updateMethod(){
  $('paddingLabel').textContent=isEIM()?'Display padding':'Cladding padding';
  $('modesTitle2d').textContent=isEIM()?'Estimated modes':'Calculated modes';
  $('component').closest('.field-controls').classList.toggle('eim-controls',isEIM());
- $('modeFilter').value=$('polarizationFilter').value='all';
+ $('modeFilter').value=filters.modeFilter||'all';
+ $('polarizationFilter').value=filters.polarizationFilter||'all';
  refresh();
 }
 for(const next of ['vector','eim'])$(next+'Method').onclick=()=>{

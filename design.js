@@ -1,4 +1,5 @@
-import {mountDispersion2D} from './dispersion2d-view.js?v=49';
+import {mountDispersion2D} from './dispersion2d-view.js?v=53';
+import {plotRows,rowsCSV,sharedCell} from './design-project.js?v=53';
 import {topology,bulkOnly} from './design-topology.js?v=43';
 import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
 import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=46';
@@ -6,7 +7,7 @@ import {preliminaryReport} from './design-preliminary.js?v=46';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
-import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
+import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=53';
 import {mountSteps} from './design-steps.js?v=46';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
@@ -191,6 +192,7 @@ function disorderResults(result){
 // A bulk band, an isolated edge and an infinite tail all have useful
 // results before there is a finite mode to put in the waveguide library.
 function standaloneResult(o,result,inspection={}){
+  state.report={o,result};
   const tool=standalone[o.task],host=$('designResults');
   state.noDesign=true;
   state.outputOptions=o;
@@ -203,6 +205,7 @@ function standaloneResult(o,result,inspection={}){
   next.value=suggestedNext[o.task];
   $('topologyUse').textContent=tail?'Check finite truncation':'Use this cell';
   const choose=(p,lambda=o.lambda)=>{
+    state.inspected=p?{p,lambda,n:result.n??state.source.n}:null;
     $('topologyUse').disabled=next.disabled=!p;
     $('topologySelection').textContent=p
       ?`${p.pol} at ${fmt(lambda)} nm. d₁ = ${fmt(p.d1)} nm, d₂ = ${fmt(p.d2)} nm, d₃ = ${fmt(p.d3)} nm.`+
@@ -253,6 +256,7 @@ function standaloneResult(o,result,inspection={}){
 }
 
 function draw(result,o){
+ state.report={o,result};
  if(standalone[o.task])return standaloneResult(o,result);
  charts=[];
  state.outputOptions=null;
@@ -996,23 +1000,24 @@ function downloadSpectrum(){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-function captureInputs(root=$('designInputs')){
+function captureInputs(root=$('designInputs'),all=false){
   const values={};
   for(const el of root.querySelectorAll('input,select,textarea')){
-    if(!el.id||!el.closest('#stageFields,#guideFields'))continue;
+    if(!el.id||(!all&&!el.closest('#stageFields,#guideFields')))continue;
     const value=el.type==='checkbox'?el.checked:el.type==='number'?readParameter(el):readParameterList(el);
-    values[el.id]={value,edited:el.dataset.edited};
+    values[el.id]={value,edited:el.dataset.edited,confirmed:all&&el.dataset.confirmed};
   }
   return values;
 }
 function restoreInputs(values){
-  for(const [id,{value,edited}] of Object.entries(values)){
+  for(const [id,{value,edited,confirmed}] of Object.entries(values)){
     const el=$(id);
     if(!el)continue;
     if(el.type==='checkbox')el.checked=value;
     else if(el.type==='number')setParameter(el,value,!!edited);
     else el.value=value;
     if(edited)el.dataset.edited=edited;
+    if(confirmed)el.dataset.confirmed=confirmed;
   }
   syncCladding();
 }
@@ -1050,17 +1055,17 @@ function resumePrediction(){
     goTo(state.steps.length);
   }else goTo(state.firstStep);
 }
-function exportPrediction(){
+function predictionRows(){
   const {o,result,choice}=state.prepared;
   const meta={task:o.task,polarization:o.p.pol,reference_nm:o.lambda,gap_order:choice?.order??result.data.order??o.order,
     film_index:o.p.nh,spacer_index:o.p.nl,film_nm:o.p.d2,gap_nm:o.p.d3};
-  const rows=result.rows.map(row=>({...meta,...row}));
-  downloadRows(o.task+'-semi-infinite.csv',rows);
+  return result.rows.map(row=>({...meta,...row}));
+}
+function exportPrediction(){
+  downloadRows(state.task+'-semi-infinite.csv',predictionRows());
 }
 function downloadRows(filename,rows){
-  const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
-  const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
-  const csv=[keys,...rows.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(',')).join('\r\n');
+  const csv=rowsCSV(rows);
   const a=document.createElement('a');
   a.download=filename;
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -1226,6 +1231,9 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original,first=
   state.staged=!!firstModel[task]&&first;
   state.prepared=null;
   state.fit=null;
+  state.report=null;
+  state.saved=null;
+  state.inspected=null;
   state.evaluatedOnly=false;
   state.custom=!state.matched&&!!source.stack&&!source.uniform;
   state.base=source.p;
@@ -1392,7 +1400,7 @@ function findEdges(){
     showEdge();
   });
 }
-function goTo(step,options=null) {
+function goTo(step,options=null,restoring=false) {
   stopWorker();
   state.step=step;
   status('');
@@ -1454,8 +1462,10 @@ function goTo(step,options=null) {
     state.options=options;
     if(mode){
       $('modeSummary').textContent=`${options.n} cells, ${options.p.pol} at ${fmt(options.lambda)} nm.`;
-      findModes();
-    }else findEdges();
+      if(restoring&&state.modes.length)selectMode();
+      else findModes();
+    }else if(restoring&&state.edges.length)showEdge();
+    else findEdges();
   }else if(!finished&&!state.matched&&!report)previewStructure();
   busy(!!worker);
   focusHeading('flowTitle');
@@ -1583,7 +1593,7 @@ function nextStep() {
   navigate(state.step+1);
 }
 let disposeSweep=null;
-export function openDispersion2D(transfer=null,guide=state.original,design=false){
+export function openDispersion2D(transfer=null,guide=state.original,design=false,saved=null){
   disposeSweep?.();
   stopWorker();
   chartObserver.disconnect();
@@ -1598,16 +1608,24 @@ export function openDispersion2D(transfer=null,guide=state.original,design=false
     for(const k of ['model','solver','tool'])url.searchParams.delete(k);
     history.replaceState(null,'',url);
   };
-  disposeSweep=mountDispersion2D(host,{guide,transfer,design,chartSvg,downloadRows,
+  disposeSweep=mountDispersion2D(host,{guide,transfer,design,chartSvg,downloadRows,saved,
     continue2D:(next,fit)=>openDispersion2D(next,guide,fit),
     onExit:()=>{leave();goTo(0);},
     on1D:(source,first)=>{leave();chooseGoal(design?'optimize':'dispersion',source,first,false);}
   });
 }
 
-export function mountDesign(source,initialTool) {
+export function mountDesign(source,initialTool,keepOpen=false) {
   const key=JSON.stringify(source);
-  if (state?.sourceKey===key) return;
+  if(state&&!initialTool&&keepOpen){
+    if(state.sourceKey!==key){
+      state.original=source;
+      state.sourceKey=key;
+      state.sourceId=0;
+      updatePicker();
+    }
+    return;
+  }
   disposeSweep?.();
   disposeSweep=null;
   stopWorker();
@@ -1622,14 +1640,14 @@ export function mountDesign(source,initialTool) {
       <section id="savedPredictions" hidden>
         <h2>Saved predictions</h2>
         <div class="chain-panel"><label>Saved calculation<select id="predictionList"></select></label>
-          <p class="hint">Open a result to inspect it or continue with a finite waveguide. Results stay in this tab until reload.</p>
+          <p class="hint">Open a result to inspect it or continue with a finite waveguide. To keep the open result after reloading, save it in Projects.</p>
           <button type="button" id="openPrediction">Open result</button></div>
       </section>
       <section id="savedSpectra" hidden>
         <h2>Saved dimers and semi-infinite designs</h2>
         <div class="chain-panel">
           <label>Saved spectrum<select id="savedSpectrum"></select></label>
-          <div><p id="savedDetails"></p><p class="hint">Available while this page stays open.</p></div>
+          <div><p id="savedDetails"></p><p class="hint">Open a design and save it in Projects to keep it after reloading.</p></div>
           <button type="button" id="resumeSpectrum">Open design</button>
         </div>
         <div id="reuseSpectrum" class="chain-panel">
@@ -1799,4 +1817,114 @@ export function mountDesign(source,initialTool) {
   };
   if(['dispersion','optimize'].includes(initialTool)&&query.get('model')==='2d')openDispersion2D(null,source,initialTool==='optimize');
   else if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
+}
+
+// Persist numerical worker replies and exact inputs. The wizard rebuilds its
+// controls, event handlers and reports from those data when a project opens.
+const projectKeys=['source','task','matched','staged','prepared','fit','reference','modeKey',
+  'modes','edges','order','stack','options','modelReference','bands','usesReference','variant',
+  'evaluatedOnly','canRun','noDesign'];
+
+function projectSource(kind){
+  if(!state.step)return designs[state.sourceId-1]||state.original;
+  const task=state.task;
+  // The study tools compare several profiles or include an extra layer.
+  // Their periodic reference alone cannot reproduce the displayed structure.
+  if(studies[task]||task==='bic')return null;
+  if(kind==='results'){
+    if(standalone[task])return state.inspected;
+    return state.saved?.[state.variant];
+  }
+  if(['topoInterface','interface'].includes(task))return null;
+  const g=designGuide();
+  if(state.matched){
+    if(!['localization','size','mode'].includes(kind)||kind==='localization'&&!state.canRun)return null;
+    const c=selectedDimer();
+    return {p:{...state.fit.o.p,d1:state.fit.d1,d2:c.d2,d3:c.d3},n:g.n,lambda:state.fit.o.lambda};
+  }
+  if(kind==='preliminary'){
+    if(envelopes.includes(task)||['coating','broadCoating'].includes(task))return null;
+    const data=state.prepared.result?.data;
+    const d1=data?.ideal?.d??data?.p?.d1??state.prepared.choice?.d1??g.p.d1;
+    return {...g,stack:null,p:{...g.p,d1}};
+  }
+  if(kind==='edge')return {...g,stack:null,p:{...g.p,d1:state.edges[number('edgeOrder')]?.d1}};
+  if(state.staged&&envelopes.includes(task)&&state.step>state.firstStep)
+    return kind==='mode'?{...g,stack:state.options.stack}:null;
+  if(g.stack&&task==='minimum')return {...g,stack:null};
+  return g;
+}
+
+export function captureDesignProject(){
+  if(disposeSweep)return disposeSweep.capture();
+  if(worker)throw Error('Wait for the design calculation to finish before saving.');
+  const kind=stage()?.kind,source=projectSource(kind),guide=sharedCell(source);
+  const csv=[];
+  const add=(name,rows)=>{if(rows?.length)csv.push({name:name+'.csv',text:rowsCSV(rows)});};
+  let note=state.step?goals[state.task].title+' ('+stage().title+').':'The project keeps the selected starting waveguide, prediction and spectrum.';
+  if(!guide)note+=' This step has no single transferable periodic structure. Reopen the project in Design tools to retain its geometry and settings.';
+  if(source?.stack)add('Layer sequence',source.stack.map((layer,i)=>({
+    layer:i+1,material:layer.kind,index:layer.index,thickness_nm:layer.thickness
+  })));
+  if(!state.step){
+    const picker={source:designs[state.sourceId-1],group:$('objectiveGroup').value,method:$('objectiveMethod').value,
+      prediction:savedPredictions[$('predictionList').selectedIndex],spectrum:savedSpectra[$('savedSpectrum').selectedIndex]};
+    return {guide,csv,note,settings:{picker}};
+  }
+  if(['spectrum','localization'].includes(kind)){
+    csv.push({name:'Dimer spectrum.csv',text:spectrumCSV(state.fit.o,selectedDimer(),kind==='localization'?state.fit.d1:null)});
+  }else if(kind==='preliminary'&&state.prepared.result?.rows.length)add('Prediction',predictionRows());
+  else if(kind==='results'&&standalone[state.task])add('Results',state.report.result.rows);
+  if(!$('designResults').hidden){
+    const visible=[...$('designResults').querySelectorAll('[data-chart]')].map(el=>charts[Number(el.dataset.chart)]).filter(Boolean);
+    add('Plot data',plotRows(visible));
+  }
+  const data=Object.fromEntries(projectKeys.map(k=>[k,state[k]]));
+  const inspection=Object.fromEntries([...$('designResults').querySelectorAll('select[id],input[type="range"][id]')].map(el=>[el.id,el.value]));
+  const settings={data,step:state.step,kind,inputs:captureInputs($('designInputs'),true),inspection,
+    report:kind==='results'?state.report:null,hasFamilyMode:state.steps.includes(state.familyMode)};
+  return {guide,settings,csv,note};
+}
+
+export function restoreDesignProject(settings){
+  const {sweep,picker,data,inputs,step,kind,report,inspection}=settings;
+  if(sweep)return openDispersion2D(sweep.transfer,sweep.guide,sweep.design,sweep);
+  if(picker){
+    if(picker.source){
+      const source={...picker.source,id:designs.length+1};
+      state.sourceId=designs.push(source);
+    }
+    if(picker.prediction)savedPredictions.push(picker.prediction);
+    if(picker.spectrum)savedSpectra.push(picker.spectrum);
+    $('objectiveGroup').value=picker.group;
+    $('objectiveMethod').value=picker.method;
+    goTo(0);
+    if(picker.prediction)$('predictionList').selectedIndex=savedPredictions.length-1;
+    return;
+  }
+  chooseGoal(data.task,data.source,data.matched||data.staged,false);
+  for(const k of projectKeys)state[k]=data[k];
+  if(state.familyMode&&!settings.hasFamilyMode)state.steps.splice(state.steps.indexOf(state.familyMode),1);
+  if(state.steps[step-1]?.kind!==kind)throw Error('This project uses a different design sequence.');
+  restoreInputs(inputs);
+  // Later steps still read the selected mode or edge when continuing. Rebuild
+  // both selectors before restoring the step, including filtered mode lists.
+  if(state.edges.length){
+    $('edgeOrder').replaceChildren(...state.edges.map((e,i)=>new Option(`Gap ${e.order} (effective index ${fmt(e.neff)})`,i)));
+    $('edgeOrder').value=inputs.edgeOrder.value;
+  }
+  if(state.modes.length&&state.options&&state.steps.slice(0,step).some(s=>s.kind==='mode')){
+    if(state.matched)finiteGapChoices(state.options);
+    else if(!state.staged||!stagedModes(state.options)){
+      const chosen=Number(inputs.labMode.value)||1;
+      setupModeFilter(chosen-1,true);
+      $('labModeFilter').value=inputs.labModeFilter.value;
+      filterModes(chosen);
+    }
+  }else state.modeKey=null;
+  if(report){
+    if(standalone[data.task])standaloneResult(report.o,report.result,inspection);
+    else draw(report.result,report.o);
+  }
+  goTo(step,state.options,true);
 }

@@ -13,6 +13,32 @@ const inputs={
 };
 const keys=Object.keys(inputs);
 const stages={structure:'Unit cell',root:'Index',field:'Field',transition:'Transition'};
+
+// Archive all four stages, independently of the scroll position or screen size.
+function dimerProject(s,n){
+  const {d1,d2,d3,nh,nl,pol}=s.p;
+  const guide={p:{d1,d2,d3,nh,nl,pol,nc:nl,linked:true,f:s.f},n,lambda:s.lambda};
+  const charts=[['Unit cell',plot.geometry],['Dimer equation',plot.residual],['Bloch bands',plot.bands]];
+  const csv=[
+    {name:'Dimer solution',text:['wavelength_nm,d1_nm,d2_nm,d3_nm,nh,nl,polarization,root_neff,signed_zeta,winding,decay_periods,gap_neff',
+      [s.lambda,d1,d2,d3,nh,nl,pol,s.root?.neff,s.root?-s.ratio:null,s.winding,s.depth,s.gap].join(',')].join('\n')},
+    {name:'Dimer equation',text:['trial_neff,F',...s.residual].join('\n')},
+    {name:'Bloch bands',text:['band,K_period_over_pi,neff',...s.bands.flatMap((b,i)=>b.map(row=>[i+1,...row]))].join('\n')}
+  ];
+  if(s.root){
+    charts.push(['Normalized field',plot.field],['Winding',plot.circle]);
+    csv.push({name:'Field profile',text:['z_over_period,normalized_'+(pol==='TM'?'Ex':'Hx'),...s.field].join('\n')});
+    const circle=Array.from({length:361},(_,i)=>{
+      const t=2*Math.PI*i/360;
+      return [t,s.ratio+Math.cos(t),Math.sin(t)];
+    });
+    csv.push({name:'Winding circle',text:['K_period_rad,Re_q,Im_q',...circle].join('\n')});
+  }
+  const note=!s.root?'No guided first-gap root.':
+    'Dimer root '+fmt(s.root.neff)+', |ζ| = '+fmt(s.ratio)+'. '+
+    (s.winding===1?'Localized edge mode.':s.winding===0?'The plotted field grows into the crystal and is not an edge mode.':'The gap closes and the field is extended.');
+  return {guide,csv,note,figures:charts.map(([name,draw])=>({name,svg:draw(s)})),tables:[]};
+}
 function valid(v){
   return ['TE','TM'].includes(v.pol)&&v.nh>v.nl&&keys.every(k=>v[k]>=inputs[k][1]&&v[k]<=inputs[k][2]);
 }
@@ -201,5 +227,5 @@ export function mountDimer(host,source,viewHash){
   window.addEventListener('resize',follow,events);
   layout();
   links();
-  return ()=>abort.abort();
+  return {dispose:()=>abort.abort(),capture:n=>dimerProject(s,n)};
 }

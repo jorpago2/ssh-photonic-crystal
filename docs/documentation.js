@@ -5,9 +5,10 @@ import {applications} from './applications.js?v=51';
 import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
-import {mountDimer} from './dimer-live.js?v=52';
+import {mountDimer} from './dimer-live.js?v=53';
 
-let releaseDimer;
+let liveDimer;
+export const captureDimerProject=n=>liveDimer?.capture(n);
 const groups=[
   ['From layers to modes',['fields','bulk','edge','dimer','cutoff','finite','topology']],
   ['Waveguide design',['dispersion','apodization','coupling','coating','power','sensitivity']],
@@ -49,8 +50,8 @@ export function chapterHTML(c,katex){
 }
 
 export function showChapter(host,id,viewHash,openChapter,openModel,source){
-  releaseDimer?.();
-  releaseDimer=null;
+  liveDimer?.dispose();
+  liveDimer=null;
   const c=byId.get(id)??fields,i=chapters.indexOf(c);
   const chapterLink=(item,text)=>item?`<a href="#view=docs&chapter=${item.id}" ${item===c?'aria-current="page"':''}>${text}</a>`:'<span></span>';
   const list=groups.map(([group,ids])=>`<h2>${group}</h2>${ids.map(key=>chapterLink(byId.get(key),byId.get(key).label)).join('')}`).join('');
@@ -100,6 +101,6 @@ export function showChapter(host,id,viewHash,openChapter,openModel,source){
     if(a.dataset.chapter)openChapter(a.dataset.chapter);
     else openModel(a.dataset.model);
   };
-  if(c.id==='dimer')releaseDimer=mountDimer(host,source,viewHash);
+  if(c.id==='dimer')liveDimer=mountDimer(host,source,viewHash);
   host.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
 }
