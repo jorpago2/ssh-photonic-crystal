@@ -1,4 +1,4 @@
-import {loopDemo,bindLoop} from './design-topology-loop.js?v=42';
+import {loopDemo,bindLoop} from './design-topology-loop.js?v=43';
 import {derivation,bindDerivation} from './design-topology-derivation.js?v=41';
 import {fmt,table} from './design-toolkit.js?v=34';
 

@@ -71,6 +71,7 @@ export function loopDemo(){
     </div>
     <p id="loopLesson" aria-live="polite"></p>
     <p><strong>What would breaking periodicity do in a waveguide?</strong> If successive spacings vary without a repeating period, a single Bloch phase no longer describes the whole stack. The open arc illustrates what happens when we drop the closure condition. Its shape is chosen for this demonstration. It does not predict the response of an aperiodic waveguide or change the classification above.</p>
+    <p><a href="?group=topology&amp;tool=asymmetry#view=design">Try a physical change to the films</a>. We keep the crystal periodic and vary the two film thicknesses independently. Can the two bands stay apart as the spacings are exchanged?</p>
     <details class="mode-criteria"><summary>How are the two paths drawn?</summary>
       <p>In both plots θ runs from −π to π. We keep the radius equal to one. The closed path is q(θ) = ρ + exp(iθ). In the second plot we use q(θ) = ρ + exp[i(1 − a)θ].</p>
       <p>First a grows from 0 to 0.25 at fixed ρ = 0.5. Next ρ increases to 1.5 while a stays fixed. Finally a returns to zero. While the ends are apart their separation is 2 sin(πa). During the middle stage they pass above and below zero.</p>

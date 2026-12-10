@@ -1,12 +1,12 @@
-import {topology,bulkOnly} from './design-topology.js?v=42';
-import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=42';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=42';
-import {preliminaryReport} from './design-preliminary.js?v=42';
+import {topology,bulkOnly} from './design-topology.js?v=43';
+import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=43';
+import {preliminaryReport} from './design-preliminary.js?v=43';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=42';
+import {mountSteps} from './design-steps.js?v=43';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -18,12 +18,12 @@ import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
-import {goalGraphic} from './design-icons.js?v=40';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=40';
+import {goalGraphic} from './design-icons.js?v=43';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=43';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=42';
+import {tools} from './design-tools.js?v=43';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
 Object.assign(goals,tools);
@@ -190,7 +190,7 @@ function topologyResult(o,result,inspection={}){
   charts=[];
   showCharts(tool.report(result,o,plot));
   const next=$('topologyNext'),tail=o.task==='bic';
-  const destinations=tail?['algebraic']:['origin','phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
+  const destinations=tail?['algebraic']:['origin','asymmetry','phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
   next.replaceChildren(...destinations.filter(id=>id!==o.task).map(id=>new Option(goals[id].title,id)));
   next.value=suggestedNext[o.task];
   $('topologyUse').textContent=tail?'Check finite truncation':'Use this cell';
@@ -199,10 +199,11 @@ function topologyResult(o,result,inspection={}){
     $('topologySelection').textContent=p
       ?`${p.pol} at ${fmt(lambda)} nm. d₁ = ${fmt(p.d1)} nm, d₂ = ${fmt(p.d2)} nm, d₃ = ${fmt(p.d3)} nm.`+
         (tail?' We keep the fitted tail and its spacer limits.':bulkOnly(o.task)?' You can set the cladding in the edge calculation.':'')
+      :o.task==='asymmetry'?'The other tools use two identical films. Select either endpoint or the equal-film path to continue.'
       :'The selected termination has an extra layer. Choose an uncoated cell to continue.';
     $('topologyUse').onclick=()=>{
       if(!p)return;
-      const task=next.value,order=o.gap??o.order??(['transition','origin'].includes(o.task)?1:undefined);
+      const task=next.value,order=o.gap??o.order??(['transition','origin','asymmetry'].includes(o.task)?1:undefined);
       // Bulk calculations have no exterior. Restore an independently chosen
       // cladding if it is still compatible with the new film index.
       const prior=state.source.p;
@@ -453,7 +454,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=42',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=43',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;

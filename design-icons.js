@@ -21,6 +21,10 @@ const stack = (xs,y,h) => box(4,y,118,h,pale)+films(xs,y,h);
 export function goalGraphic(task) {
   let drawing;
   switch (task) {
+    case 'asymmetry':
+      drawing=axes('δ','d₁ − d₃')+path('M33 53H109',blue,2,true)+
+        path('M33 53V20H109V53',orange)+dot(71,53,ink)+dot(33,53)+dot(109,53);
+      break;
     case 'origin':
       drawing=axes('n','Δ / Λ')+path('M25 14L117 59',grey,2,true)+path('M25 59L117 14',orange,2)+
         path('M71 36.5Q96 33 117 36',blue,3)+dot(113,35.6,blue);

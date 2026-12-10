@@ -509,3 +509,14 @@ body.dark #designStatus.problem { color: #ffc480; }
   .loop-buttons { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .loop-buttons button { white-space: normal; height: 100%; }
 }
+.asym-study { margin-top: 24px; }
+.asym-study p { max-width: 82ch; line-height: 1.5; }
+.asym-study .plot-grid { align-items: start; margin: 18px 0; }
+.asym-study .topology-cell { max-width: 410px; }
+.asym-study h2 { margin: 26px 0 12px; }
+.asym-study .asym-select { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.asym-select select { width: auto; max-width: 100%; }
+.asym-key { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.asym-key span { display: inline-flex; gap: 6px; align-items: center; }
+.asym-key span::before { content: ''; width: 21px; border-top: 2px dashed #0072b2; }
+.asym-key span:last-child::before { border-top: 2px solid #b54d00; }

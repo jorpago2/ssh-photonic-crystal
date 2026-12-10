@@ -1,4 +1,4 @@
-import {routes} from './design-routes.js?v=42';
+import {routes} from './design-routes.js?v=43';
 
 const $=id=>document.getElementById(id);
 

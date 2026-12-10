@@ -158,7 +158,7 @@ export function edges(p, f, spec = spectrum(p, f)) {
   return result;
 }
 const layerSamples = 64, tailSamples = 160;
-export function profile(p, f, mode, count = 7) {
+export function profile(p, f, mode, count = 7, cell = layers(p)) {
   const out = [],
     bulk = !!mode.cut,
     fac = bulk ? (mode.k ? -1 : 1) : mode.factor;
@@ -173,7 +173,7 @@ export function profile(p, f, mode, count = 7) {
   for (let m = bulk ? -1 : 0; m < (bulk ? 2 : count); m++) {
     let z = m,
       v = init.map((a) => a * fac ** m);
-    for (const [n, t] of layers(p)) {
+    for (const [n, t] of cell) {
       for (let j = 0; j < layerSamples; j++)
         out.push([
           z + (t * j) / layerSamples,
