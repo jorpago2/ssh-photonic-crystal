@@ -1,10 +1,13 @@
 import {fields} from './fields.js?v=51';
 import {bulk} from './bulk.js?v=51';
-import {boundaries} from './boundaries.js?v=51';
+import {boundaries} from './boundaries.js?v=52';
 import {applications} from './applications.js?v=51';
 import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
+import {mountDimer} from './dimer-live.js?v=52';
+
+let releaseDimer;
 const groups=[
   ['From layers to modes',['fields','bulk','edge','dimer','cutoff','finite','topology']],
   ['Waveguide design',['dispersion','apodization','coupling','coating','power','sensitivity']],
@@ -42,15 +45,18 @@ export function typeset(text,katex=globalThis.katex){
 }
 export function chapterHTML(c,katex){
   return typeset(`<h1 id="chapterTitle" tabindex="-1">${c.title}</h1>
-    <p class="doc-lead">${c.lead}</p>${notation}${c.body}`,katex);
+    <p class="doc-lead">${c.lead}</p>${c.id==='fields'?'<p class="doc-invite"><a href="#view=docs&chapter=dimer">Explore the interactive dimer derivation</a> to see how the same layer matrices predict the mode index and field profile.</p>':''}${notation}${c.body}`,katex);
 }
 
-export function showChapter(host,id,viewHash,openChapter,openModel){
+export function showChapter(host,id,viewHash,openChapter,openModel,source){
+  releaseDimer?.();
+  releaseDimer=null;
   const c=byId.get(id)??fields,i=chapters.indexOf(c);
   const chapterLink=(item,text)=>item?`<a href="#view=docs&chapter=${item.id}" ${item===c?'aria-current="page"':''}>${text}</a>`:'<span></span>';
   const list=groups.map(([group,ids])=>`<h2>${group}</h2>${ids.map(key=>chapterLink(byId.get(key),byId.get(key).label)).join('')}`).join('');
   const options=groups.map(([group,ids])=>`<optgroup label="${group}">${ids.map(key=>`<option value="${key}" ${key===c.id?'selected':''}>${byId.get(key).label}</option>`).join('')}</optgroup>`).join('');
   const prev=chapters[i-1],next=chapters[i+1];
+  host.classList.toggle('with-dimer',c.id==='dimer');
   host.innerHTML=`<div class="doc-index">
       <strong>Documentation</strong>
       <div role="navigation" aria-label="Derivations">${list}</div>
@@ -94,5 +100,6 @@ export function showChapter(host,id,viewHash,openChapter,openModel){
     if(a.dataset.chapter)openChapter(a.dataset.chapter);
     else openModel(a.dataset.model);
   };
+  if(c.id==='dimer')releaseDimer=mountDimer(host,source,viewHash);
   host.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
 }

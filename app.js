@@ -70,6 +70,7 @@ let navigation = 0;
 let sourceParams = new URLSearchParams(url);
 sourceParams.delete("view");
 sourceParams.delete("chapter");
+sourceParams.delete("experiment");
 
 function viewHash(view,chapter) {
   const params = new URLSearchParams(sourceParams);
@@ -123,6 +124,7 @@ async function load2D() {
 // Only the selected panel needs to load its solver or draw its plots.
 async function openView(view, {push=false, transfer=null, initial=false, chapter=null}={}) {
   const id = ++navigation;
+  const experiment = new URLSearchParams(location.hash.slice(1)).get("experiment");
   $("navigationError").hidden = true;
   if (initial && view !== "home") $("homeView").hidden = true;
   if (push) history.pushState(null,"",viewHash(view,chapter));
@@ -138,11 +140,11 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
         twoDSourceKey = key;
       }
     } else if (view === "docs") {
-      docsModule ??= await import("./docs/documentation.js?v=51");
+      docsModule ??= await import("./docs/documentation.js?v=52");
       if (id !== navigation) return;
       docsModule.showChapter($("docsView"),chapter,viewHash,
         next=>openView("docs",{push:true,chapter:next}),
-        model=>openView(model,{push:true}));
+        model=>openView(model,{push:true}),{p,lambda:wave(),experiment});
     } else if (view === "design") {
       designModule ??= await import("./design.js?v=49");
       if (id !== navigation) return;
@@ -199,6 +201,7 @@ window.addEventListener("popstate", () => {
     const incoming = new URLSearchParams(params);
     incoming.delete("view");
     incoming.delete("chapter");
+    incoming.delete("experiment");
     if (incoming.size && incoming.toString() !== sourceParams.toString()) {
       entered.clear();
       readSource(params);

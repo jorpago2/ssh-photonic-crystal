@@ -35,27 +35,6 @@ function crossing(){
   </figure>`;
 }
 
-const cell=String.raw`<figure>
-  <svg viewBox="0 0 480 228" width="100%" role="img" aria-label="The cell begins halfway through the spacer. Its two identical films and the gap form the dimer. The field amplitude is compared at equivalent cell boundaries." style="background:white;color:#203040" fill="#203040" font-family="sans-serif" font-size="17" text-anchor="middle">
-    <rect x="16" y="55" width="448" height="90" fill="#eaf2f8"/>
-    <path d="M162 55h54v90h-54zM290 55h54v90h-54zM428 55h36v90h-36z" fill="#32658d"/>
-    <path d="M120 43v132M386 43v132" stroke="#203040" stroke-dasharray="4 3"/>
-    <path d="M162 48v-9h182v9" fill="none" stroke="#203040"/>
-    <text x="253" y="27">Dimer</text>
-    <text x="65" y="106">Cladding</text>
-    <text x="141" y="106">d₁/2</text><text x="189" y="106" fill="white">d₂</text>
-    <text x="253" y="106">d₃</text><text x="317" y="106" fill="white">d₂</text>
-    <text x="365" y="106">d₁/2</text><text x="452" y="106" fill="white">…</text>
-    <path d="M120 166h266m-9 -4 9 4-9 4m-248 -8-9 4 9 4" stroke="#203040" fill="none"/>
-    <text x="253" y="187">One period Λ</text>
-    <text x="120" y="209">z = 0</text><text x="386" y="209">z = Λ</text>
-    <path d="M39 201v-34m-4 8 4-8 4 8m-4 26h34m-8-4 8 4-8 4" fill="none" stroke="#203040" stroke-width="1.6"/>
-    <circle cx="39" cy="201" r="6" fill="white" stroke="#203040"/><circle cx="39" cy="201" r="2"/>
-    <text x="24" y="218">y</text><text x="83" y="206">z</text><text x="26" y="170">x</text>
-  </svg>
-  <figcaption>The dashed lines mark equivalent planes in successive spacers. The dimer spans only the two blue films and the gap between them. Light propagates along $+y$, out of the page.</figcaption>
-</figure>`;
-
 export const boundaries=[
   {
     id:'edge',label:'Semi-infinite waveguide',model:'edge',
@@ -101,7 +80,8 @@ $$L_{\rm p}=-\frac{\Lambda}{\ln|\zeta|}.$$
     title:'Why can the spacer change penetration without shifting the effective index?',
     lead:'When the cladding matches the spacer, the two half-spacers simply rescale the field required at the boundary. The dimer must reproduce the ratio of tangential fields. That condition fixes the effective index, while the full cell determines whether the mode decays.',
     body:String.raw`
-${cell}
+<p class="doc-invite">Try varying the spacer thickness $d_1$ at fixed wavelength. We follow the same first-gap solution from the unit cell to the band diagram. The cladding tracks the spacer index throughout the interactive calculation.</p>
+<div data-live="structure"></div>
 <h2>1. Why do the two half-spacers cancel from the mode condition?</h2>
 <p>We consider two identical films of index $n_h$ and thickness $d_2$. The gap $d_3$, the spacer $d_1$ and the cladding all have index $n_\ell$. At a fixed wavelength we seek a forward guided mode with $n_\ell\lt n_{\rm eff}\lt n_h$. Its transverse wavenumber in a film and decay constant in a spacer are</p>
 $$\begin{aligned}
@@ -139,7 +119,7 @@ A_+^{\rm out}&=P^2e^h-C^2e^{-h},\\
 A_-^{\rm out}&=C(Pe^h+Qe^{-h}).
 \end{aligned}$$
 
-<h2>3. Which equation determines the effective index?</h2>
+<h2 data-stage="root">3. Which equation determines the effective index?</h2>
 <p>We require $A_-^{\rm out}=0$. If $C=0$, both films transmit the input up to a sign and $\zeta=e^{\gamma_\ell(d_1+d_3)}>1$. This solution grows into the crystal. The remaining possibility is $Pe^h+Qe^{-h}=0$. Substituting $P$ and $Q$ gives</p>
 $$2\cos t\cosh h+(R-R^{-1})\sin t\sinh h=0.$$
 <div class="result">
@@ -152,21 +132,31 @@ F(n_{\rm eff},\lambda)&=\cot(q_h d_2)\\
 \end{aligned}$$
 <p>At a given $\lambda$, we vary $n_{\rm eff}$ in $q_h$ and $\gamma_\ell$ until the two terms agree. The weights are $s_j=1/n_j^2$ for TE and $s_j=1$ for TM. The materials, $d_2$ and $d_3$ set the root.</p>
 </div>
+<div data-live="root"></div>
 <p>For the first gap we search $0\lt q_h d_2\lt \pi$ within the guided index interval. Higher branches occupy successive intervals between the poles of the cotangent. We can use the preceding sine–cosine equation within each open interval to avoid mistaking a pole for a root. A guided root need not exist in every interval.</p>
 
-<h2>4. When does this root give an edge mode?</h2>
+<h2 data-stage="field">4. When does this root give an edge mode?</h2>
 <p>On resonance, $Pe^h=-Qe^{-h}$. Substituting this equality into the surviving amplitude and using the unit determinant $PQ+C^2=1$ gives</p>
 $$a=A_+^{\rm out}=-(PQ+C^2)e^{-h}=-e^{-h}.$$
 <div class="result">
 $$\zeta=-\exp[\gamma_\ell(d_1-d_3)].$$
 <p>For this termination the mode decays only when $d_1\lt d_3$. Increasing $d_1$ towards $d_3$ extends the field farther into the crystal. At equality the cell-to-cell amplitude stops decaying, even though the dimer equation can still have a real root.</p>
 </div>
+<div data-live="field"></div>
 <p>As long as the branch stays guided and localized, changing $d_1$ alone leaves the entire function $n_{\rm eff}(\lambda)$ unchanged over the common wavelength range. Its <a href="#view=docs&chapter=dispersion">dispersion</a> is therefore unchanged as well. This comparison holds at fixed physical wavelength. Holding $f=\Lambda/\lambda$ fixed instead changes $\lambda$ when $d_1$ changes.</p>
 
-<h2>5. What changes when the cladding index differs from the spacer index?</h2>
+<h2 data-stage="transition">5. What happens when the two spacings become equal?</h2>
+<p>As $d_1$ approaches $d_3$, successive cells carry nearly equal field amplitudes with opposite signs. At equality the two spacings are indistinguishable. The smallest period is now $\Lambda/2$, so the first two bands of the original cell meet at $K\Lambda=\pi$. The dimer root survives, but its field extends through the crystal.</p>
+<p>We can see the same transition in the complex plane. Let $\rho=|\zeta|$. The matched field requires $\Phi_{m+1}=-\rho\Phi_m$ at successive cuts. A propagating Bloch wave instead has $\Phi_{m+1}=e^{iK\Lambda}\Phi_m$. The difference between these two amplitude ratios is</p>
+$$q(K)=\rho+e^{iK\Lambda}.$$
+<p>As real $K$ runs through one Brillouin zone, $q$ traces a unit circle centred at $\rho$. The winding number $W$ counts its turns around the origin. At $\rho=1$ the circle passes through zero, so $W$ is undefined. Beyond this point the gap reopens, but the matched field grows into the crystal and cannot represent a mode bound to this edge.</p>
+<div data-live="transition"></div>
+<p>This correspondence applies to the matched first-gap branch with the cell cut at the spacer midpoint. The <a href="#view=docs&chapter=topology">Zak phase and winding</a> chapter relates it to the symmetry of the bulk fields.</p>
+<h2>6. What changes when the cladding index differs from the spacer index?</h2>
 <p>When $n_c\ne n_\ell$, the cladding imposes $g_c=s_c\gamma_c$ at the cut. For a field of unit amplitude there, the two coefficients entering the first film are now</p>
 $$A_\pm=\tfrac12(1\pm g_c/g)\,e^{\pm\gamma_\ell d_1/2}.$$
 <p>This expression assumes the spacer is still evanescent. Unless $g_c=g$, both terms are present. Changing $d_1$ alters their ratio and generally shifts the root. The full <a href="#view=docs&chapter=edge">boundary equation</a> remains valid even when the spacer supports oscillatory fields.</p>
+<p>The table below uses a separate, fixed example so that we can compare matched and unmatched claddings at the same wavelength.</p>
 <figure>
 <table><thead><tr><th>$n_c$</th><th>$d_1$ (nm)</th><th>$n_{\rm eff}$</th><th>$\zeta$</th></tr></thead>
 <tbody>
