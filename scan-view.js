@@ -474,6 +474,7 @@ export function mountScan(host,applyPoint,previewPlanar){
  host.ontoggle=draw;
  function load(next){
    const old=base;
+   if(old&&next&&old.view!==next.view)host.open=false;
    base=next;reset();
    const available=!!base&&modes().length>0;
    ui.setup.hidden=!available;ui.empty.hidden=available;
@@ -484,7 +485,6 @@ export function mountScan(host,applyPoint,previewPlanar){
    const query=new URLSearchParams(location.search);
    const requested=first&&query.get('sweep'),against=first&&query.get('against');
    const key=requested||ui.key.value,y=against||ui.keyY.value;
-   if(keysFor(base.view).includes(requested))host.open=true;
    if(against&&keysFor(base.view).includes(against)&&compatibleAxes(key,against))map=true;
    ui.key.replaceChildren(...keysFor(base.view).map(k=>new Option(parameters[k],k)));
    ui.mode.replaceChildren(...modes().map((m,i)=>new Option(modeLabel(base,m,i),i)));

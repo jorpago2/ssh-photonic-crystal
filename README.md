@@ -44,7 +44,7 @@ Use **Back to map** or **Back to sweep** to try another point without repeating 
 
 ### Two-parameter maps
 
-Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=64&sweep=d2&against=d3#view=edge&hold=lambda). Select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
+Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=65&sweep=d2&against=d3#view=edge&hold=lambda). Open **Parameter sweep** and select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
 
 The planar waveguides identify each point by the same mode labels used in the corresponding line sweep. They calculate dispersion from wavelength derivatives at fixed geometry, even when both map axes are dimensions. If you hold normalized frequency fixed instead, the operating wavelength changes across the map as the period changes.
 

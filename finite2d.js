@@ -6,7 +6,7 @@ import {indicesAt} from './material-laws.js?v=54';
 import {mountPlotViewer} from './plot-viewer.js?v=64';
 import {mountResultTabs} from './result-tabs.js?v=64';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=64';
+import {mountScan} from './scan-view.js?v=65';
 const $=id=>document.getElementById(id);
 const selectResult=mountResultTabs(true);
 const updateScan=mountScan($('vectorScan'),applyScan2D);
