@@ -68,7 +68,7 @@ if (p.nh <= p.nl) p = { ...defaults };
 if (p.linked) p.nc = p.nl;
 if (url.get("view") === "edge") tab = "edge";
 if (url.get("view") === "finite") tab = "finite";
-let cells = Math.min(40, Math.max(1, parseInt(url.get("cells")) || 5));
+let cells = Math.min(40, Math.max(1, parseInt(url.get("cells")) || 9));
 if (url.get("hold") === "lambda") hold = "lambda";
 pick = Math.max(0, parseInt(url.get("mode")) || 0);
 if (location.hash) $("preset").value = "custom";
@@ -179,7 +179,7 @@ function sync() {
 $("cells").onchange = (e) => {
   const n = Number(e.target.value);
   if (!Number.isInteger(n) || n < 1 || n > 40) { e.target.value = cells; return; }
-  cells = n; pick = 0; render();
+  cells = n; pick = 0; $("preset").value = "custom"; render();
 };
 function dimer(v) {
   const L = period(p),
@@ -252,6 +252,7 @@ $("hold").onchange = (e) => {
 };
 function preset(k) {
   p = { ...defaults, ...presets[k] };
+  if (k === "paper") cells = 9;
   hold = "f";
   pick = 0;
   $("preset").value = k;

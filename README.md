@@ -4,7 +4,11 @@
 
 We follow the geometry and polarization convention of [H. da Silva et al., Exceptional Light Propagation via Generalized Bulk-Edge Correspondence](https://doi.org/10.1002/nap2.70168). The browser solves the layered wave equation locally. No installation or external simulation service is needed.
 
-## Two experiments
+## Reference design
+
+The default finite example uses nine periods, nₗ = 1.60, nₕ = 3.50, d₁ = 0.1 µm, d₂ = 0.1 µm and d₃ = 0.2 µm, giving Λ = 0.5 µm and Δ/Λ = 0.05. It follows the finite example in the cited paper. The initial wavelength of 1 µm is an operating point for the app. In the 2D extension, the 0.8 µm height and numerical mesh are additional choices and are not part of the planar 1D paper.
+
+## Experiments
 
 * **Infinite crystal.** Select a band endpoint to see its signed field over three periods. Vary Δ/Λ at fixed period through zero. The first gap closes and reopens. Parity is measured about the centre of the d₃ layer. Its product at the two inversion-symmetric Bloch wavevectors determines the Zak phase of an isolated complete band for this choice of origin.
 * **Semi-infinite guide.** Start with the reference geometry, hold the vacuum wavelength at 1000 nm and vary d₁ alone. With matched cladding the guided branch retains its effective index while the penetration changes, as long as it remains localized. Uncheck the cladding match and repeat with index 1.8. The exterior boundary condition now shifts the mode.
@@ -31,7 +35,7 @@ The 2D solver permits up to 40 cells. Its copied polygon limit has been raised t
 
 The copied TypeScript source and its MIT license are in `vendor/mode-solver`, with licenses for bundled dependencies. The worker bundle can be rebuilt with esbuild using the upstream solver's `ml-matrix` and `mathjs` dependencies. The binary `mode_solver_core.wasm` is copied from that upstream checkout. For the real, nonperiodic vector operator used here, the vendored code assembles its local Yee operator into a sparse matrix, checks its action against the original matrix-free operator, and uses the existing Rust sparse LU shift-invert backend. This 2D interface uses a uniform grid with subpixel averaging instead of snapping grid lines to layer interfaces. It also retains all computed Arnoldi candidates until target-based sorting. This avoids accepting inaccurate iterative shift-invert solutions from the upstream backend.
 
-The initial five-cell configuration now returns modes with algebraic residuals around 10⁻¹⁴. A small algebraic residual is not a mesh or boundary convergence result. In exploratory runs with 128–256 grid cells along the largest dimension, two modes tracked approximately by their transverse electric-field overlap shifted from 1.866 and 1.879 at 128 cells to 1.822 and 1.836 at 256 cells. The 224-to-256 changes were about 0.0011 and 0.0016. The grid sequence was not monotonic, the finite boundary was not separately converged, and quantitative accuracy to three decimals is not established. A separate finite-height dielectric guide gave nₑff ≈ 1.913 for a mode approaching the analytic infinite-height TE slab value 1.918; this comparison does not establish accuracy for the multilayer geometry.
+A five-cell test configuration returns modes with algebraic residuals around 10⁻¹⁴. A small algebraic residual is not a mesh or boundary convergence result. In exploratory runs with 128–256 grid cells along the largest dimension, two modes tracked approximately by their transverse electric-field overlap shifted from 1.866 and 1.879 at 128 cells to 1.822 and 1.836 at 256 cells. The 224-to-256 changes were about 0.0011 and 0.0016. The grid sequence was not monotonic, the finite boundary was not separately converged, and quantitative accuracy to three decimals is not established. A separate finite-height dielectric guide gave nₑff ≈ 1.913 for a mode approaching the analytic infinite-height TE slab value 1.918; this comparison does not establish accuracy for the multilayer geometry.
 
 ## Local use
 

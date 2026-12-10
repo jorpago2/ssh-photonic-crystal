@@ -1,8 +1,9 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=6';
 const $=id=>document.getElementById(id), q=new URLSearchParams(location.hash.slice(1));
+$('reset2d').onclick=()=>{location.href='finite2d.html';};
 const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
 let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);one.pol=q.get('pol')==='TM'?'TM':'TE';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
-const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',5))));
+const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
 for(const k of ['nh','nl','nc'])$(k).value=one[k];for(const k of ['d1','d2','d3'])$(k).value=one[k]/1000;
 $('n').value=initialN;$('lambda').value=+(period(one)/one.f/1000).toFixed(4);
 const spec=spectrum(one,one.f), edges=finiteModes(one,one.f,initialN).map(m=>classifyFiniteMode(one,one.f,initialN,m,spec)).filter(m=>m.kind==='edge-localized');
