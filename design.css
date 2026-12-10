@@ -460,7 +460,7 @@ body.dark #designStatus.problem { color: #ffc480; }
 .origin-controls input[type=range] { flex: 1 1 160px; min-width: 90px; width: auto; }
 .origin-controls output { min-width: 5em; font-variant-numeric: tabular-nums; }
 .origin-winding .plot-grid { margin-top: 16px; }
-.origin-winding svg { display: block; width: 100%; max-width: 470px; margin: auto; }
+.origin-winding #windDiagram svg, .wind-guide .plot-grid svg[role=img] { display: block; width: 100%; max-width: 470px; margin: auto; }
 .origin-argument { text-align: center; font-variant-numeric: tabular-nums; }
 .origin-winding .origin-controls label { display: inline; }
 @container (max-width: 470px) {
@@ -471,3 +471,23 @@ body.dark #designStatus.problem { color: #ffc480; }
 .origin-key span::before { content: ''; width: 21px; border-top: 2px dashed #637487; }
 .origin-key span:nth-child(2)::before { border-top: 2px solid #ad4900; }
 .origin-key span:nth-child(3)::before { border-top: 2px solid #0072b2; }
+
+.wind-guide { margin: 24px 0 16px; padding-top: 20px; border-top: 1px solid var(--line); }
+.wind-guide h3 { scroll-margin-top: 18px; }
+.wind-guide p, .wind-guide li { font-size: 15px; line-height: 1.55; max-width: 82ch; }
+.wind-guide .hint { font-size: 13px; }
+.wind-guide > details { border-top: 1px solid var(--line); }
+.wind-guide summary { padding: 14px 0; cursor: pointer; font-weight: 600; color: var(--accent); }
+.wind-guide > details[open] { padding-bottom: 16px; }
+.wind-guide .plot-grid { margin-top: 0; align-items: start; }
+.wind-guide .plot-grid p:first-child { margin-top: 0; }
+.wind-guide .plot-grid svg[role=img] { background: white; }
+.wind-guide .wind-proof { max-width: 78ch; padding: 0 14px; background: color-mix(in srgb,var(--accent) 4%,var(--paper)); }
+.wind-guide .wind-proof summary { font-size: 14px; font-weight: 500; }
+.wind-guide .wind-proof[open] { padding-bottom: 12px; }
+.wind-equation { max-width: min(100%, 74ch); overflow-x: auto; }
+.wind-equation .katex-display { margin: .45em 0; }
+.wind-guide .wind-value { color: var(--fg); border-left: 3px solid var(--accent); padding-left: 12px; }
+.wind-cases { display: flex; flex-wrap: wrap; gap: 8px; }
+.wind-cases button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb,var(--accent) 9%,var(--paper)); }
+#windExplain { font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }

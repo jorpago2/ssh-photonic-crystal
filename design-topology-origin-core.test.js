@@ -85,7 +85,8 @@ test('unresolved bands are distinct from an absent mode, and invalid grids are r
 });
 
 import {circlePoint} from './design-topology-winding.js';
-import {cell} from './physics.js';
+import {cell,weight} from './physics.js';
+import {parityFigure} from './design-topology-parity.js';
 import {originTool} from './design-topology-origin.js';
 
 test('a full turn, parity product and Zak phase agree in the first gap for both polarizations',()=>{
@@ -128,5 +129,42 @@ test('the circle represents the matched reference even when the actual cladding 
     const html=originTool.report(result,{},()=>'<div></div>');
     assert.match(html,/winding number/i);
     assert.doesNotMatch(html,/NaN|Infinity|\[object Object\]/);
+  }
+});
+
+test('the cell transfer at the dimer root links the leftmost circle point to band parity',()=>{
+  for(const pol of ['TE','TM']){
+    for(const s of run({pol}).rows){
+      const p={...defaults,pol,d1:s.d1_nm,d3:s.d3_nm},f=s.normalized_frequency;
+      const gammaL=2*Math.PI*f*Math.sqrt(s.dimer_neff**2-p.nl**2);
+      const rho=s.dimer_ratio;
+      const [,m12]=cell(p,f,s.dimer_neff*f);
+      near(2*weight(p,p.nl)*gammaL*m12,1/rho-rho);
+      if(rho!==1){
+        assert.ok(s.dimer_neff>s.gap_low_neff&&s.dimer_neff<s.gap_high_neff);
+        assert.equal(Math.sign(circlePoint(rho,1).x),s.parity_product);
+        assert.equal(-Math.sign(m12),s.parity_product);
+      }
+    }
+  }
+});
+
+test('the two standing waves show the calculated parity and avoid assigning a field at a degeneracy',()=>{
+  for(const pol of ['TE','TM']){
+    const r=run({pol},1000,5);
+    for(const s of r.rows){
+      const svg=parityFigure(s);
+      assert.doesNotMatch(svg,/NaN|Infinity|undefined/);
+      const curves=[...svg.matchAll(/<polyline points="([^"]+)"/g)];
+      assert.equal(curves.length,s.zak===null?1:2);
+      if(s.zak===null)assert.match(svg,/Both parities at the crossing/);
+      for(const [i,curve] of curves.entries()){
+        const y=curve[1].split(' ').map(pair=>Number(pair.split(',')[1]));
+        const sign=(i?s.boundary_parity:s.centre_parity)==='even'?1:-1;
+        const zero=(Math.max(...y)+Math.min(...y))/2;
+        for(let j=0;j<y.length;j++)
+          assert.ok(Math.abs((y[j]-zero)-sign*(y.at(-1-j)-zero))<.01);
+      }
+    }
   }
 });

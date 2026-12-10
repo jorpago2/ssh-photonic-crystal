@@ -1,12 +1,12 @@
-import {topology,bulkOnly} from './design-topology.js?v=40';
-import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=40';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=40';
-import {preliminaryReport} from './design-preliminary.js?v=40';
+import {topology,bulkOnly} from './design-topology.js?v=41';
+import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=41';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=41';
+import {preliminaryReport} from './design-preliminary.js?v=41';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=40';
+import {mountSteps} from './design-steps.js?v=41';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -23,7 +23,7 @@ import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaul
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=40';
+import {tools} from './design-tools.js?v=41';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
 Object.assign(goals,tools);
@@ -453,7 +453,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=40',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=41',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;

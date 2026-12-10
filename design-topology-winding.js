@@ -1,3 +1,4 @@
+import {derivation,bindDerivation} from './design-topology-derivation.js?v=41';
 import {fmt,table} from './design-toolkit.js?v=34';
 
 const pi=Math.PI;
@@ -29,6 +30,7 @@ function diagram(s,t){
       <circle cx="${C}" cy="${Y}" r="${scale}" stroke="#8495a5" stroke-dasharray="5 4" stroke-width="2" fill="none"/>
       <g fill="none" stroke="#0072b2" stroke-width="3">${trace}</g>
       <path d="M${C+7} ${Y-scale-5}l-12 5 12 5z" fill="#0072b2"/>
+      <path d="M${C} ${Y}L${X} ${V}" stroke="#0072b2" stroke-width="1.8" stroke-dasharray="4 3"/>
       <path d="M${O} ${Y}L${X} ${V}" stroke="#a64708" stroke-width="2.4"/>
       <path d="M${C-4} ${Y-4}l8 8m-8 0l8 -8" stroke="#253746" stroke-width="2"/>
       <circle cx="${O}" cy="${Y}" r="4" fill="#142d42"/>
@@ -69,7 +71,7 @@ function relation(s,matched){
 export function windingPanel(r){
   const s=r.rows[r.selected],multi=r.rows.length>1;
   return `<section class="origin-winding"><h2>How the winding number relates to the Zak phase</h2>
-    <p>The winding number counts how many times the curve goes around zero. As you vary the Bloch wavevector, the orange line follows the phase of q. The table compares this rotation with the parities calculated from the Bloch fields.</p>
+    <p>The blue radius rotates about the centre of the circle. The winding number counts how many times the orange line rotates about zero. The two rotations can differ. <button type="button" class="link" id="windExplain">Derive the circle and the Zak phase step by step</button></p>
     ${multi?`<div class="origin-controls wind-spacing"><label for="windSpacing">Dimerization Δ/Λ</label>
       <input id="windSpacing" type="range" min="0" max="${r.rows.length-1}" step="1" value="${r.selected}">
       <output for="windSpacing" id="windDelta">${fmt(s.delta_over_period)}</output></div>`:''}
@@ -78,14 +80,9 @@ export function windingPanel(r){
       <div class="origin-controls"><label for="windK">k<sub>z</sub>Λ / π</label>
         <input id="windK" type="range" min="0" max="200" value="200" step="1">
         <output for="windK" id="windAngle">2</output></div>
-      <p class="hint">The dot traces q = ρ + exp(i k<sub>z</sub>Λ). The cross marks the centre ρ. We follow the angle continuously from k<sub>z</sub> = 0 whenever the circle avoids zero.</p>
+      <p class="hint">The cross marks the centre ρ. The dot traces q = ρ + exp(iθ), where θ = k<sub>z</sub>Λ. At θ = π the dot reaches the leftmost point, q = ρ − 1.</p>
     </div><div id="windRelation">${relation(s,r.p.nc===r.p.nl)}</div></div>
-    <details class="mode-criteria"><summary>Where does the circle come from?</summary>
-      <p>For matched cladding, the transfer matrices give the field recurrence ρX<sub>m</sub> + X<sub>m+1</sub> = 0 at the dimer resonance. X is an evanescent field coefficient sampled at the same face of each dimer. The ratio is ρ = exp[γ(d₁ − d₃)], where γ is the transverse decay constant in the spacer at that resonance.</p>
-      <p>To examine the periodic coupling we insert a Bloch wave with X<sub>m+1</sub> = exp(i k<sub>z</sub>Λ)X<sub>m</sub>. The coefficient of X<sub>m</sub> is then q. Real k<sub>z</sub> traces the circle. The edge solution instead satisfies q = 0 at a generally complex wavevector, and its amplitude changes by −ρ per cell.</p>
-      <p>We obtain the Zak phase independently from the two Bloch parities. Dividing it by 2π gives the Wannier centre in periods, measured from the centre of d₃ modulo one period. This describes the bulk band and does not locate the peak of the edge field.</p>
-      <p>W refers to this reduced coupling and the stated orientation. Its agreement with the first-band parity test is specific to this cell convention and branch. Neither quantity alone checks the exterior boundary.</p>
-    </details>
+    ${derivation(r)}
     <details class="mode-criteria"><summary>How does reflection reveal the parity exchange?</summary>
       <p>Imagine probing the crystal from the left with a plane wave. We choose a probe medium that supports propagation at the same longitudinal wavevector. The actual guided mode has an evanescent cladding field, so the signs in the table refer to this auxiliary measurement.</p>
       <p>We define r as reflected divided by incident scalar field (E<sub>x</sub> for TM or H<sub>x</sub> for TE) at the cut. At an open gap edge an even field about the cut has zero derivative, giving r = +1 (phase 0). An odd field vanishes there, giving r = −1 (phase π).</p>
@@ -95,6 +92,12 @@ export function windingPanel(r){
 
 export function bindWinding(host,r,onSpacing){
   const get=id=>host.querySelector('#'+id),k=get('windK'),spacing=get('windSpacing');
+  const explain=bindDerivation(host,onSpacing);
+  get('windExplain').onclick=()=>{
+    const heading=host.querySelector('.wind-guide h3');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  };
   let s=r.rows[r.selected];
   k.oninput=()=>{
     const t=Number(k.value)/100;
@@ -104,6 +107,7 @@ export function bindWinding(host,r,onSpacing){
   if(spacing)spacing.oninput=()=>onSpacing(Number(spacing.value));
   return i=>{
     s=r.rows[i];
+    explain(s,i);
     if(spacing){
       spacing.value=i;
       get('windDelta').textContent=fmt(s.delta_over_period);
