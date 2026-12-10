@@ -631,6 +631,7 @@ function requestSweep() {
   $("csv").disabled = !sweep;
 }
 function bulk() {
+  $("edgeExplanation").hidden = true;
   $("rightTitle").textContent = "Bloch bands at the selected frequency";
   const m = modeData[pick],
     n = m?.band;
@@ -734,9 +735,10 @@ const table = (heads, rows) =>
     .join("") +
   "</tbody></table>";
 function edge() {
+  $("edgeExplanation").hidden = false;
   const m = ms[pick],
     pol = p.pol === "TE";
-  $("rightTitle").textContent = "Surface impedance matching";
+  $("rightTitle").textContent = "Edge-mode condition";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
     metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
@@ -795,9 +797,7 @@ function edge() {
         : "No match in the displayed gap.") +
       " " +
       (pol ? "TE impedance Eᵧ / Hₓ." : "TM admittance −Hᵧ / Eₓ.");
-    $("rightTitle").textContent = pol
-      ? "Surface impedance matching"
-      : "Surface admittance matching";
+    $("rightTitle").textContent = "Edge-mode condition";
   } else {
     $("detail").innerHTML =
       '<div class="empty">No open internal gap overlaps the evanescent cladding range at this frequency.</div>';
