@@ -68,7 +68,7 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=15");
+      const response = await fetch("finite2d.html?panel=16");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
@@ -93,7 +93,7 @@ async function show2d(sourceHash = location.hash) {
       panel.insertBefore(nav, panel.querySelector(".intro"));
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=15");
+      twoDModule = await import("./finite2d.js?v=16");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -575,11 +575,11 @@ function ticks(low, high, n = 5) {
 function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
   const el = $(id),
     w = Math.max(285, el.clientWidth),
-    h = opts.h || Math.min(360, Math.max(275, w * 0.61)),
-    l = 63,
-    r = w - 17,
-    t = 15,
-    b = h - 49;
+    h = opts.h || Math.min(400, Math.max(300, w * 0.66)),
+    l = 70,
+    r = w - 18,
+    t = 20,
+    b = h - 57;
   const X = (x) => l + ((x - x0) / (x1 - x0)) * (r - l),
     Y = (y) => b - ((y - y0) / (y1 - y0)) * (b - t);
   let s =
@@ -614,27 +614,27 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
     s +=
       line(X(x), b, X(x), b - 5) +
       line(X(x), t, X(x), t + 5) +
-      txt(X(x), b + 18, fmt(x));
+      txt(X(x), b + 19, fmt(x), K, "middle", 14);
   for (const y of ticks(y0, y1, 6))
     s +=
       line(l, Y(y), l + 5, Y(y)) +
       line(r, Y(y), r - 5, Y(y)) +
-      txt(l - 7, Y(y) + 4, fmt(y), K, "end");
+      txt(l - 8, Y(y) + 5, fmt(y), K, "end", 14);
   const math = (t) =>
     t.replace(
       /n_eff|k_z|kᵧ|k₀|Z₀|Y₀/g,
       (v) =>
         v[0] +
-        '<tspan baseline-shift="sub" font-size="11">' +
+        '<tspan baseline-shift="sub" font-size="12">' +
         ({ n_eff: "eff", k_z: "z", kᵧ: "y" }[v] || "0") +
         "</tspan>",
     );
   s +=
-    txt((l + r) / 2, h - 6, math(xlab), K, "middle", 14) +
-    '<g transform="translate(15 ' +
+    txt((l + r) / 2, h - 7, math(xlab), K, "middle", w < 360 ? 14 : 15) +
+    '<g transform="translate(17 ' +
     (t + b) / 2 +
     ') rotate(-90)">' +
-    txt(0, 0, math(ylab), K, "middle", 14) +
+    txt(0, 0, math(ylab), K, "middle", 15) +
     "</g>";
   el.innerHTML = svg(w, h, s, ylab + " versus " + xlab, !!opts.click);
   const g = el.firstChild,
@@ -1037,7 +1037,7 @@ function drawField() {
         )
       );
     },
-    { h: 265 },
+    { h: Math.min(350, Math.max(300, $("field").clientWidth * 0.56)) },
   );
   $("fieldText").textContent = edge
     ? "The cladding ends at z = 0. The crystal extends beyond the seven periods shown. The amplitude " +
@@ -1092,7 +1092,7 @@ function drawFiniteField() {
     }
     s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
     return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
-  },{h:265});
+  },{h:Math.min(350,Math.max(300,$("field").clientWidth*0.56))});
   $("fieldText").textContent="Edge-localized means the effective index lies in an internal bandgap of the infinite crystal and the mean squared field in the outer quarters exceeds that in the central half of the finite crystal. This practical criterion depends on N and does not establish a topological origin. Parity is measured about z = 0." +
     (modeData.some((v,i)=>modeData.some((u,j)=>i!==j && Math.abs(v.x-u.x)/p.f<0.001)) ? " Some mode indices differ by less than 0.001 and can appear identical when rounded; very small splittings can be numerically unresolved." : "");
 }

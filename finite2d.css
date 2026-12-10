@@ -45,3 +45,7 @@ body.dark .two-d .parameter-help summary{color:var(--accent)}
 .two-field #mode2d{max-width:100%;width:100%}
 .two-results .parameter-help{margin-bottom:0}
 @media(max-width:900px){.two-results{grid-template-columns:1fr}.two-run,.two-mode-results{grid-column:auto}}
+
+/* Keep the scientific maps legible while preserving their physical aspect ratio. */
+.two-d{max-width:1680px}.two-layout{grid-template-columns:300px minmax(0,1fr)}
+.two-results .two-geometry,.two-results .two-field{padding:14px}

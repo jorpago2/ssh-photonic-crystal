@@ -59,7 +59,7 @@ const el=(tag,attrs={})=>{const x=document.createElementNS('http://www.w3.org/20
 function frame(v) {
  const c=makeConfig(v,true), pad=v.padding, w=c.widthUm+2*pad, h=v.height+2*pad;
  const scale=500/w, H=h*scale;
- const svg=el('svg',{viewBox:`-90 -20 610 ${H+75}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
+ const svg=el('svg',{viewBox:`-100 -24 630 ${H+94}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
  svg.append(el('rect',{x:0,y:0,width:500,height:H,fill:'#e8e2f2'}));
  for(const r of c.polygonRegions){const v0=r.vertices[0],v2=r.vertices[2];svg.append(el('rect',{x:(v0.xUm+w/2)*scale,y:(h/2-v2.yUm)*scale,width:(v2.xUm-v0.xUm)*scale,height:v.height*scale,fill:Math.abs(r.index-v.nh)<1e-8?'#2e608d':'#b5d3e6'}));}
  svg.append(el('rect',{x:pad*scale,y:pad*scale,width:c.widthUm*scale,height:v.height*scale,fill:'none',stroke:'#9d3f27','stroke-width':1}));
@@ -68,9 +68,9 @@ function frame(v) {
  for(const frac of [0,.5,1]){
   const xx=frac*500, yy=frac*H;
   svg.append(el('path',{d:`M${xx} ${H}v4 M-4 ${yy}h4`,stroke:'#203040'}));
-  text(xx,H+18,((frac-.5)*w).toFixed(2),15);text(-7,yy+5,((.5-frac)*h).toFixed(2),15,'end');
+  text(xx,H+24,((frac-.5)*w).toFixed(2),19,frac===0?'start':frac===1?'end':'middle');text(-8,yy+6,((.5-frac)*h).toFixed(2),19,'end');
  }
- text(250,H+38,'z (µm)',17);text(-52,H/2-18,'x (µm)',15);
+ text(250,H+52,'z (µm)',22);const yLabel=el('text',{x:-83,y:H/2,'text-anchor':'middle',fill:'#203040','font-size':22,transform:`rotate(-90 -83 ${H/2})`});yLabel.textContent='x (µm)';svg.append(yLabel);
  return {svg,config:c,w,h,s:scale,H};
 }
 function geometry(){try{const v=vals(), {svg,config}=frame(v), nz=Math.max(12,Math.ceil((config.widthUm+2*v.padding)/v.dz-1e-10)), nx=Math.max(12,Math.ceil((config.heightUm+2*v.padding)/v.dx-1e-10));$('geometry2d').replaceChildren(svg);$('limits').textContent=(nz>2048||nx>2048)?'The requested mesh exceeds 2048 cells per direction. Increase Δz or Δx before solving.':(nz*nx>65536?'Large mesh: the calculation can require substantial memory and time, and may exceed this device’s capacity.':'');$('meshPreview').textContent='Mesh: '+nz+' × '+nx+' cells. Actual Δz = '+((config.widthUm+2*v.padding)/nz).toPrecision(5)+' µm; actual Δx = '+((config.heightUm+2*v.padding)/nx).toPrecision(5)+' µm.';}catch(e){$('geometry2d').textContent='Check the parameters to display the cross-section.';$('limits').textContent=e.message;$('meshPreview').textContent='';}}
