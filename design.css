@@ -176,9 +176,13 @@ body.dark #designStatus.problem { color: #ffc480; }
   .design-view .dispersion-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .design-view .dispersion-grid > :last-child { grid-column: auto; }
 }
+#modeFields label + label { margin-top: 12px; }
+.mode-criteria { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.mode-criteria summary { color: var(--accent); cursor: pointer; }
+.mode-criteria p { margin: 8px 0 0; }
 .design-mode-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px,100%), 1fr));
   gap: 0 24px;
   font-size: 14px;
 }
@@ -191,6 +195,7 @@ body.dark #designStatus.problem { color: #ffc480; }
 }
 .design-mode-list dt { color: var(--muted); }
 .design-mode-list dd { margin: 0; }
+.design-mode-list .selected { background: var(--soft); font-weight: 600; }
 
 @media (max-width: 1110px) {
   .goal-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }

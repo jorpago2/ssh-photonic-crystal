@@ -12,7 +12,7 @@ import {
   finiteResidual,
   finiteProfile,
   classifyFiniteMode,
-} from "./physics.js?v=7";
+} from "./physics.js?v=8";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#D55E00",
@@ -107,7 +107,7 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=10");
+    if (!designModule) designModule = await import("./design.js?v=12");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     showPanel("design");

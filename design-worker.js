@@ -1,3 +1,15 @@
-import {runTask,modes,apodized,interfaceStack,defectStack} from './design-engine.js?v=2';
-import {periodicStack,stackFromSpacers} from './design-physics.js';
-onmessage=({data})=>{try{if(data.task==='list'){let stack=periodicStack(data.p,data.n);if(data.listFor==='apodization')stack=stackFromSpacers(data.p,apodized(data.p,data.n,data.kind,data.min,data.max,data.manual));if(data.listFor==='interface')stack=data.interfaceKind==='domain'?interfaceStack(data.p,data.n,data.cell):defectStack(data.p,data.n,data.cell,data.defect);const list=modes(data.p,stack,data.lambda);postMessage({list:list.map(m=>({neff:m.neff,field:m.field}))});}else postMessage({result:runTask(data)});}catch(e){postMessage({error:e.message||String(e)});}};
+import {runTask,modes} from './design-engine.js?v=2';
+import {classifyDesignModes} from './design-classify.js?v=1';
+
+onmessage=({data})=>{
+  try {
+    if (data.task==='list') {
+      const {p,stack,lambda}=data;
+      postMessage(classifyDesignModes(p,stack,lambda,modes(p,stack,lambda)));
+    } else {
+      postMessage({result:runTask(data)});
+    }
+  } catch (e) {
+    postMessage({error:e.message||String(e)});
+  }
+};

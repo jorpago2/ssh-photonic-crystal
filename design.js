@@ -74,19 +74,20 @@ function chartSvg({title,xlabel,ylabel,series,stack},W){
  }
  return svg+`<text x="${(L+W-R)/2}" y="${H-7}" text-anchor="middle" font-size="14">${escapeText(xlabel)}</text><text transform="translate(16 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="14">${svgLabel(ylabel)}</text></svg>`;
 }
-function fieldPanel(mode,stack,p,lambda){
+function fieldPanel(mode,stack,p,lambda,kind){
  const component=p.pol==='TM'?'Eₓ':'Hₓ';
- return `<section><div class="design-field-heading"><h2>Mode field</h2><span>n<sub>eff</sub> = ${modeIndex(mode.neff)} at ${fmt(lambda)} nm</span></div>
+ return `<section><div class="design-field-heading"><h2>${kind ? modeTitles[kind] : 'Mode field'}</h2><span>n<sub>eff</sub> = ${modeIndex(mode.neff)} at ${fmt(lambda)} nm</span></div>
  ${plot('Mode field and layers','Transverse position z (nm)','Normalized '+component,[{data:mode.field,color:'#0072b2'}],stack)}
  <p class="hint">The shaded layers are the high-index films. The field is normalized to its peak magnitude.</p></section>`;
 }
 function draw(result,o){
  charts=[];
  const field=result.selected?.field;
- let html=field?fieldPanel(result.selected,result.stack||[],o.p,o.lambda):'';
+ const kind=['inverse','optimize'].includes(o.task) ? null : state.modes[o.mode-1].kind;
+ let html=field?fieldPanel(result.selected,result.stack||[],o.p,o.lambda,kind):'';
  if(o.task==='dispersion'){const d=result.data;html+=`<section><h2>Dispersion</h2><div class="plot-grid dispersion-grid">${[['Effective index','n_eff','neff'],['Group index','n_g','ng'],['Chromatic dispersion','D (fs nm⁻¹ cm⁻¹)','D']].map(([t,y,k])=>`<div><h3>${t}</h3>${plot(t,'Wavelength λ (nm)',y,[{data:d.map(x=>[x.lambda,x[k]]),color:'#0072b2'}])}</div>`).join('')}</div>`;let zeros=[];for(let i=1;i<d.length;i++)if(Number.isFinite(d[i-1].D)&&Number.isFinite(d[i].D)&&d[i-1].D*d[i].D<0)zeros.push(fmt(d[i-1].lambda+(d[i].lambda-d[i-1].lambda)*Math.abs(d[i-1].D)/(Math.abs(d[i-1].D)+Math.abs(d[i].D))));html+=`<p>Estimated zero-dispersion wavelengths: <strong>${zeros.length?zeros.join(', ')+' nm':'none found in the calculated interval'}</strong>.</p><p class="hint">Material indices are fixed. The five-point derivative requires two neighboring wavelengths on each side, so dispersion is unavailable near the ends of the sweep or where tracking fails.</p></section>`;}
  if(o.task==='cutoff'){const valid=result.data.filter(x=>x.neff!==null),missing=result.data.filter(x=>x.neff===null), crossings=[];for(let i=1;i<result.data.length;i++){const a=result.data[i-1],b=result.data[i];if(Number.isFinite(a.edge)&&Number.isFinite(b.edge)&&(a.edge-o.threshold)*(b.edge-o.threshold)<0)crossings.push(fmt(a.lambda+(b.lambda-a.lambda)*(o.threshold-a.edge)/(b.edge-a.edge)));}html+=`<section><h2>Guided-mode tracking</h2><div class="plot-grid"><div><h3>Effective index</h3>${plot('Guided branch','Wavelength λ (nm)','n_eff',[{data:result.data.map(x=>[x.lambda,x.neff]),color:'#0072b2'},{data:result.data.map(x=>[x.lambda,o.p.nc]),color:'#b95200',dash:true}])}<p>The dashed line marks the cladding index. ${missing.length?`The branch was not tracked at ${missing.length} sampled wavelengths. The tracked wavelengths span ${fmt(valid[0].lambda)}–${fmt(valid.at(-1).lambda)} nm.`:'The mode remains guided throughout the sweep.'}</p></div><div><h3>Edge localization</h3>${plot('Edge localization','Wavelength λ (nm)','Edge intensity fraction',[{data:result.data.map(x=>[x.lambda,x.edge]),color:'#0072b2'},{data:result.data.map(x=>[x.lambda,o.threshold]),color:'#b95200',dash:true}])}<p>The dashed line marks the chosen threshold. Crossings: ${crossings.length?crossings.join(', ')+' nm':'none in the calculated interval'}.</p></div></div><p class="hint">The edge fraction gives the share of the integrated field intensity in the first and last two periods. A drop below the threshold indicates weaker edge localization. A missing mode can also mean that tracking failed. This solver only follows guided modes.</p></section>`;}
- if(o.task==='apodization'||o.task==='interface')html+=`<section><h2>Guided modes</h2><dl class="design-mode-list">${result.modes.map((n,i)=>`<div><dt>Mode ${i+1}</dt><dd>${modeIndex(n)}</dd></div>`).join('')}</dl><p class="hint">Modes are ordered by decreasing effective index. A localized field alone does not establish a topological origin.</p></section>`;
+ if(o.task==='apodization'||o.task==='interface')html+=classifiedModeList(o.mode);
  if(o.task==='inverse'){const stack=result.stack,limits=[];let z=0,start=null;for(const layer of stack){if(layer.kind==='film'&&start===null)start=z;if(layer.kind==='dimer gap'&&start!==null){}else if(layer.kind==='spacer'&&start!==null){limits.push([start,z]);start=null;}z+=layer.thickness;}const actual=limits.map(([a,b])=>Math.max(0,...field.filter(v=>v[0]>=a&&v[0]<=b).map(v=>Math.abs(v[1])))),maxA=Math.max(...actual,1e-12),maxT=Math.max(...result.target);html+=`<section><h2>Target and calculated envelope</h2>${plot('Dimer field amplitude','Dimer number','Normalized amplitude',[{data:result.target.map((v,i)=>[i+1,v/maxT]),color:'#b95200',dash:true},{data:actual.map((v,i)=>[i+1,v/maxA]),color:'#0072b2'}])}<p class="hint">The blue curve shows the peak amplitude in each dimer. The dashed orange curve gives the target. Each curve is normalized to its own maximum.</p><h2>Designed spacers</h2><p>${result.spacers.map(fmt).join(', ')} nm</p><p>${result.outside?`${result.outside} requested spacings were outside the allowed range and were clipped.`:'All requested spacings are within the allowed range.'} ${result.growing?`${result.growing} amplitude ratios are at least one. Check the field at both boundaries to assess confinement.`:''}</p><p class="hint">The design assumes an isolated edge mode, identical dimers and matched cladding. Coupling between the two edges of the finite waveguide can change the field profile.</p></section>`;}
  if(o.task==='optimize')html+=`<section><h2>Best design found</h2><p class="result-line">d₂ = <strong>${fmt(result.best.d2)} nm</strong>, d₃ = <strong>${fmt(result.best.d3)} nm</strong></p><p>At ${fmt(o.lambda)} nm, D = ${fmt(result.best.D)} fs/(nm cm). ${o.objective==='flat'?'The root-mean-square dispersion across the five samples is '+fmt(result.best.score)+' fs/(nm cm).':''}</p><p class="hint">The field above corresponds to the best dimensions found within the specified ranges. The search assumes constant material indices and may miss a better solution between samples.</p><button id="labApply">Use these dimensions</button></section>`;
  if(o.task==='disorder')html+=`<section><h2>Mode shifts</h2>${plot('Selected mode across realizations','Realization','Δn_eff',[{data:result.data.map(d=>[d.sample,d.neff===null?null:d.neff-result.selected.neff]),color:'#0072b2'},{data:result.data.map(d=>[d.sample,0]),color:'#b95200',dash:true}])}<p class="hint">The dashed line marks the unperturbed effective index. Each layer varies independently within the specified range, with a uniform distribution. Gaps indicate that the solver lost track of the mode.</p></section>`;
@@ -158,13 +159,14 @@ function status(text='', error=false) {
 function busy(active) {
   $('labNext').disabled = active || (state.step===3 && !state.canRun);
   $('labMode').disabled = active || !state.modes?.length;
+  $('labModeFilter').disabled = active || !state.modes?.length;
   $('labNext').textContent = active
     ? (state.loadingModes ? 'Finding modes…' : 'Calculating…')
     : (state.step===3 ? 'Calculate' : 'Next');
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=2',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=3',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -181,16 +183,68 @@ function solve(data,done) {
   current.postMessage(data);
 }
 
-function edgeScore(field) {
-  const lo=field[0][0], hi=field.at(-1)[0], width=(hi-lo)*.2;
-  let total=0, edge=0;
-  for (let j=1;j<field.length;j++) {
-    const [x,y]=field[j], [prevX,prevY]=field[j-1];
-    const area=(y*y+prevY*prevY)*(x-prevX)/2;
-    total+=area;
-    if (x<lo+width || x>hi-width) edge+=area;
+const modeKinds={
+  'edge-localized':'Edge-localized',
+  'bulk-like':'Bulk-like',
+  'gap mode':'Other gap modes',
+  unclassified:'Unclassified'
+};
+const modeTitles={
+  'edge-localized':'Edge-localized mode',
+  'bulk-like':'Bulk-like mode',
+  'gap mode':'Other gap mode',
+  unclassified:'Unclassified mode'
+};
+const referenceNote='This stack is not periodic. The labels use the bands of the original periodic waveguide as a reference. Check the field profile for localization at an interface or defect.';
+
+function classifiedModeList(selected) {
+  const groups=Object.entries(modeKinds).map(([kind,label])=>{
+    const rows=state.modes.map((m,i)=>m.kind===kind
+      ? `<div${i+1===selected?' class="selected"':''}><dt>Mode ${i+1}${i+1===selected?' (shown)':''}</dt><dd>${modeIndex(m.neff)}</dd></div>`
+      : '').join('');
+    return rows ? `<h3>${label}</h3><dl class="design-mode-list">${rows}</dl>` : '';
+  });
+  return `<section><h2>Guided modes at the operating wavelength</h2>
+    ${state.usesReference?`<p class="hint">${referenceNote}</p>`:''}
+    ${groups.join('')}<p class="hint">Mode numbers follow decreasing effective index across all groups.</p></section>`;
+}
+
+function filterModes(preferred) {
+  const kind=$('labModeFilter').value, select=$('labMode');
+  // Keep the solver's original one-based mode number even in a filtered list.
+  select.replaceChildren();
+  for (const [type,label] of Object.entries(modeKinds)) {
+    if (kind!=='all' && kind!==type) continue;
+    const group=document.createElement('optgroup');
+    group.label=label;
+    state.modes.forEach((mode,i)=>{
+      if (mode.kind===type) group.append(new Option(`Mode ${i+1}, nₑff = ${modeIndex(mode.neff)}`,i+1));
+    });
+    if (group.children.length) {
+      if (kind==='all') select.append(group);
+      else select.append(...group.children);
+    }
   }
-  return total ? edge/total : 0;
+  if ([...select.options].some(option=>Number(option.value)===preferred)) select.value=preferred;
+  selectMode();
+}
+
+function setupModeFilter(selected,tracked) {
+  const filter=$('labModeFilter'), list=state.modes;
+  filter.replaceChildren(new Option(`All guided modes (${list.length})`,'all'));
+  for (const [kind,label] of Object.entries(modeKinds)) {
+    const count=list.filter(m=>m.kind===kind).length;
+    if (!count && !['edge-localized','bulk-like'].includes(kind)) continue;
+    const option=new Option(`${label} (${count})`,kind);
+    option.disabled=!count;
+    filter.add(option);
+  }
+  const kind=list[selected].kind;
+  filter.value=tracked || (kind==='edge-localized' && state.task!=='interface') ? kind : 'all';
+  $('modeHelp').textContent=state.usesReference ? referenceNote :
+    list.some(m=>m.kind==='edge-localized') ? 'Mode numbers follow decreasing effective index across all groups.' :
+    'No guided mode meets the edge-localization criterion at this wavelength.';
+  filterModes(selected+1);
 }
 function selectMode() {
   const ref = state.modes[Number($('labMode').value)-1];
@@ -199,7 +253,7 @@ function selectMode() {
   state.canRun=true;
   charts=[];
   const {p,n,lambda,min,max,target}=state.options;
-  showCharts(fieldPanel(ref,state.stack,p,lambda));
+  showCharts(fieldPanel(ref,state.stack,p,lambda,ref.kind));
   status('');
   if (state.task==='inverse') {
     try {
@@ -214,7 +268,7 @@ function selectMode() {
 }
 function findModes() {
   const o=state.options;
-  const key=JSON.stringify([o.p.pol,o.p.nc,o.lambda,state.stack]);
+  const key=JSON.stringify([o.p,o.lambda,state.stack]);
   if (key===state.modeKey && state.modes?.length) {
     selectMode();
     return;
@@ -222,12 +276,14 @@ function findModes() {
   const old=state.reference;
   state.canRun=false;
   state.modes=[];
+  $('labModeFilter').replaceChildren(new Option('All guided modes','all'));
   $('labMode').replaceChildren(new Option('Finding modes…',''));
   $('modeHelp').textContent='';
   showCharts('');
   state.loadingModes=true;
-  solve({...o,listFor:o.task,task:'list'},({list})=>{
+  solve({p:o.p,lambda:o.lambda,stack:state.stack,task:'list'},({list,reference})=>{
     state.modes=list;
+    state.usesReference=reference==='reference';
     if (!list.length) {
       $('labMode').replaceChildren(new Option('No guided modes',''));
       status('No guided modes were found. Go back and adjust the wavelength or waveguide.',true);
@@ -236,13 +292,10 @@ function findModes() {
     state.modeKey=key;
     const scores=list.map(m=>old ? overlapFields(old.field,m.field) : 0);
     const tracked=Math.max(...scores)>=.5;
-    const ranking=tracked ? scores : list.map(m=>edgeScore(m.field));
-    const selected=ranking.indexOf(Math.max(...ranking));
-    $('labMode').replaceChildren(...list.map((m,i)=>new Option(`Mode ${i+1}, nₑff = ${modeIndex(m.neff)}`,i+1)));
-    $('labMode').selectedIndex=selected;
-    $('modeHelp').textContent=`The solver found ${list.length} guided ${list.length===1?'mode':'modes'}. `+
-      (tracked ? 'The initial selection follows the previous field profile.' : 'The initial selection favours modes with strong fields near the edges.');
-    selectMode();
+    const gap=state.task==='interface' ? list.findIndex(m=>m.kind==='gap mode') : -1;
+    const edge=list.findIndex(m=>m.kind==='edge-localized');
+    const selected=tracked ? scores.indexOf(Math.max(...scores)) : gap>=0 ? gap : Math.max(0,edge);
+    setupModeFilter(selected,tracked);
   });
 }
 
@@ -414,8 +467,16 @@ export function mountDesign(source) {
           <div id="designTool" class="design-tool"></div>
           <div id="modeFields">
             <p id="modeSummary"></p>
+            <label>Mode type<select id="labModeFilter"></select></label>
             <label>Guided mode<select id="labMode"></select></label>
             <p id="modeHelp" class="hint"></p>
+            <details class="mode-criteria">
+              <summary>How are modes classified?</summary>
+              <p>At the operating wavelength, we compare each effective index with the bands of the infinite periodic crystal.</p>
+              <p><strong>Bulk-like</strong> modes lie in a bulk band. For modes in an internal gap, we compare the mean squared field in the two outer quarters of the stack with that in the central half. We exclude the cladding.</p>
+              <p>If the outer mean is larger, we label the mode <strong>edge-localized</strong>. Otherwise it appears under <strong>Other gap modes</strong>. Modes outside these bands and gaps remain unclassified.</p>
+              <p>Localization alone does not establish a topological origin.</p>
+            </details>
           </div>
         </section>
         <section id="structurePreview">
@@ -445,6 +506,7 @@ export function mountDesign(source) {
   $('labBack').onclick=()=>goTo(state.step-1);
   $('labNext').onclick=nextStep;
   $('labMode').onchange=selectMode;
+  $('labModeFilter').onchange=()=>filterModes(number('labMode'));
   $('designInputs').oninput=e=>{
     if (state.step>2) return;
     if (state.step===2) e.target.dataset.edited='true';
