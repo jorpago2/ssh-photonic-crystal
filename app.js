@@ -1,0 +1,996 @@
+import {
+  defaults,
+  period,
+  spectrum,
+  edges,
+  profile,
+  traceK,
+  match,
+  tau,
+  weight,
+} from "./physics.js";
+const $ = (id) => document.getElementById(id),
+  B = "#1b639a",
+  G = "#00846d",
+  R = "#bf4928",
+  V = "#764896",
+  K = "#203040",
+  grey = "#c7d4df",
+  film = "#2e608d",
+  silica = "#e4eff7";
+const fmt = (x) => (Number.isFinite(x) ? Number(x.toFixed(3)).toString() : "—"),
+  num = (x) => Number(x.toPrecision(10));
+const presets = {
+  paper: {},
+  sin: { d1: 150, d2: 160, d3: 200, nl: 1.45, nh: 2.014, nc: 1.45, f: 0.67 },
+  uniform: { d1: 150, d3: 150 },
+  reverse: { d1: 200, d3: 100 },
+};
+const ranges = {
+  nl: ["Spacer  nℓ", 1, 4.2, 0.001],
+  nh: ["Film  nₕ", 1, 4.2, 0.001],
+  nc: ["Cladding index", 1, 4.2, 0.001],
+  d1: ["Intercell spacer  d₁", 10, 800, 1],
+  d2: ["Film  d₂", 10, 600, 1],
+  d3: ["Intracell gap  d₃", 10, 800, 1],
+  f: ["ωΛ / (2πc)", 0.08, 0.85, 0.001],
+  lambda: ["Wavelength  λ (nm)", 100, 40000, 1],
+};
+let zoom = false;
+let p = { ...defaults },
+  tab = "bulk",
+  hold = "f",
+  pick = 0,
+  modeData = [],
+  field = [],
+  sp,
+  ms,
+  sweep = null,
+  job,
+  seq = 0,
+  key = "",
+  timer;
+const url = new URLSearchParams(location.hash.slice(1));
+for (const k in defaults)
+  if (url.has(k)) {
+    const v = url.get(k);
+    if (k === "pol") p.pol = v === "TM" ? "TM" : "TE";
+    else if (k === "linked") p.linked = v === "true";
+    else if (+v >= ranges[k][1] && +v <= ranges[k][2]) p[k] = +v;
+  }
+if (p.nh <= p.nl) p = { ...defaults };
+if (p.linked) p.nc = p.nl;
+if (url.get("view") === "edge") tab = "edge";
+if (url.get("hold") === "lambda") hold = "lambda";
+pick = Math.max(0, parseInt(url.get("mode")) || 0);
+if (location.hash) $("preset").value = "custom";
+const isEdge = () => tab === "edge",
+  wave = () => period(p) / p.f;
+const metric = (l, v) =>
+  '<div class="metric"><span>' +
+  l.replace("nₑff", "n<sub>eff</sub>") +
+  "</span><b>" +
+  v +
+  "</b></div>";
+const sw = (c, l, block = false) =>
+  '<span class="key"><i class="swatch ' +
+  (block ? "block" : "") +
+  '" style="background:' +
+  c +
+  '"></i>' +
+  l +
+  "</span>";
+function control(k) {
+  const [label, min, max, step] = ranges[k];
+  return (
+    '<div class="control"><label for="n' +
+    k +
+    '">' +
+    label +
+    '</label><input id="n' +
+    k +
+    '" type="number" step="any" min="' +
+    min +
+    '" max="' +
+    max +
+    '" data-k="' +
+    k +
+    '"><input id="r' +
+    k +
+    '" type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '" step="' +
+    step +
+    '" aria-label="' +
+    label +
+    ' slider" data-k="' +
+    k +
+    '"></div>'
+  );
+}
+$("materials").innerHTML = control("nh") + control("nl");
+$("external").innerHTML = control("nc");
+$("dims").innerHTML = ["d1", "d2", "d3"].map(control).join("");
+$("freq").innerHTML = control("f") + control("lambda");
+function sync() {
+  for (const k in ranges) {
+    const v = k === "lambda" ? wave() : p[k];
+    $("n" + k).value = num(v);
+    $("r" + k).value = v;
+    for (const t of ["n", "r"])
+      $(t + k).disabled = k === "nc" && (p.linked || !isEdge());
+  }
+  $("rlambda").min = period(p) / 0.85;
+  $("rlambda").max = period(p) / 0.08;
+  $("rlambda").step = "any";
+  $("linked").checked = p.linked;
+  $("linked").disabled = !isEdge();
+  $("hold").value = hold;
+  $("cladHint").textContent = !isEdge()
+    ? "The infinite crystal has no cladding. Switch to the semi-infinite guide to set it."
+    : p.linked
+      ? "Uncheck to set an independent cladding index."
+      : "The cladding occupies z < 0.";
+  $("range").textContent =
+    "Frequency range 0.08–0.85. Changing either value updates the other.";
+  $("period").textContent = fmt(period(p)) + " nm";
+  $("delta").textContent = fmt(p.d2 / period(p));
+  const sum = p.d1 + p.d3,
+    limit = Math.min(sum / 2 - 10, 800 - sum / 2) / (2 * period(p));
+  for (const id of ["dimer", "slideDelta"]) {
+    const el = $(id);
+    el.min = -limit;
+    el.max = limit;
+    el.disabled = limit <= 0;
+    el.value = num((p.d3 - p.d1) / (4 * period(p)));
+  }
+  document
+    .querySelectorAll("[data-pol]")
+    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
+  document
+    .querySelectorAll("[data-tab]")
+    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab));
+  const u = new URLSearchParams({ ...p, view: tab, hold, mode: pick });
+  history.replaceState(null, "", "#" + u);
+}
+function dimer(v) {
+  const L = period(p),
+    mid = (p.d1 + p.d3) / 2,
+    a = mid - 2 * L * v,
+    b = mid + 2 * L * v;
+  if (
+    !Number.isFinite(v) ||
+    Math.min(a, b) < 9.999999 ||
+    Math.max(a, b) > 800.000001
+  ) {
+    $("error").textContent =
+      "The two spacer widths must stay between 10 and 800 nm.";
+    sync();
+    return;
+  }
+  p.d1 = Math.max(10, Math.min(800, num(a)));
+  p.d3 = Math.max(10, Math.min(800, num(b)));
+  $("preset").value = "custom";
+  render();
+}
+$("dimer").onchange = (e) => dimer(e.target.valueAsNumber);
+$("slideDelta").oninput = (e) => dimer(e.target.valueAsNumber);
+$("zoom").onclick = () => {
+  zoom = !zoom;
+  $("zoom").textContent = zoom ? "Full map" : "Zoom in";
+  projected();
+};
+function change(k, v) {
+  const q = { ...p },
+    w = wave();
+  if (!Number.isFinite(v) || v < ranges[k][1] || v > ranges[k][2])
+    return (
+      "Enter a value between " + ranges[k][1] + " and " + ranges[k][2] + "."
+    );
+  if (k === "lambda") q.f = period(q) / v;
+  else q[k] = v;
+  if (q.linked) q.nc = q.nl;
+  if (hold === "lambda" && k.startsWith("d")) q.f = period(q) / w;
+  if (q.nh <= q.nl) return "The film index must exceed the spacer index.";
+  if (q.f < 0.08 - 1e-10 || q.f > 0.85 + 1e-10)
+    return "This change puts the normalized frequency outside 0.08–0.85. Adjust the wavelength or hold frequency fixed.";
+  q.f = Math.min(0.85, Math.max(0.08, q.f));
+  p = q;
+  $("preset").value = "custom";
+  render();
+  return "";
+}
+document.querySelectorAll("[data-k]").forEach((el) => {
+  el.addEventListener(el.type === "range" ? "input" : "change", () => {
+    const err = change(el.dataset.k, el.valueAsNumber);
+    $("error").textContent = err;
+    if (err) sync();
+  });
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") el.blur();
+  });
+});
+$("linked").onchange = (e) => {
+  p.linked = e.target.checked;
+  if (p.linked) p.nc = p.nl;
+  $("preset").value = "custom";
+  render();
+};
+$("hold").onchange = (e) => {
+  hold = e.target.value;
+  sync();
+};
+function preset(k) {
+  p = { ...defaults, ...presets[k] };
+  hold = "f";
+  pick = 0;
+  $("preset").value = k;
+  render();
+}
+$("preset").onchange = (e) => preset(e.target.value);
+$("reset").onclick = () => preset("paper");
+document.querySelectorAll("[data-pol]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      p.pol = b.dataset.pol;
+      pick = 0;
+      render();
+    }),
+);
+document.querySelectorAll("[data-tab]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (tab !== b.dataset.tab) {
+        tab = b.dataset.tab;
+        pick = 0;
+        render();
+      }
+    }),
+);
+$("openParams").onclick = () => {
+  document.body.classList.add("editing");
+  scrollTo(0, 0);
+  $("reset").focus();
+};
+$("applyMobile").onclick = () => {
+  document.body.classList.remove("editing");
+  scrollTo(0, 0);
+  $("openParams").focus();
+  requestAnimationFrame(render);
+};
+$("help").onclick = () => $("about").showModal();
+document.body.classList.toggle(
+  "dark",
+  localStorage.getItem("theme") === "dark",
+);
+$("theme").onclick = () =>
+  localStorage.setItem(
+    "theme",
+    document.body.classList.toggle("dark") ? "dark" : "light",
+  );
+$("share").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $("share").textContent = "Copied";
+    setTimeout(() => ($("share").textContent = "Copy link"), 1400);
+  } catch {
+    prompt("Copy this link", location.href);
+  }
+};
+$("mode").onchange = (e) => {
+  pick = +e.target.value;
+  render();
+};
+const line = (x, y, u, v, c = K, w = 1, d = "") =>
+  '<line x1="' +
+  x +
+  '" y1="' +
+  y +
+  '" x2="' +
+  u +
+  '" y2="' +
+  v +
+  '" stroke="' +
+  c +
+  '" stroke-width="' +
+  w +
+  '" stroke-dasharray="' +
+  d +
+  '"/>';
+const rect = (x, y, w, h, c) =>
+  '<rect x="' +
+  x +
+  '" y="' +
+  y +
+  '" width="' +
+  Math.max(0, w) +
+  '" height="' +
+  Math.max(0, h) +
+  '" fill="' +
+  c +
+  '"/>';
+const txt = (x, y, t, c = K, a = "middle", size = 13) =>
+  '<text x="' +
+  x +
+  '" y="' +
+  y +
+  '" fill="' +
+  c +
+  '" text-anchor="' +
+  a +
+  '" font-size="' +
+  size +
+  '">' +
+  t +
+  "</text>";
+const dot = (x, y, c, r = 4) =>
+  '<circle cx="' +
+  x +
+  '" cy="' +
+  y +
+  '" r="' +
+  r +
+  '" fill="' +
+  c +
+  '" stroke="white" stroke-width="1.3"/>';
+const path = (list, c, w = 2) =>
+  '<path d="' +
+  list
+    .map(([x, y], i) => (i ? "L" : "M") + x.toFixed(2) + " " + y.toFixed(2))
+    .join("") +
+  '" stroke="' +
+  c +
+  '" stroke-width="' +
+  w +
+  '" fill="none" stroke-linejoin="round"/>';
+const svg = (w, h, s, label, click = false) =>
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+  w +
+  " " +
+  h +
+  '" style="font-family:Arial,Helvetica,sans-serif;background:white" role="img" aria-label="' +
+  label +
+  '" ' +
+  (click ? 'data-click="yes"' : "") +
+  ">" +
+  rect(0, 0, w, h, "white") +
+  s +
+  "</svg>";
+function stack() {
+  const w = Math.max(300, $("stack").clientWidth),
+    L = period(p),
+    edge = isEdge(),
+    N = w < 550 ? 2 : 4,
+    P = w * 0.19,
+    U = (w - P - 14) / N;
+  let s = rect(9, 32, w - 23, 36, silica),
+    a = p.d1 / (2 * L),
+    b = p.d2 / L;
+  if (edge)
+    s +=
+      rect(9, 32, P - 9, 36, p.nc === p.nl ? silica : "#e8e2f2") +
+      txt((P + 9) / 2, 54, "Clad.");
+  for (let i = edge ? 0 : -1; i < N; i++) {
+    for (const u of [a, 1 - a - b]) {
+      const x = P + (i + u) * U;
+      if (x + b * U <= 9) continue;
+      s += rect(Math.max(9, x), 32, x + b * U - Math.max(9, x), 36, film);
+      if (i === 0 && b * U > 22) s += txt(x + (b * U) / 2, 54, "nₕ", "white");
+    }
+    if (i >= 0)
+      s += line(
+        P + i * U,
+        26,
+        P + i * U,
+        74,
+        i === 0 && edge ? R : K,
+        1.3,
+        i === 0 && edge ? "" : "4 3",
+      );
+  }
+  s +=
+    line(P, 18, P + U, 18) +
+    line(P, 14, P, 25) +
+    line(P + U, 14, P + U, 25) +
+    txt(P + U / 2, 13, "Λ = " + fmt(L) + " nm", K, "middle", 12);
+  s +=
+    txt(P, 88, edge ? "z = 0" : "Cell start", edge ? R : K, "middle", 12) +
+    txt(P + U / 2, 88, "d₃", K) +
+    txt(P + U, 88, "d₁", K) +
+    txt(w - 18, 88, "z →", K, "end");
+  if (b * U > 19 && (a + b / 2) * U > 42)
+    s += txt(P + (a + b / 2) * U, 88, "d₂");
+  $("stack").innerHTML = svg(
+    w,
+    96,
+    s,
+    "Layer sequence with a cell starting halfway through the intercell spacer",
+  );
+  $("geoTitle").textContent = edge
+    ? "Semi-infinite multilayer"
+    : "Periodic multilayer";
+  $("legend").innerHTML =
+    sw(film, "Film  nₕ = " + fmt(p.nh), true) +
+    sw("#b5d3e6", "Spacer  nℓ = " + fmt(p.nl), true) +
+    (edge
+      ? sw(
+          p.nc === p.nl ? "#b5d3e6" : "#c5b7df",
+          "Cladding = " + fmt(p.nc),
+          true,
+        )
+      : "") +
+    "<span>Propagation along y · Layers along z</span>";
+}
+function ticks(low, high, n = 5) {
+  const t = (high - low) / n,
+    u = 10 ** Math.floor(Math.log10(t)),
+    v = [1, 2, 2.5, 5, 10].find((a) => a * u >= t) * u;
+  const out = [];
+  for (let i = Math.ceil(low / v - 1e-8); i <= high / v + 1e-8; i++)
+    out.push(i * v);
+  return out;
+}
+function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
+  const el = $(id),
+    w = Math.max(285, el.clientWidth),
+    h = opts.h || Math.min(360, Math.max(275, w * 0.61)),
+    l = 63,
+    r = w - 17,
+    t = 15,
+    b = h - 49;
+  const X = (x) => l + ((x - x0) / (x1 - x0)) * (r - l),
+    Y = (y) => b - ((y - y0) / (y1 - y0)) * (b - t);
+  let s =
+    '<defs><clipPath id="clip' +
+    id +
+    '"><rect x="' +
+    l +
+    '" y="' +
+    t +
+    '" width="' +
+    (r - l) +
+    '" height="' +
+    (b - t) +
+    '"/></clipPath></defs><g clip-path="url(#clip' +
+    id +
+    ')">' +
+    draw(X, Y, l, r, t, b) +
+    "</g>";
+  s +=
+    '<rect x="' +
+    l +
+    '" y="' +
+    t +
+    '" width="' +
+    (r - l) +
+    '" height="' +
+    (b - t) +
+    '" fill="none" stroke="' +
+    K +
+    '"/>';
+  for (const x of opts.xt || ticks(x0, x1, w < 420 ? 4 : 6))
+    s +=
+      line(X(x), b, X(x), b - 5) +
+      line(X(x), t, X(x), t + 5) +
+      txt(X(x), b + 18, fmt(x));
+  for (const y of ticks(y0, y1, 6))
+    s +=
+      line(l, Y(y), l + 5, Y(y)) +
+      line(r, Y(y), r - 5, Y(y)) +
+      txt(l - 7, Y(y) + 4, fmt(y), K, "end");
+  const math = (t) =>
+    t.replace(
+      /k_z|kᵧ|k₀|Z₀|Y₀/g,
+      (v) =>
+        v[0] +
+        '<tspan baseline-shift="sub" font-size="11">' +
+        ({ k_z: "z", kᵧ: "y" }[v] || "0") +
+        "</tspan>",
+    );
+  s +=
+    txt((l + r) / 2, h - 6, math(xlab), K, "middle", 14) +
+    '<g transform="translate(15 ' +
+    (t + b) / 2 +
+    ') rotate(-90)">' +
+    txt(0, 0, math(ylab), K, "middle", 14) +
+    "</g>";
+  el.innerHTML = svg(w, h, s, ylab + " versus " + xlab, !!opts.click);
+  const g = el.firstChild,
+    tip = document.createElement("span");
+  tip.className = "tip";
+  tip.hidden = true;
+  el.append(tip);
+  function point(e) {
+    const z = g.getBoundingClientRect(),
+      a = ((e.clientX - z.left) * w) / z.width,
+      c = ((e.clientY - z.top) * h) / z.height;
+    return [
+      x0 + ((a - l) / (r - l)) * (x1 - x0),
+      y0 + ((b - c) / (b - t)) * (y1 - y0),
+      a,
+      c,
+    ];
+  }
+  g.onpointermove = (e) => {
+    const [x, y, a, c] = point(e);
+    tip.hidden = a < l || a > r || c < t || c > b;
+    tip.textContent = fmt(x) + " , " + fmt(y);
+    tip.style.left = Math.max(0, Math.min(w - 120, a + 8)) + "px";
+    tip.style.top = Math.max(0, c - 30) + "px";
+  };
+  g.onpointerleave = () => (tip.hidden = true);
+  if (opts.click)
+    g.onclick = (e) => {
+      const [x, y, a, c] = point(e);
+      if (a >= l && a <= r && c >= t && c <= b) opts.click(x, y);
+    };
+}
+function projected() {
+  $("zoom").disabled = !sweep;
+  document.querySelector("[data-save=project]").disabled = !sweep;
+  if (!sweep) {
+    $("project").innerHTML =
+      '<div class="empty">Calculating projected bands…</div>';
+    return;
+  }
+  const { rows, max } = sweep,
+    dy = max / rows.length,
+    xmax = Math.max(p.nh, isEdge() ? p.nc : 0) * max;
+  const focus = modeData[pick]?.x ?? (p.f * (p.nl + p.nh)) / 2,
+    dx = Math.max(0.035, p.f * 0.21),
+    dyZoom = Math.max(0.035, p.f * 0.12);
+  chart(
+    "project",
+    zoom ? Math.max(0, focus - dx) : 0,
+    zoom ? Math.min(xmax, focus + dx) : xmax,
+    zoom ? Math.max(0, p.f - dyZoom) : 0,
+    zoom ? Math.min(max, p.f + dyZoom) : max,
+    "kᵧΛ / (2π)",
+    "ωΛ / (2πc)",
+    (X, Y, l, r, t, b) => {
+      let s = "",
+        last = new Map();
+      for (const row of rows)
+        for (const [a, h] of row.b)
+          s += rect(
+            X(a),
+            Y(row.f + dy / 2),
+            X(h) - X(a),
+            Y(0) - Y(dy) + 0.45,
+            grey,
+          );
+      for (const n of [p.nl, p.nh])
+        s += line(X(0), Y(0), X(max * n), Y(max), G, 1.4);
+      if (isEdge()) {
+        if (p.nc !== p.nl)
+          s += line(X(0), Y(0), X(max * p.nc), Y(max), V, 1.8, "6 4");
+        for (const row of rows)
+          for (const [ord, x] of row.e) {
+            const prev = last.get(ord);
+            if (prev && row.f - prev.f < 1.1 * dy)
+              s += line(X(prev.x), Y(prev.f), X(x), Y(row.f), R, 2.7);
+            last.set(ord, { x, f: row.f });
+          }
+      }
+      s += line(l, Y(p.f), r, Y(p.f), K, 1.35, "5 4");
+      if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
+      else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
+      return s;
+    },
+    {
+      click: (x, y) => {
+        change("f", Math.min(0.85, Math.max(0.08, +y.toFixed(3))));
+        if (modeData.length) {
+          pick = modeData.reduce(
+            (i, m, j) =>
+              Math.abs(m.x - x) < Math.abs(modeData[i].x - x) ? j : i,
+            0,
+          );
+          render();
+        }
+      },
+    },
+  );
+  $("specKey").innerHTML =
+    sw(grey, "Bulk bands", true) +
+    sw(G, "Material light lines") +
+    (isEdge()
+      ? sw(R, "Guided edge modes") +
+        (p.nc !== p.nl ? sw(V, "Cladding light line") : "")
+      : "");
+}
+function requestSweep() {
+  const next = [p.d1, p.d2, p.d3, p.nl, p.nh, p.nc, p.pol].join("/");
+  if (next !== key) {
+    key = next;
+    seq++;
+    const id = seq;
+    sweep = null;
+    clearTimeout(timer);
+    job?.terminate();
+    timer = setTimeout(() => {
+      job = new Worker("./sweep.js", { type: "module" });
+      job.onmessage = (e) => {
+        if (e.data.id !== seq) return;
+        sweep = e.data;
+        projected();
+        $("status").textContent = "Up to date";
+        $("csv").disabled = false;
+      };
+      job.onerror = () => {
+        $("status").textContent = "Map failed";
+        $("error").textContent =
+          "Could not compute the map. Reload the page or check the local server.";
+      };
+      job.postMessage({ id, p, max: 0.9 });
+    }, 90);
+  }
+  $("status").textContent = sweep ? "Up to date" : "Updating map";
+  $("csv").disabled = !sweep;
+}
+function bulk() {
+  $("rightTitle").textContent = "Bloch bands at the selected frequency";
+  const m = modeData[pick],
+    n = m?.band;
+  chart(
+    "detail",
+    -1,
+    1,
+    0,
+    p.nh * 1.04,
+    "k_z Λ / π",
+    "Effective index  kᵧ / k₀",
+    (X, Y) => {
+      let s = "";
+      for (const [i, b] of sp.bands.entries()) {
+        const pts = [];
+        for (let j = 0; j <= 140; j++) {
+          const x =
+            b.l.x +
+            (b.h.x - b.l.x) * (0.5 - 0.5 * Math.cos((Math.PI * j) / 140));
+          const k =
+            j === 0 && b.l.parity
+              ? b.l.k
+              : j === 140 && b.h.parity
+                ? b.h.k
+                : traceK(p, p.f, x);
+          pts.push([k, x / p.f]);
+        }
+        for (const sign of [-1, 1])
+          s += path(
+            pts.map(([k, y]) => [X(sign * k), Y(y)]),
+            B,
+            2.2,
+          );
+        for (const e of [b.l, b.h])
+          if (e.parity)
+            for (const sign of e.k ? [-1, 1] : [1])
+              s += dot(
+                X(sign * e.k),
+                Y(e.x / p.f),
+                e.parity === "even" ? G : V,
+                m?.x === e.x ? 6 : 3.3,
+              );
+      }
+      return s;
+    },
+    {
+      xt: [-1, -0.5, 0, 0.5, 1],
+      click: (x, y) => {
+        let best = Infinity;
+        modeData.forEach((v, i) => {
+          const d = (Math.abs(x) - v.k) ** 2 + ((y - v.x / p.f) / p.nh) ** 2;
+          if (d < best) {
+            best = d;
+            pick = i;
+          }
+        });
+        render();
+      },
+    },
+  );
+  $("detailText").innerHTML =
+    sw(G, "Even") +
+    " &nbsp; " +
+    sw(V, "Odd") +
+    " &nbsp; Select a band endpoint to inspect its field. Parity is measured about the cell centre.";
+  $("metrics").innerHTML =
+    metric("Frequency  ωΛ / 2πc", fmt(p.f)) +
+    metric("Vacuum wavelength", fmt(wave()) + " nm") +
+    metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
+    metric(
+      n ? "Band " + n + " · Zak phase" : "Zak phase",
+      n ? sp.bands[n - 1].zak : "—",
+    );
+  $("results").innerHTML =
+    table(
+      [
+        "Band",
+        "Lower nₑff",
+        "Upper nₑff",
+        "Centre parity",
+        "Boundary parity",
+        "Zak phase",
+      ],
+      sp.bands.map((b, i) => [
+        i + 1,
+        fmt(b.l.x / p.f),
+        fmt(b.h.x / p.f),
+        [b.l, b.h].find((e) => e.k === 0)?.parity || "—",
+        [b.l, b.h].find((e) => e.k === 1)?.parity || "—",
+        b.zak,
+      ]),
+    ) +
+    '<p class="hint">A partial band extends beyond the real positive propagation constants shown here. At a degeneracy, the two standing waves form a possible basis and the individual Zak phase is undefined.</p>';
+}
+const table = (heads, rows) =>
+  "<table><thead><tr>" +
+  heads.map((h) => "<th>" + h + "</th>").join("") +
+  "</tr></thead><tbody>" +
+  rows
+    .map((r) => "<tr>" + r.map((v) => "<td>" + v + "</td>").join("") + "</tr>")
+    .join("") +
+  "</tbody></table>";
+function edge() {
+  const m = ms[pick],
+    pol = p.pol === "TE";
+  $("rightTitle").textContent = "Surface impedance matching";
+  $("metrics").innerHTML =
+    metric("Guided modes", ms.length) +
+    metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
+    metric("Cell factor  ζ", m ? fmt(m.factor) : "—") +
+    metric("Decay length / Λ", m ? fmt(m.depth) : "—");
+  const gap =
+    m?.gap ||
+    sp.gaps.find((g) => g.h.x > p.nc * p.f && g.l.parity && g.h.parity);
+  if (gap) {
+    const lo = Math.max(gap.l.x, p.nc * p.f),
+      hi = gap.h.x;
+    // exp(-i omega t); TE uses Ey/Hx, TM uses -Hy/Ex. Both give +i times the scaled derivative.
+    const scale = 1 / (tau * p.f),
+      rows = Array.from({ length: 251 }, (_, i) => {
+        const x = lo + (hi - lo) * (0.00001 + (0.99998 * i) / 250),
+          v = match(p, p.f, x);
+        return [x / p.f, v.left * scale, v.right * scale];
+      });
+    const mid = rows[125],
+      h = Math.max(
+        0.08,
+        Math.abs(mid[2]) * 2.4,
+        rows.at(-1)[1] * 1.45,
+        m ? m.left * scale * 1.6 : 0,
+      );
+    chart(
+      "detail",
+      lo / p.f,
+      hi / p.f,
+      -h,
+      h,
+      "Trial effective index",
+      pol ? "Im(Z / Z₀)" : "Im(Y / Y₀)",
+      (X, Y, l, r) => {
+        let s = line(l, Y(0), r, Y(0), "#adb6be");
+        for (const j of [1, 2])
+          s += path(
+            rows.map((v) => [
+              X(v[0]),
+              Y(Math.min(5 * h, Math.max(-5 * h, v[j]))),
+            ]),
+            j === 1 ? V : B,
+            2.3,
+          );
+        if (m) s += dot(X(m.x / p.f), Y(m.left * scale), R, 5);
+        return s;
+      },
+    );
+    $("detailText").innerHTML =
+      sw(B, "Crystal") +
+      " &nbsp; " +
+      sw(V, "Cladding") +
+      "<br>" +
+      (m
+        ? "The intersection gives nₑff = " + fmt(m.x / p.f) + "."
+        : "No match in the displayed gap.") +
+      " " +
+      (pol ? "TE impedance Eᵧ / Hₓ." : "TM admittance −Hᵧ / Eₓ.");
+    $("rightTitle").textContent = pol
+      ? "Surface impedance matching"
+      : "Surface admittance matching";
+  } else {
+    $("detail").innerHTML =
+      '<div class="empty">No open internal gap overlaps the evanescent cladding range at this frequency.</div>';
+    $("detailText").textContent =
+      "Try a different frequency, lower the cladding index or change the layer spacing.";
+  }
+  $("results").innerHTML = ms.length
+    ? table(
+        ["Gap", "nₑff", "kᵧΛ / 2π", "Cell factor", "Decay length (µm)"],
+        ms.map((v) => [
+          v.order,
+          fmt(v.x / p.f),
+          fmt(v.x),
+          fmt(v.factor),
+          fmt((v.depth * period(p)) / 1000),
+        ]),
+      )
+    : "No bound edge mode found at this frequency.";
+}
+function drawField() {
+  const m = modeData[pick],
+    edge = isEdge(),
+    name = p.pol === "TE" ? "Hₓ" : "Eₓ";
+  $("fieldTitle").textContent = edge
+    ? "Guided edge mode"
+    : "Bloch field across three cells";
+  $("mode").innerHTML = modeData
+    .map(
+      (v, i) =>
+        '<option value="' +
+        i +
+        '">' +
+        (edge
+          ? "Gap " + v.order + " · nₑff " + fmt(v.x / p.f)
+          : "Band " +
+            v.band +
+            " · " +
+            (v.k ? "zone boundary" : "zone centre") +
+            " · " +
+            v.parity) +
+        "</option>",
+    )
+    .join("");
+  $("mode").hidden = !m;
+  $("mode").value = pick;
+  field = m ? profile(p, p.f, m) : [];
+  if (!m) {
+    $("field").innerHTML =
+      '<div class="empty">' +
+      (edge
+        ? "No guided edge field at the selected frequency. Select a red branch in the projected bands or try the reference design."
+        : "No band endpoint in this slice.") +
+      "</div>";
+    $("fieldText").textContent = "";
+    return;
+  }
+  const L = period(p),
+    a = p.d1 / (2 * L),
+    b = p.d2 / L;
+  chart(
+    "field",
+    -1.5,
+    edge ? 7 : 1.5,
+    -1.15,
+    1.15,
+    "Transverse position  z / Λ",
+    "Normalized " + name,
+    (X, Y, l, r, t, h) => {
+      let s = edge ? rect(l, t, X(0) - l, h - t, "#f1edf6") : "";
+      for (let i = edge ? 0 : -1; i < (edge ? 7 : 2); i++) {
+        const start = edge ? i : i - 0.5;
+        for (const u of [a, 1 - a - b])
+          s += rect(
+            X(start + u),
+            t,
+            X(start + u + b) - X(start + u),
+            h - t,
+            "#d7e7f4",
+          );
+        s += line(X(start), t, X(start), h, "#657385", 1, "5 4");
+      }
+      s +=
+        line(l, Y(0), r, Y(0), "#adb6be") +
+        line(X(0), t, X(0), h, edge ? R : K, 1.25, edge ? "" : "2 3");
+      return (
+        s +
+        path(
+          field.map(([z, y]) => [X(z), Y(y)]),
+          edge ? R : m.parity === "even" ? G : V,
+          2.2,
+        )
+      );
+    },
+    { h: 265 },
+  );
+  $("fieldText").textContent = edge
+    ? "The cladding ends at z = 0. The crystal extends beyond the seven periods shown. The amplitude " +
+      (m.factor < 0 ? "changes sign and " : "") +
+      "retains " +
+      fmt(100 * Math.abs(m.factor)) +
+      "% per period. The cladding decay length is " +
+      fmt((period(p) * weight(p, p.nc)) / m.left / 1000) +
+      " µm."
+    : "The dashed lines mark cell boundaries. About the dotted centre at z = 0 the signed field is " +
+      m.parity +
+      ". " +
+      (m.k
+        ? "At the zone boundary the field reverses sign each period while remaining continuous."
+        : "At the zone centre the field repeats with the same sign each period.");
+}
+function render() {
+  $("error").textContent = "";
+  sp = spectrum(p, p.f);
+  ms = edges(p, p.f, sp);
+  modeData = isEdge()
+    ? ms
+    : sp.bands.flatMap((b, i) =>
+        [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
+      );
+  pick = Math.min(pick, Math.max(0, modeData.length - 1));
+  sync();
+  stack();
+  requestSweep();
+  projected();
+  isEdge() ? edge() : bulk();
+  drawField();
+  document
+    .querySelectorAll("[data-save]")
+    .forEach((b) => (b.disabled = !$(b.dataset.save).querySelector("svg")));
+}
+function download(name, data, type) {
+  const u = URL.createObjectURL(new Blob([data], { type })),
+    a = document.createElement("a");
+  a.href = u;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+document.querySelectorAll("[data-save]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      const g = $(b.dataset.save).querySelector("svg");
+      if (!g) return;
+      const copy = g.cloneNode(true);
+      copy.setAttribute("width", g.viewBox.baseVal.width);
+      copy.setAttribute("height", g.viewBox.baseVal.height);
+      download(
+        "ssh-" + tab + "-" + b.dataset.save + ".svg",
+        new XMLSerializer().serializeToString(copy),
+        "image/svg+xml",
+      );
+    }),
+);
+$("csv").onclick = () => {
+  const rows = [
+    ["quantity", "value"],
+    ...Object.entries(p),
+    ["period_nm", period(p)],
+    ["view", tab],
+    ["field_selection", $("mode").selectedOptions[0]?.textContent || "none"],
+    [],
+    ["f", "band", "ky_min", "ky_max", "zak"],
+  ];
+  sp.bands.forEach((b, i) => rows.push([p.f, i + 1, b.l.x, b.h.x, b.zak]));
+  if (isEdge())
+    rows.push(
+      [],
+      ["gap", "neff", "cell_factor", "depth_periods"],
+      ...ms.map((m) => [m.order, m.x / p.f, m.factor, m.depth]),
+    );
+  rows.push(
+    [],
+    ["z_over_period", "normalized_field"],
+    ...field,
+    [],
+    ["f", "type", "index", "ky_low", "ky_high"],
+  );
+  for (const r of sweep.rows) {
+    r.b.forEach(([a, b], i) => rows.push([r.f, "bulk", i + 1, a, b]));
+    if (isEdge()) r.e.forEach(([i, x]) => rows.push([r.f, "edge", i, x, x]));
+  }
+  download(
+    "ssh-" + tab + ".csv",
+    rows.map((r) => r.join(",")).join("\n"),
+    "text/csv",
+  );
+};
+let previous = 0;
+new ResizeObserver(() => {
+  const w = $("stack").clientWidth;
+  if (w && w !== previous) {
+    previous = w;
+    render();
+  }
+}).observe($("stack"));
+render();

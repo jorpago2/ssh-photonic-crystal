@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Explore Bloch bands, Zak phase and guided edge modes of an SSH multilayer with a transfer-matrix solver."
+    />
+    <title>SSH photonic crystal · Jorge Parra Gómez</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="mark.svg" />
+  </head>
+  <body>
+    <header>
+      <img src="mark.svg" width="31" height="31" alt="" /><b
+        >SSH photonic crystal</b
+      ><span class="by">Jorge Parra Gómez</span>
+      <div class="tools">
+        <button
+          id="theme"
+          aria-label="Toggle dark theme"
+          title="Toggle dark theme"
+        >
+          ◐</button
+        ><button id="help">Model</button><button id="share">Copy link</button>
+      </div>
+    </header>
+    <div class="layout">
+      <aside>
+        <div class="row">
+          <h2>Parameters</h2>
+          <button class="link" id="reset">Reset</button>
+        </div>
+        <label for="preset">Reference design</label
+        ><select id="preset">
+          <option value="paper">da Silva et al. · Δ/Λ = 0.05</option>
+          <option value="sin">Si₃N₄ / SiO₂ · 1 µm</option>
+          <option value="uniform">Equal spacings · Δ = 0</option>
+          <option value="reverse">Reversed dimerization</option>
+          <option value="custom" disabled>Custom design</option>
+        </select>
+        <h3>Polarization</h3>
+        <div class="segment" id="pol">
+          <button data-pol="TE">TE · Hₓ</button
+          ><button data-pol="TM">TM · Eₓ</button>
+        </div>
+        <h3>Refractive indices</h3>
+        <div id="materials"></div>
+        <label class="check" id="lock"
+          ><input id="linked" type="checkbox" />Match cladding to spacer</label
+        >
+        <div id="external"></div>
+        <small id="cladHint"></small>
+        <h3>Layer thicknesses <span>nm</span></h3>
+        <div id="dims"></div>
+        <div class="control">
+          <label for="dimer">Δ / Λ at fixed period</label
+          ><input id="dimer" type="number" step="any" /><input
+            id="slideDelta"
+            type="range"
+            aria-label="Dimerization at fixed period"
+            step="any"
+          />
+        </div>
+        <div class="read">
+          <span>Period Λ <b id="period"></b></span
+          ><span>d₂ / Λ <b id="delta"></b></span>
+        </div>
+        <h3>Operating point</h3>
+        <label for="hold">Keep fixed when geometry changes</label
+        ><select id="hold">
+          <option value="f">Normalized frequency</option>
+          <option value="lambda">Vacuum wavelength</option>
+        </select>
+        <div id="freq"></div>
+        <small id="range"></small>
+        <p id="error" role="alert"></p>
+        <button id="applyMobile">View results</button>
+      </aside>
+      <main>
+        <div class="mobile">
+          <button id="openParams">Edit parameters</button>
+        </div>
+        <nav aria-label="Crystal model">
+          <button data-tab="bulk">Infinite crystal</button
+          ><button data-tab="edge">Semi-infinite guide</button>
+        </nav>
+        <section class="geometry">
+          <div class="row">
+            <h1 id="geoTitle"></h1>
+            <span class="live" id="status" role="status">Calculating</span>
+          </div>
+          <div id="stack"></div>
+          <div class="legend" id="legend"></div>
+        </section>
+        <div class="metrics" id="metrics"></div>
+        <div class="plots">
+          <section>
+            <div class="row">
+              <h2>Projected bands</h2>
+              <button class="link" id="zoom">Zoom in</button
+              ><button class="save" data-save="project">SVG ↓</button>
+            </div>
+            <div id="project" class="graph"></div>
+            <div class="legend" id="specKey"></div>
+            <p class="hint">
+              Select a frequency in the diagram to move the dashed line.
+            </p>
+          </section>
+          <section>
+            <div class="row">
+              <h2 id="rightTitle"></h2>
+              <button class="save" data-save="detail">SVG ↓</button>
+            </div>
+            <div id="detail" class="graph"></div>
+            <div id="detailText" class="hint"></div>
+          </section>
+        </div>
+        <section class="field">
+          <div class="row">
+            <h2 id="fieldTitle"></h2>
+            <div class="tools">
+              <select id="mode" aria-label="Field solution"></select
+              ><button class="save" data-save="field">SVG ↓</button>
+            </div>
+          </div>
+          <div id="field" class="graph"></div>
+          <p id="fieldText" class="hint"></p>
+        </section>
+        <section class="bottom">
+          <div class="row">
+            <h2>Numerical results</h2>
+            <button id="csv">Download CSV ↓</button>
+          </div>
+          <div id="results"></div>
+        </section>
+        <footer>
+          Lossless, isotropic layers · Transfer-matrix method ·
+          <a href="https://doi.org/10.1002/nap2.70168"
+            >Notation of da Silva et al.</a
+          >
+          ·
+          <a href="https://github.com/jorpago2/ssh-photonic-crystal"
+            >Source code</a
+          >
+        </footer>
+      </main>
+    </div>
+    <dialog id="about">
+      <form method="dialog"><button aria-label="Close">Close</button></form>
+      <h2>How to read the model</h2>
+      <p>
+        Light propagates along <i>y</i>. The index varies across the layers
+        along <i>z</i>. We use the photonic-crystal convention of
+        <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a> TE has
+        Hₓ along the invariant axis and TM has Eₓ.
+      </p>
+      <h3>Geometry</h3>
+      <p>
+        The Δ / Λ control adjusts both spacers while holding the period and film
+        thickness fixed. Individual thickness controls leave the other layers
+        unchanged. The period is Λ = d₁ + 2d₂ + d₃ and Δ = (d₃ − d₁)/4. The cell
+        runs from the middle of one d₁ spacer to the middle of the next. The
+        reference preset uses the dimerization of Fig. 2 and constant material
+        indices.
+      </p>
+      <h3>Infinite crystal</h3>
+      <p>
+        Grey regions contain extended Bloch waves. The transverse bands resolve
+        these states in k<sub>z</sub> at the selected frequency. Bands are
+        numbered downwards in effective index. For an isolated, complete band,
+        opposite Hₓ or Eₓ parities at the zone centre and boundary give a Zak
+        phase of π. Equal parities give zero. We use the midpoint of d₃ as the
+        inversion centre. Moving the origin by half a period swaps these labels.
+      </p>
+      <h3>Semi-infinite guide</h3>
+      <p>
+        The cladding occupies z &lt; 0. The calculation selects the decaying
+        Bloch solution in each gap and matches both tangential fields at z = 0.
+        The cladding index can differ from the spacer index. There is no second
+        edge. Only bound modes with real propagation constants are shown. A gap
+        mode alone does not establish a topological origin.
+      </p>
+      <p>
+        The cell factor ζ multiplies the field after one period. The amplitude
+        penetration depth is −Λ / ln |ζ|. Plots show a finite window of the
+        analytical semi-infinite field. The surface impedance is calculated with
+        the same axes on both sides, using exp(−iωt).
+      </p>
+      <h3>Try changing the spacer</h3>
+      <p>
+        Choose the semi-infinite guide, keep the vacuum wavelength fixed and
+        vary d₁ with matched cladding. Watch the mode index and penetration
+        depth. Then uncheck the match box and change the cladding. With a fixed
+        normalized frequency instead, changing the period also changes the
+        wavelength.
+      </p>
+      <p>
+        Indices are real and independent of wavelength. The sampled dispersion
+        map may miss very narrow features. Select a frequency to solve that
+        slice independently. Frequency and propagation constant in the CSV are
+        normalized as on the plot axes. CSV contains the current parameters,
+        dispersion samples, selected spectrum and displayed field. All
+        calculations run locally in your browser.
+      </p>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
