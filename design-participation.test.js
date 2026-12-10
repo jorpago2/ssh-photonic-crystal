@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaults,layer,act,weight} from './physics.js';
 import {example,atWavelength} from './design-materials.js';
-import {resonance,distribution,filmSlope,moments,tailForWidth,intensity,envelopeOverlap} from './design-participation.js';
+import {resonance,distribution,filmSlope,moments,tailForWidth,intensity,envelopeOverlap,spectrum,curvature} from './design-participation.js';
 import {participationTools as tools} from './design-participation-tools.js';
 
 const p=example(),o={p,lambda:1550,material:'nitride',plateau:8,shown:36,sigma:1,common:0,span:80,minOverlap:.99};
@@ -61,9 +61,72 @@ test('chromatic scaling preserves the peak and includes the whole tail in the ov
   assert.equal(r.rows.length,81);
   assert.ok(r.rows.every(x=>x.peak_dimer===3&&x.overlap<=1));
   close(r.rows[40].overlap,1);
-  const s=r.designs[1],t=distribution(resonance(o,1510),s.prefix);
+  const s=r.profile,t=distribution(resonance(o,1510),s.prefix);
   close(envelopeOverlap(s,t),r.rows[0].overlap);
   close(intensity(t,3)/t.w[0],(intensity(s,3)/s.w[0])**r.rows[0].exponent);
+});
+test('equal-width search includes the entered profile at the fabrication limit',()=>{
+  const base={p:{...defaults,d1:10},lambda:1000,material:'constant'};
+  for(const plateau of [0,8]){
+    const r=run('sensitivity',{...base,plateau}),b=r.designs[1];
+    assert.equal(tailForWidth(r.root,b.count,plateau),10);
+    assert.ok(r.candidates.some(c=>c.plateau===plateau&&c.tail===10));
+    assert.ok(r.best.sigmaD<=b.sigmaD);
+    if(!plateau)assert.equal(r.designs[0].tail,10);
+  }
+  const root={p:{d3:900},gamma:.001};
+  assert.equal(tailForWidth(root,distribution(root,[900],800).count,1),800);
+  assert.equal(tailForWidth(root,distribution(root,[900],801).count,1),null);
+});
+test('power and envelope overlap use the infinite geometric tail close to delocalization',()=>{
+  const near={p:{...p,d1:505}};
+  const r=run('materialPower',near);
+  close(r.m.filmFraction,.24842,1e-5);
+  assert.ok(r.designs[1].count>10000);
+  const c=run('chromatic',near);
+  assert.equal(c.rows[40].overlap,1);
+  assert.ok(c.rows.every(x=>x.overlap>0&&x.overlap<=1));
+});
+test('infinite dispersion variance agrees with a direct sum over a long tail',()=>{
+  const near={...o,p:{...p,d1:505},manual:'600 300 500',shown:10};
+  const s=run('widthLaw',near).designs[1],spec=spectrum(near);
+  const states=spec.roots.map(r=>distribution(r,s.prefix));
+  let variance=0;
+  for(let i=0;i<500000;i++){
+    const shifts=states.map((x,j)=>spec.S[j]*intensity(x,i));
+    variance+=curvature(spec.l,shifts)**2;
+  }
+  close(s.sigmaD,Math.sqrt(variance),1e-7*Math.sqrt(variance));
+  close(run('widthLaw',{...near,shown:100}).designs[1].sigmaD,s.sigmaD,1e-13);
+});
+test('equal maxima are reported together and do not move in a wavelength sweep',()=>{
+  const r=run('chromatic',{p:defaults,lambda:1000,material:'constant',manual:'180 170 250'});
+  assert.deepEqual(r.profile.peaks,[1,4]);
+  assert.ok(r.rows.every(x=>x.peak_dimer===1&&x.peak_dimers==='1 4'&&x.n_film===defaults.nh&&x.n_spacer===defaults.nl));
+  assert.match(tools.chromatic.report(r,{...o,lambda:1000},()=>''),/Dimers 1 and 4 share the maximum/);
+});
+test('overlap threshold stays distinct from unity in the report, graph and CSV',()=>{
+  const minOverlap=.9999,r=run('chromatic',{minOverlap}),charts=[];
+  assert.deepEqual([r.lo,r.hi],[1536,1563]);
+  assert.ok(r.rows.every(x=>x.minimum_overlap===minOverlap&&x.reference_nm===1550&&x.in_band===(x.overlap>=minOverlap)));
+  const report=tools.chromatic.report(r,{...o,minOverlap},(...args)=>{charts.push(args);return '';});
+  assert.match(report,/99.99% threshold/);
+  close(charts[1][3][1].data[0][1],.01);
+  const exact=run('chromatic',{minOverlap:1});
+  assert.deepEqual([exact.lo,exact.hi],[1550,1550]);
+});
+test('field plots use the requested number of dimers and a shared spatial scale',()=>{
+  for(const task of ['materialPower','widthLaw'])for(const shown of [10,100]){
+    const r=run(task,{shown}),fields=[];
+    tools[task].report(r,o,(title,x,y,lines,stack)=>{if(stack)fields.push({line:lines[0],stack});return '';});
+    assert.equal(fields.length,2);
+    assert.deepEqual(fields[0].line.xDomain,fields[1].line.xDomain);
+    for(const {line,stack} of fields){
+      assert.equal(stack.filter(x=>x.kind==='film').length,2*shown);
+      assert.ok(line.data.at(-1)[0]<=line.xDomain[1]+1e-9);
+      assert.ok(line.data.every(([,y])=>Number.isFinite(y)&&Math.abs(y)<=1.00001));
+    }
+  }
 });
 test('optional finite check keeps the analytical comparison and exports the search and finite results',()=>{
   const r=run('sensitivity',{checkFinite:true,finiteN:40,draws:0});

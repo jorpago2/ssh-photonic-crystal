@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finite 2D waveguide | SSH photonic crystal</title><link rel="stylesheet" href="style.css?v=8"><link rel="stylesheet" href="finite2d.css?v=10"><link rel="icon" href="mark.svg"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Finite 2D waveguide | SSH photonic crystal</title><link rel="stylesheet" href="style.css?v=8"><link rel="stylesheet" href="finite2d.css?v=46"><link rel="icon" href="mark.svg"></head>
 <body><header><img src="mark.svg" width="31" height="31" alt=""><b>SSH photonic crystal</b><span class="by">Jorge Parra Gómez</span><div class="tools"><a id="back" href="index.html#view=finite">← Back to 1D</a></div></header>
 <main class="two-d"><div class="two-mobile"><button id="open2dParams" type="button">Edit parameters</button></div><div class="intro"><h1>Finite 2D waveguide</h1><details class="parameter-help"><summary>About the experimental solver</summary><p>The full-vector finite-difference solver finds modes near the specified effective index. Check the residuals and any warnings before interpreting the fields.</p></details></div>
 <div class="two-layout"><section id="twoParameters"><div class="two-parameter-heading"><h2>Parameters</h2><button id="reset2d" type="button">Reset</button></div><p class="hint">All lengths are in µm.</p><button id="solve2d">Solve modes</button><button id="cancel2d" disabled>Cancel</button><p id="status2d" role="status">Ready to solve.</p><div id="limits" class="notice"></div>
@@ -13,7 +13,7 @@
 <section class="two-comparison" aria-label="Waveguide and mode field">
   <div class="field-controls">
     <label>Localization
-      <select id="modeFilter"><option value="edge-localized">Edge-localized</option><option value="bulk-like">Bulk-like</option><option value="all">All modes</option></select>
+      <select id="modeFilter"><option value="all">All modes</option><option value="edge-localized">Edge-localized</option><option value="ambiguous">Ambiguous</option><option value="bulk-like">Bulk-like</option><option value="undetermined">Undetermined</option></select>
     </label>
     <label>Polarization
       <select id="polarizationFilter"><option value="all">TE and TM</option><option value="quasi-TE">Quasi-TE</option><option value="quasi-TM">Quasi-TM</option></select>
@@ -25,6 +25,7 @@
       <select id="component"><option value="Ex">Electric, x</option><option value="Ey">Electric, y</option><option value="Ez">Electric, z</option><option value="Hx">Magnetic, x</option><option value="Hy">Magnetic, y</option><option value="Hz">Magnetic, z</option></select>
     </label>
   </div>
+  <p id="localization2d" class="hint" hidden></p>
   <div class="two-maps">
     <div class="two-geometry">
       <h2>Finite cross-section</h2>
@@ -41,4 +42,4 @@
   </div>
 </section>
 <section class="two-mode-results"><h2>Calculated modes</h2><div id="results2d" class="hint">No calculation yet.</div><div id="warnings2d" class="notice"></div><details class="parameter-help"><summary>Interpreting the results</summary><p id="solvedMesh" hidden></p><p>A small residual indicates that a mode satisfies the discretized equations. The mesh spacing and boundary position can still affect the result. Since modes can change order when the mesh changes, compare their field profiles to track the same mode.</p></details></section>
-</div></div><footer>Calculated with the <a href="https://github.com/jorpago2/waveguide-mode-solver">full-vector waveguide mode solver</a>.</footer></main><script type="module" src="finite2d.js?v=20"></script></body></html>
+</div></div><footer>Calculated with the <a href="https://github.com/jorpago2/waveguide-mode-solver">full-vector waveguide mode solver</a>.</footer></main><script type="module" src="finite2d.js?v=46"></script></body></html>

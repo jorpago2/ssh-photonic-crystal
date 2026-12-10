@@ -1,11 +1,12 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
 import {axes} from './diagram.js?v=1';
-import {classifyLocalization} from './finite2d-classify.js?v=1';
+import {classifyLocalization} from './finite2d-classify.js?v=46';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 const $=id=>document.getElementById(id);
 let worker=null, solved=null, result=null;
 const materialColors={film:'#2e608d',spacer:'#b5d3e6',cladding:'#e8e2f2'};
 function emptyField(message){
+ $('localization2d').hidden=true;
  $('mode2d').replaceChildren(new Option('No mode selected',''));
  $('mode2d').disabled=true;
  $('map2d').className='map-placeholder';
@@ -37,7 +38,7 @@ export function setSource(hash, resetExtras=false){
  $('oneDReference').textContent=edges.length
   ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>fmt(m.x/one.f)+' ('+m.parity+')').join(', ')+'. The 2D search starts near the selected 1D index. The resulting mode can have a different field profile.'
   : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
- if(resetExtras){for(const [id,value] of Object.entries({height:.8,padding:1,dz:.02,dx:.02,count:2}))$(id).value=value;$('component').value='Ex';$('modeFilter').value='edge-localized';$('polarizationFilter').value='all';}
+ if(resetExtras){for(const [id,value] of Object.entries({height:.8,padding:1,dz:.02,dx:.02,count:2}))$(id).value=value;$('component').value='Ex';$('modeFilter').value='all';$('polarizationFilter').value='all';}
  if(worker){worker.terminate();worker=null;}
  solved=null;result=null;$('solvedMesh').hidden=true;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').className='';$('status2d').textContent='Ready to solve.';
  $('results2d').textContent='No calculation yet.';$('warnings2d').textContent='';emptyField('Run the solver to display the mode field.');
@@ -114,6 +115,11 @@ function show(){if(!result?.modes.length || $('mode2d').value==='')return;const 
  for(const r of f.config.polygonRegions){const a=r.vertices[0],b=r.vertices[2];svg.append(el('rect',{x:(a.xUm+f.w/2)*f.s,y:(f.h/2-b.yUm)*f.s,width:(b.xUm-a.xUm)*f.s,height:(b.yUm-a.yUm)*f.s,fill:'none',stroke:'#273e51','stroke-width':.8}));}
  svg.setAttribute('aria-label','Normalized real '+c+' field for mode '+(Number($('mode2d').value)+1));
  $('map2d').className='';$('map2d').replaceChildren(svg);
+ const loc=m.localization,caption=$('localization2d');
+ caption.hidden=false;
+ const name=document.createElement('strong');
+ name.textContent=loc.kind[0].toUpperCase()+loc.kind.slice(1)+'. ';
+ caption.replaceChildren(name,loc.reason);
  for(const row of $('results2d').querySelectorAll('[data-mode-index]')){
    row.classList.toggle('selected',row.dataset.modeIndex===$('mode2d').value);
  }
@@ -129,9 +135,19 @@ function updateModeOptions(){
   if(!matches)continue;
   const opt=document.createElement('option');opt.value=i;opt.textContent=`${i+1} (effective index ${fmt(m.neff)})`;$('mode2d').append(opt);
  }
- if(Array.from($('mode2d').options).some(o=>o.value===previous))$('mode2d').value=previous;
+ const options=Array.from($('mode2d').options);
+ if(options.some(o=>o.value===previous))$('mode2d').value=previous;
+ else if(options.length){
+   // Start with an edge candidate when possible. Keep the original mode numbers.
+   const score=opt=>{
+     const loc=modes[Number(opt.value)].localization;
+     return (loc.kind==='edge-localized'?2:0)+(loc.fraction??-1);
+   };
+   $('mode2d').value=options.reduce((a,b)=>score(b)>score(a)?b:a).value;
+ }
  const count=$('mode2d').options.length, summary=$('filterSummary');
- if(summary)summary.textContent=`Showing ${count} of ${modes.length} calculated modes.`;
+ if(summary)summary.textContent=`Showing ${count} of ${modes.length} calculated modes.`+
+   (modes.some(m=>m.localization.kind==='edge-localized')?'':' None of the calculated modes meets the edge-localization criteria.');
  $('mode2d').disabled=!$('mode2d').options.length;
  if($('mode2d').disabled){emptyField('No modes match both filters. Change the filters or request more modes.');return;}
  show();
@@ -140,14 +156,32 @@ function showResults(){
  $('solvedMesh').textContent=`The ${result.backend} solver used a ${result.nx} × ${result.ny} mesh with Δz = ${fmt(result.dxUm)} µm and Δx = ${fmt(result.dyUm)} µm.`;
  $('solvedMesh').hidden=false;
  const modes=result.modes,width=solved.n*(solved.d1+2*solved.d2+solved.d3);
- for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height);
- const table=document.createElement('table'),head=document.createElement('tr');
- for(const t of ['Mode','Effective index','Polarization','Localization','Edge / center','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
- modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';tr.dataset.modeIndex=i;for(const value of [i+1,fmt(m.neff),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
+ for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height,solved.n);
+ const table=document.createElement('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+ const labels=['Mode','Effective index','Polarization','Localization','Outer quarters','Peak cell','Residual'];
+ for(const label of labels){
+   const th=document.createElement('th');
+   th.scope='col';th.textContent=label;head.append(th);
+ }
+ modes.forEach((m,i)=>{
+   const tr=body.insertRow(),{kind,fraction,peaks}=m.localization;
+   tr.dataset.modeIndex=i;
+   const peak=peaks.length===solved.n&&solved.n>1?'All':peaks.join(', ')||'—';
+   const share=fraction==null?'—':fmt(100*fraction)+'%';
+   [i+1,fmt(m.neff),m.polarization,kind,share,peak,m.residual.toExponential(2)].forEach((value,k)=>{
+     const td=tr.insertCell();td.dataset.label=labels[k];td.textContent=value;
+   });
+ });
  const scroller=document.createElement('div');scroller.className='table-scroll';scroller.append(table);$('results2d').replaceChildren(scroller);
  const summary=document.createElement('p');summary.id='filterSummary';summary.className='hint';$('results2d').append(summary);
- const note=document.createElement('p');
- note.textContent='The edge-to-center ratio compares the mean |E|² in the two outer quarters of the stack with the mean in the central half, over the waveguide height. A ratio above 1 indicates an edge-localized profile. A ratio of 1 or less indicates a bulk-like profile. This comparison alone cannot establish a bandgap or a topological origin.';
+ const note=document.createElement('div');
+ note.innerHTML=`<p>We integrate |E|² over the rectangular stack, using all three complex electric field components. The outer quarters together occupy half the stack width. Their percentage measures field concentration within the stack. It is independent of the component displayed on the map. We number the cells from left to right and report where the cell integral is largest.</p>
+   <p>To follow the envelope towards the centre, we average the integrals of cells at equal distances from the nearest end. For odd N, we use the central cell on its own.</p>
+   <ul><li><b>Edge-localized.</b> Only end cells attain the maximum, the mean profile never rises inwards and the outer quarters contain at least two thirds of the integrated intensity.</li>
+   <li><b>Bulk-like.</b> The outer quarters contain at most half the intensity and the peak is not restricted to the end cells.</li>
+   <li><b>Ambiguous.</b> The tests disagree or fewer than five cells are available to assess the decay.</li>
+   <li><b>Undetermined.</b> The field or the unit cells could not be resolved.</li></ul>
+   <p>These thresholds are practical choices for comparing field profiles. Establishing a bandgap or a topological origin requires a separate analysis of the periodic structure and its termination.</p>`;
  const pol=document.createElement('p');
  pol.innerHTML='The polarization labels are approximate. In the coordinates shown here, the dominant electric field component is E<sub>z</sub> for quasi-TE modes and E<sub>x</sub> for quasi-TM modes.';
  const info=document.createElement('details');info.className='parameter-help';const label=document.createElement('summary');label.textContent='How modes are classified';info.append(label,note,pol);$('results2d').append(info);

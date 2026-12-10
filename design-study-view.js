@@ -4,11 +4,33 @@ import {$,value,fmt} from './design-toolkit.js?v=34';
 import {setParameter} from './parameter-input.js?v=2';
 import {axes} from './diagram.js?v=1';
 
+export function studyTransfer(task,source){
+  const model=task==='ordering'
+    ? 'We choose a new spacer sequence and cell count, then solve the finite mode pair near the first dimer resonance.'
+    : 'We calculate the first dimer resonance for a semi-infinite waveguide.';
+  const cladding=task==='coatSlope'
+    ? 'The exterior index starts at the saved value and can be edited independently.'
+    : source.p.nc!==source.p.nl
+      ? 'The first step lets you match the cladding to the spacer, as required by the model.'
+      : 'The cladding follows the spacer index.';
+  return 'We reuse the unit cell, polarization and wavelength. '+model+' The saved finite mode is retained only in the original design. '+cladding;
+}
+
+export function studyCladdingIssue(task,p){
+  if(task==='coatSlope')return Math.abs(p.nc-p.nl)<1e-10
+    ? 'The cladding already matches the spacer at this wavelength. To design a coating, enter a different cladding index or load the 1550 nm example.'
+    : '';
+  return p.linked?'':'Select “Match cladding to spacer” to use the first dimer resonance. This changes only the current calculation.';
+}
+
 export function setupStudy(task,loadExample){
   const coated=task==='coatSlope';
-  $('labLinked').checked=!coated;
-  $('labLinked').disabled=true;
-  if(coated&&value('labNc')===value('labNl'))setParameter($('labNc'),1);
+  const matched=value('labNc')===value('labNl');
+  $('labLinked').checked=!coated&&matched;
+  $('labLinked').disabled=coated||matched;
+  $('labNc').readOnly=!coated;
+  $('labLinked').closest('label').insertAdjacentHTML('afterend','<p id="studyCladding" class="hint" role="status"></p>');
+  $(coated?'labNc':'labLinked').setAttribute('aria-describedby','studyCladding');
   $('labLambda').closest('[data-part]').insertAdjacentHTML('beforebegin',`<div class="study-example">
     <button id="loadExample" type="button">Load 1550 nm example</button>
     <p class="hint">Resets this tool to a Si₃N₄ / SiO₂ example with dispersive indices and H<sub>x</sub> as the scalar field (TE in this explorer).</p>
@@ -17,7 +39,7 @@ export function setupStudy(task,loadExample){
   $('loadExample').onclick=loadExample;
 }
 
-export function syncMaterials(task){
+export function syncMaterials(task,original){
   const model=$('studyMaterial').value,dispersive=model==='nitride';
   $('labNl').readOnly=$('labNh').readOnly=dispersive;
   let note=dispersive?'The film and spacer indices follow the Luke and Malitson fits. Values below are evaluated at the operating wavelength.':'The film and spacer indices stay fixed when the wavelength changes.';
@@ -30,6 +52,17 @@ export function syncMaterials(task){
     }catch(e){note=e.message;}
   }
   $('materialNote').textContent=note;
+  const linked=$('labLinked').checked,nl=value('labNl');
+  // Unchecking the match restores the original exterior, even after an edit
+  // to the spacer or after reopening a saved calculation.
+  if(task!=='coatSlope'&&!linked)setParameter($('labNc'),original.nc);
+  const nc=linked?nl:value('labNc');
+  const issue=studyCladdingIssue(task,{linked,nc,nl});
+  const message=issue||(linked&&Number.isFinite(nc)&&nc!==original.nc
+    ? `The cladding now follows the spacer index (${fmt(nc)}). Its change from the original cladding is ${fmt(nc-original.nc)}. The starting waveguide is unchanged.`
+    : '');
+  $('studyCladding').textContent=message;
+  $('studyCladding').hidden=!message;
 }
 
 export function studyPreview(task,p,step){

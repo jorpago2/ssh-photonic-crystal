@@ -34,20 +34,29 @@ export function distribution(root,prefix,tail=root.p.d1){
   const {p,gamma:g}=root;
   if(!(tail>0&&tail<p.d3)||prefix.some(d=>!(d>0&&Number.isFinite(d))))
     throw Error('All spacers must be positive and the final repeating spacer must be thinner than d₃.');
-  const log=[0];
-  for(const d of prefix)log.push(log.at(-1)+2*g*(d-p.d3));
-  const peak=Math.max(...log),v=log.map(x=>Math.exp(x-peak)),r=Math.exp(2*g*(tail-p.d3));
-  if(!(r<1))throw Error('The periodic tail is too close to the localization threshold.');
-  const Z=sum(v.slice(0,-1))+v.at(-1)/(1-r),w=v.map(x=>x/Z);
-  const count=1/(sum(w.slice(0,-1).map(x=>x*x))+w.at(-1)**2/(1-r*r));
-  return {w,r,count,peak:log.indexOf(peak)+1,prefix,tail};
+  // Compare accumulated lengths before multiplying by gamma. An exact tie
+  // between two entrances must not change as we sweep the wavelength.
+  const lengths=[0];
+  for(const d of prefix)lengths.push(lengths.at(-1)+(d-p.d3));
+  const top=Math.max(...lengths),tol=8*Number.EPSILON*(sum(prefix)+prefix.length*p.d3);
+  const peaks=lengths.flatMap((x,i)=>top-x<=tol?[i+1]:[]);
+  const v=lengths.map(x=>Math.exp(2*g*(x-top))),logR=2*g*(tail-p.d3),r=Math.exp(logR);
+  const Z=sum(v.slice(0,-1))+v.at(-1)/(-Math.expm1(logR)),w=v.map(x=>x/Z);
+  const count=1/(sum(w.slice(0,-1).map(x=>x*x))+w.at(-1)**2/(-Math.expm1(2*logR)));
+  return {w,r,logR,count,peak:peaks[0],peaks,prefix,tail};
 }
 export function intensity(s,i){
   return i<s.w.length?s.w[i]:s.w.at(-1)*s.r**(i-s.w.length+1);
 }
 export function sameWidth(root,count){
-  const d=root.p.d3+Math.log((count-1)/(count+1))/(2*root.gamma);
-  return d>0&&d<root.p.d3?d:null;
+  return tailForWidth(root,count,0);
+}
+export function sampledEnvelope(s,shown){
+  const peak=Math.max(...s.w);
+  return Array.from({length:shown},(_,i)=>{
+    const w=intensity(s,i);
+    return {m:i+1,envelope:Math.sqrt(w/peak),w};
+  });
 }
 
 // In low-index layers the entrance state is a single exponential. The spacer
@@ -83,16 +92,33 @@ export function spectrum(o,l=o.lambda){
   const roots=offsets.map(i=>resonance(o,l+i*step(l)));
   return {l,roots,S:roots.map(filmSlope),D:curvature(l,roots.map(x=>x.neff))};
 }
+// Beyond the prefix each wavelength contributes a geometric sequence rᵢ^k.
+// Their Gram matrix is Gᵢⱼ = 1/(1-rᵢrⱼ). Projecting out sequence t leaves
+// Gᵢⱼ multiplied by fᵢ fⱼ, with fᵢ=(rᵢ-rₜ)/(1-rᵢrₜ). Repeating this gives
+// the infinite squared norm as five squares. This avoids both truncation
+// near delocalization and cancellation in the expanded quadratic form.
+function tailNorm(l,S,states){
+  const rates=states.map(s=>s.logR);
+  let a=states.map((s,i)=>S[i]*s.w.at(-1)),norm=0;
+  for(const t of rates){
+    const b=a.map((v,i)=>v/(-Math.expm1(rates[i]+t)));
+    norm+=(-Math.expm1(2*t))*curvature(l,b)**2;
+    a=b.map((v,i)=>{
+      const x=rates[i];
+      const delta=x>t?-Math.exp(x)*Math.expm1(t-x):Math.exp(t)*Math.expm1(x-t);
+      return v*delta;
+    });
+  }
+  return norm;
+}
 export function response(spec,prefix,tail,sigma=1,common=0,shown=36){
   const {l,roots,S}=spec,states=roots.map(r=>distribution(r,prefix,tail)),s=states[2];
-  const count=Math.max(shown,prefix.length+Math.ceil(-38/Math.log(Math.max(...states.map(x=>x.r)))));
-  if(count>200000)throw Error('The decay length is too large to resolve the sensitivity. Reduce the tail spacing.');
-  let normD=0;
-  const samples=[];
-  for(let i=0;i<count;i++){
-    const w=intensity(s,i),dn=S[2]*w,dD=curvature(l,states.map((x,j)=>S[j]*intensity(x,i)));
-    normD+=dD*dD;
-    if(i<shown)samples.push({m:i+1,envelope:Math.sqrt(w/Math.max(...s.w)),w,dn,dD});
+  let normD=tailNorm(l,S,states);
+  const samples=sampledEnvelope(s,shown);
+  for(let i=0;i<Math.max(prefix.length,shown);i++){
+    const dD=curvature(l,states.map((x,j)=>S[j]*intensity(x,i)));
+    if(i<prefix.length)normD+=dD*dD;
+    if(i<shown)Object.assign(samples[i],{dn:S[2]*samples[i].w,dD});
   }
   const rms=(v,shared)=>sigma*Math.sqrt((1-common)*v+common*shared**2);
   return {...s,samples,sigmaN:rms(S[2]**2/s.count,S[2]),sigmaD:rms(normD,curvature(l,S))};
@@ -102,21 +128,36 @@ export function response(spec,prefix,tail,sigma=1,common=0,shown=36){
 // M equal spacers yield M+1 equal-amplitude dimers. With x=r/(1-r),
 // Npart=(M+1+x)^2/(M+1+x^2/(1+2x)).
 export function tailForWidth(root,count,m){
-  if(count<=m+1)return null;
-  let lo=0,hi=root.p.d3;
-  const prefix=Array(m).fill(hi);
-  for(let j=0;j<52;j++){
+  let lo=10,hi=Math.min(800,root.p.d3);
+  if(hi<=lo)return null;
+  const prefix=Array(m).fill(root.p.d3);
+  const width=d=>distribution(root,prefix,d).count;
+  // Include both fabrication limits. The upper endpoint is open only at
+  // d₃, where an infinite periodic tail is no longer normalizable.
+  const tol=32*Number.EPSILON*count,min=width(lo);
+  if(Math.abs(count-min)<=tol)return lo;
+  if(count<min)return null;
+  if(hi<root.p.d3){
+    const max=width(hi);
+    if(Math.abs(count-max)<=tol)return hi;
+    if(count>max)return null;
+  }
+  for(let j=0;j<64;j++){
     const mid=(lo+hi)/2;
-    if(distribution(root,prefix,mid).count<count)lo=mid;
+    if(mid===lo||mid===hi)break;
+    const n=width(mid);
+    if(n===count)return mid;
+    if(n<count)lo=mid;
     else hi=mid;
   }
-  return lo>=10&&lo<=800&&Math.abs(distribution(root,prefix,lo).count-count)<1e-7*count?lo:null;
+  const best=hi<root.p.d3&&Math.abs(width(hi)-count)<Math.abs(width(lo)-count)?hi:lo;
+  return Math.abs(width(best)-count)<1e-7*count?best:null;
 }
 
 export function envelopeOverlap(a,b){
   const n=Math.max(a.w.length,b.w.length);
   let inner=0;
   for(let i=0;i<n;i++)inner+=Math.sqrt(intensity(a,i)*intensity(b,i));
-  inner+=Math.sqrt(intensity(a,n)*intensity(b,n))/(1-Math.sqrt(a.r*b.r));
+  inner+=Math.sqrt(intensity(a,n)*intensity(b,n))/(-Math.expm1((a.logR+b.logR)/2));
   return Math.min(1,inner**2);
 }

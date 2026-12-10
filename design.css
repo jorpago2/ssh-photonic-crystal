@@ -433,9 +433,15 @@ body.dark #designStatus.problem { color: #ffc480; }
   .wide-comparison td::before { content: attr(data-column); color: var(--muted); text-align: left; }
 }
 
-.tool-filter { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); padding-bottom:14px; }
-.tool-filter button { background:var(--paper); color:var(--fg); padding:7px 11px; font-size:14px; }
-.tool-filter button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--accent) 9%,var(--paper)); font-weight:600; }
+.tool-filter {
+  display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 20px;
+  padding-bottom:16px; border-bottom:1px solid var(--line);
+}
+.tool-filter label { display:grid; gap:5px; font-size:14px; font-weight:600; min-width:0; }
+.tool-filter select { width:100%; min-width:0; padding:8px 30px 8px 10px; font-size:15px; font-weight:400; }
+.filter-summary { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; min-height:38px; font-size:14px; }
+.filter-summary button:disabled { color:var(--muted); cursor:default; opacity:.72; }
+#filterCount { color:var(--muted); }
 
 #designInputs .design-tool > * { min-width:0; }
 .design-results .formula { max-width:100%; overflow-x:auto; }
@@ -443,8 +449,9 @@ body.dark #designStatus.problem { color: #ffc480; }
 #continuePanel:has(#variantPicker:not([hidden])) { flex-wrap:wrap; }
 #continuePanel:has(#variantPicker:not([hidden])) > div { flex-basis:100%; }
 @media (max-width:620px) {
-  .tool-filter { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .tool-filter button { text-align:left; font-size:13px; }
+  .tool-filter { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding-bottom:8px; }
+  .tool-filter select { font-size:16px; }
+  .filter-summary { justify-content:space-between; min-height:32px; }
   #stageFields .design-tool:not([data-part]) > label:has(select) { grid-column:1 / -1; }
 }
 

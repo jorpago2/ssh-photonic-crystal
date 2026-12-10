@@ -1,12 +1,12 @@
 import {topology,bulkOnly} from './design-topology.js?v=43';
 import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=45';
-import {preliminaryReport} from './design-preliminary.js?v=45';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=46';
+import {preliminaryReport} from './design-preliminary.js?v=46';
 import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=45';
+import {mountSteps} from './design-steps.js?v=46';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -19,17 +19,17 @@ import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
 import {goalGraphic} from './design-icons.js?v=45';
-import {startingMethod,startLabels} from './design-start.js?v=45';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=45';
+import {startingMethod,startLabels,matchesMethod} from './design-start.js?v=46';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=46';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=45';
+import {tools} from './design-tools.js?v=46';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
-import {studies} from './design-studies.js?v=45';
+import {studies} from './design-studies.js?v=46';
 import {example,atWavelength} from './design-materials.js?v=45';
-import {setupStudy,syncMaterials,studyPreview} from './design-study-view.js?v=45';
+import {setupStudy,syncMaterials,studyPreview,studyTransfer,studyCladdingIssue} from './design-study-view.js?v=46';
 import {reading} from './design-reading.js?v=45';
 const standalone={...topology,...studies};
 Object.assign(goals,tools);
@@ -107,7 +107,7 @@ function updatePlot(node,title,xlabel,ylabel,series,stack){
 function chartSvg({title,xlabel,ylabel,series,stack,marker},W,pairedHeight){
  const pts=series.flatMap(s=>s.data.filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)));
  if(!pts.length)return '<p>No data to plot.</p>';
- let xmin=Math.min(...pts.map(p=>p[0])),xmax=Math.max(...pts.map(p=>p[0]));
+ let [xmin,xmax]=series[0].xDomain??[Math.min(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[0]))];
  let ymin=Math.min(...pts.map(p=>p[1])),ymax=Math.max(...pts.map(p=>p[1]));
  if(xmin===xmax){xmin-=.5;xmax+=.5;}
  if(ymin===ymax){ymin-=.5;ymax+=.5;}
@@ -313,6 +313,31 @@ function describeStart(){
  showStart(note.querySelector('[data-start]'),kind);
  $('startDetail').textContent=detail;
 }
+function filterObjectives(){
+ const category=$('objectiveGroup').value,method=$('objectiveMethod').value;
+ let count=0,available=0;
+ for(const group of $('goalPicker').querySelectorAll('[data-group]')){
+  const inGroup=category==='all'||category===group.dataset.group;
+  const before=count;
+  for(const card of group.querySelectorAll('[data-goal]')){
+   card.hidden=!inGroup||!matchesMethod(card.querySelector('[data-start]').dataset.start,method);
+   if(!card.hidden){count++;if(!card.disabled)available++;}
+  }
+  group.hidden=count===before;
+ }
+ $('filterCount').textContent=count===0?'No tools match both filters.':
+   count+(count===1?' tool':' tools')+(available===count?'':' ('+available+' available for this waveguide)');
+ $('clearFilters').disabled=category==='all'&&method==='all';
+}
+function saveFilters(){
+ const url=new URL(location.href);
+ for(const [key,value] of [['group',$('objectiveGroup').value],['method',$('objectiveMethod').value]]){
+  if(value==='all')url.searchParams.delete(key);
+  else url.searchParams.set(key,value);
+ }
+ url.searchParams.delete('tool');
+ history.replaceState(null,'',url);
+}
 function updatePicker(){
  updateSpectra();
  updatePredictions();
@@ -328,6 +353,7 @@ function updatePicker(){
   showStart(button.querySelector('[data-start]'),kind);
   button.title=button.disabled?'This tool cannot retain the saved layer sequence. Choose the original waveguide or another compatible design.':'';
  }
+ filterObjectives();
 }
 function saveDesign(o,result){
  if(!state.saved){
@@ -357,13 +383,17 @@ function saveDesign(o,result){
  const suggested={optimize:'inverse',inverse:'disorder',apodization:'dispersion',interface:'disorder',dispersion:'disorder',cutoff:'disorder',disorder:'dispersion'};
  const next=source.n===1&&o.task==='optimize'?'dispersion':tools[o.task]?.next||suggested[o.task];
  select.value=compatible(source,next)&&goals[next]?next:'dispersion';
- $('continueInfo').textContent=o.task==='disorder'
+ const continuation=o.task==='disorder'
    ? 'Continue with the unperturbed waveguide and its selected mode.'
    : o.task==='bandwidth'&&source.spectral.band
      ? 'The next tool keeps the geometry. Envelope design can recheck the dispersion tolerance '+targetRange(source.spectral)+'.'
    : ['inverse','apodization'].includes(o.task)
      ? 'The next tool uses the new spacers. In a finite waveguide, changing them can shift the dispersion. You can check it with Calculate mode dispersion.'
      : 'The next tool starts from this layer sequence and the selected mode at the operating wavelength.';
+ select.onchange=()=>{
+   $('continueInfo').textContent=studies[select.value]?studyTransfer(select.value,source):continuation;
+ };
+ select.onchange();
  $('continueDesign').onclick=()=>chooseGoal(select.value,source);
  updatePicker();
 }
@@ -479,7 +509,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=45',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=46',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -697,7 +727,7 @@ function toolDefaults(tool){
 }
 function stage(){return state.steps?.[state.step-1];}
 function previewStructure(defaults=false) {
-  if(studies[state.task])syncMaterials(state.task);
+  if(studies[state.task])syncMaterials(state.task,state.source.p);
   syncCladding();
   if(state.task==='cutoffDesign')describeStart();
   const guide=readGuide(state.base);
@@ -1201,6 +1231,7 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original,first=
   }
   $('sourceBanner').hidden=!source.mode;
   $('sourceBanner').textContent=source.mode?`Starting from ${sourceLabel(source)}. ${sourceDescription(source)}`:'';
+  if(source.mode&&studies[task])$('sourceBanner').textContent=`${sourceLabel(source)}. ${studyTransfer(task,source)}`;
   state.steps=mountSteps(task,state.matched?spectralRoute(task):state.staged?firstModel[task]:undefined);
   configureTopology(task);
   if(studies[task])setupStudy(task,()=>{
@@ -1337,6 +1368,7 @@ function goTo(step,options=null) {
   if (!step) {
     chartObserver.disconnect();
     updatePicker();
+    saveFilters();
     focusHeading('goalTitle');
     return;
   }
@@ -1490,6 +1522,13 @@ function nextStep() {
   if(current.kind==='settings'){
     const {p,n}=designGuide();
     if(current.parts.includes('materials')){
+      if(studies[state.task]){
+        const issue=studyCladdingIssue(state.task,p);
+        if(issue){
+          $(state.task==='coatSlope'?'labNc':'labLinked').focus();
+          return;
+        }
+      }
       if(!(p.nh>Math.max(state.staged&&['interface','topoInterface'].includes(state.task)?p.nl:p.nc,p.nl)))return status('The film index must exceed both the spacer and cladding indices.',true);
       if(['inverse','profile','algebraic','family'].includes(state.task)&&Math.abs(p.nc-p.nl)>1e-8)
         return status('Match the cladding and spacer indices for this design.',true);
@@ -1519,7 +1558,7 @@ export function mountDesign(source,initialTool) {
   $('designView').innerHTML=`<main class="design-view">
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
-      <p class="design-lead">Choose a design objective. The label on each tool tells you how we obtain the initial design. Analytical models can still require numerical root finding or refinement.</p>
+      <p class="design-lead">Choose what you want to design and how to start. An analytical starting point can still require numerical root finding or refinement.</p>
       ${reading}
       <section id="savedPredictions" hidden>
         <h2>Saved predictions</h2>
@@ -1548,11 +1587,21 @@ export function mountDesign(source,initialTool) {
         <label>Starting waveguide<select id="designSource"></select></label>
         <div><p id="sourceInfo"></p><p class="hint">Previous designs are available while this page stays open.</p></div>
       </div>
-      <nav class="tool-filter" aria-label="Filter design objectives">
-        <button type="button" data-category="all" aria-pressed="true">All tools</button>
-        ${groups.map((g,i)=>`<button type="button" data-category="${i}" aria-pressed="false">${g.title}</button>`).join('')}
-      </nav>
-      ${groups.map((group,i)=>`<div class="goal-group" data-group="${i}">
+      <div class="tool-filter" role="group" aria-label="Filter design tools">
+        <label>Design objective<select id="objectiveGroup">
+          <option value="all">All objectives</option>
+          ${groups.map(g=>`<option value="${g.id}">${g.title}</option>`).join('')}
+        </select></label>
+        <label>Starting method<select id="objectiveMethod">
+          <option value="all">All methods</option>
+          <option value="analytical">Analytical start available</option>
+          <option value="numerical">Numerical start available</option>
+          <option value="either">Both options available</option>
+        </select></label>
+        <div class="filter-summary"><span id="filterCount" role="status"></span>
+          <button type="button" class="link" id="clearFilters">Clear filters</button></div>
+      </div>
+      ${groups.map(group=>`<div class="goal-group" data-group="${group.id}">
         <h2>${group.title}</h2>
         ${group.description?`<p class="goal-intro">${group.description}</p>`:''}
         <div class="goal-grid">${group.tools.map(id=>`
@@ -1639,14 +1688,18 @@ export function mountDesign(source,initialTool) {
     </div>
   </main>`;
   bindFitControls();
-  const picker=$('goalPicker');
-  for(const tab of picker.querySelectorAll('[data-category]'))tab.onclick=()=>{
-    for(const other of picker.querySelectorAll('[data-category]'))other.setAttribute('aria-pressed',String(other===tab));
-    for(const group of picker.querySelectorAll('[data-group]'))group.hidden=tab.dataset.category!=='all'&&tab.dataset.category!==group.dataset.group;
+  const query=new URLSearchParams(location.search),category=query.get('group');
+  // Links to the former analytical category now select the starting method.
+  const method=query.get('method')??(category==='analytical'?'analytical':'all');
+  if(groups.some(g=>g.id===category))$('objectiveGroup').value=category;
+  if(Object.hasOwn(startLabels,method))$('objectiveMethod').value=method;
+  const changeFilters=()=>{filterObjectives();saveFilters();};
+  $('objectiveGroup').onchange=$('objectiveMethod').onchange=changeFilters;
+  $('clearFilters').onclick=()=>{
+    $('objectiveGroup').value=$('objectiveMethod').value='all';
+    changeFilters();
+    $('objectiveGroup').focus();
   };
-  const category=new URLSearchParams(window.location.search).get('group');
-  const group=groups.findIndex(g=>g.id===category);
-  if(group>=0)picker.querySelector(`[data-category="${group}"]`).click();
   $('designSource').onchange=()=>{state.sourceId=Number($('designSource').value);updatePicker();};
   updatePicker();
   $('goalPicker').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>chooseGoal(b.dataset.goal));

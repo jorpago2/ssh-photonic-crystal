@@ -1,4 +1,4 @@
-import {spectralTasks} from './design-model-routes.js?v=45';
+import {spectralTasks} from './design-model-routes.js?v=46';
 
 // Classify the first prediction. Numerical root finding and later refinement
 // do not change whether a reduced analytical relation supplied that prediction.
@@ -44,6 +44,11 @@ export const startLabels={
   numerical:'Numerical start',
   either:'Analytical or numerical'
 };
+
+// A tool offering both routes belongs in either inclusive method filter.
+export function matchesMethod(kind,filter){
+  return filter==='all'||kind===filter||kind==='either'&&['analytical','numerical'].includes(filter);
+}
 
 // With no selected route, describe the options available on the objective card.
 export function startingMethod(task,{custom=false,single,limit,matchedCladding}={}){

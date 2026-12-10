@@ -49,7 +49,7 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 .two-d .map-placeholder+.field-key{visibility:hidden}
 .two-mode-results h2{margin-bottom:10px}
 .two-d .table-scroll{max-width:100%;overflow-x:auto}
-.two-d .table-scroll table{width:100%;min-width:560px}
+.two-d .table-scroll table{width:100%;font-variant-numeric:tabular-nums}
 .two-d tr.selected{background:var(--soft);color:var(--fg)}
 .two-d .two-mode-results .parameter-help{margin-bottom:0}
 .two-d #warnings2d:not(:empty){margin-top:12px}
@@ -82,4 +82,22 @@ body.dark .two-d :is(.notice,.stale){color:#ffc480}
 @media(max-width:400px){
   .two-d .field-controls label:has(#mode2d){grid-column:span 2}
   .two-d .field-controls label:has(#component){grid-column:span 2}
+}
+.two-mode-results{container-type:inline-size}
+.two-d .table-scroll td:nth-child(6){max-width:12em;white-space:normal;overflow-wrap:anywhere}
+.two-d #localization2d{margin:0 0 15px}
+.two-d #localization2d strong{color:var(--fg)}
+@container (max-width: 760px){
+  .two-d .table-scroll :is(table,tbody){display:block}
+  .two-d .table-scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .two-d .table-scroll tbody tr:not([hidden]){
+    display:block;margin-bottom:10px;padding:5px 12px;border:1px solid var(--line);border-radius:4px;
+  }
+  .two-d .table-scroll tbody tr.selected{border-color:var(--accent)}
+  .two-d .table-scroll tbody tr td{
+    display:grid;grid-template-columns:1fr minmax(0,1.15fr);gap:8px;
+    max-width:none;white-space:normal;overflow-wrap:anywhere;text-align:right;padding:5px 0;border:none;
+  }
+  .two-d .table-scroll td::before{content:attr(data-label);color:var(--muted);text-align:left}
+  .two-d .table-scroll td:first-child{font-weight:600;border-bottom:1px solid var(--line);margin-bottom:4px}
 }

@@ -7,6 +7,6 @@ import {tools as family} from './design-family.js?v=37';
 
 import {topology} from './design-topology.js?v=43';
 
-import {studies} from './design-studies.js?v=45';
+import {studies} from './design-studies.js?v=46';
 
 export const tools={...studies,...topology,...spectrum,...profiles,...edges,...boundary,...tolerance,...family};

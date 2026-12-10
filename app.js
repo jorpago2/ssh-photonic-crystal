@@ -78,14 +78,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=20");
+      const response = await fetch("finite2d.html?panel=46");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=20");
+      twoDModule = await import("./finite2d.js?v=46");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -107,7 +107,7 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=45");
+    if (!designModule) designModule = await import("./design.js?v=46");
     const source = {p: {...p}, n: cells, lambda: wave()};
     const initialTool = !$("designView").childElementCount && initialDesignSource ? new URLSearchParams(location.search).get("tool") : null;
     designModule.mountDesign(source,initialTool);
@@ -1064,12 +1064,12 @@ function finiteView() {
   $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Blue markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
     '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
     "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
-  $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
+  $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map(v=>[v===m?`<strong>${v.number} (selected)</strong>`:v.number,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
   const m=modeData[pick], name=p.pol==="TE"?"H_x":"E_x", L=period(p), a=p.d1/(2*L),b=p.d2/L;
   $("fieldTitle").textContent="Edge mode";
-  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' ('+v.parity+'), effective index '+fmt(v.x/p.f)+'</option>').join("");
+  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+v.number+' ('+v.parity+'), effective index '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
   field=m?finiteProfile(p,p.f,cells,m):[];
   if (!m) {
@@ -1090,7 +1090,7 @@ function drawFiniteField() {
   });
   const closePair = modeData.some(v => v !== m && Math.abs(v.x - m.x) / p.f < 0.001);
   $("fieldText").textContent =
-    "The blue lines mark the two interfaces with the cladding. The field is " + m.parity + " about the centre of the waveguide (z = 0)." +
+    "Mode numbers refer to the full guided spectrum in the table. The blue lines mark the two cladding interfaces. The field is " + m.parity + " about the centre of the waveguide (z = 0)." +
     (closePair ? " Two modes can have the same rounded index. Very small splittings may be below the numerical resolution." : "");
 
 }
@@ -1099,7 +1099,7 @@ function render() {
   $("additionalTitle").textContent = isEdge() ? "Field matching at the interface" : isFiniteGuide() ? "Field matching" : "Bloch bands at the selected frequency";
   sp = spectrum(p, p.f);
   ms = edges(p, p.f, sp);
-  finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map(m=>classifyFiniteMode(p,p.f,cells,m,sp)) : [];
+  finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map((m,i)=>({...classifyFiniteMode(p,p.f,cells,m,sp),number:i+1})) : [];
   modeData = isFiniteGuide() ? finiteAll.filter(m=>m.kind==="edge-localized") : isEdge()
     ? ms
     : sp.bands.flatMap((b, i) =>
@@ -1156,7 +1156,7 @@ $("csv").onclick = () => {
       ["gap", "neff", "cell_factor", "depth_periods"],
       ...ms.map((m) => [m.order, m.x / p.f, m.factor, m.depth]),
     );
-  if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity","classification"],...finiteAll.map((m,i)=>[i+1,m.x/p.f,m.parity,m.kind]),["cells",cells]);
+  if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity","classification"],...finiteAll.map(m=>[m.number,m.x/p.f,m.parity,m.kind]),["cells",cells]);
   rows.push(
     [],
     ["z_over_period", "normalized_field"],

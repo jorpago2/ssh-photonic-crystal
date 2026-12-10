@@ -1,7 +1,7 @@
 import {act,cell,layer,period,tau,weight} from './physics.js?v=9';
 import {amplitudeRatio,dimerRoot} from './design-dimer.js?v=36';
 import {atWavelength} from './design-materials.js?v=45';
-import {filmSlope} from './design-participation.js?v=45';
+import {filmSlope} from './design-participation.js?v=46';
 import {axes} from './diagram.js?v=1';
 import {fmt,input,table,value} from './design-toolkit.js?v=34';
 

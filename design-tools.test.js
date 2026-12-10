@@ -4,7 +4,7 @@ import {recoverSpectrum} from './design-joint.js';
 import {groups,goals} from './design-setup.js';
 import {tools} from './design-tools.js';
 import {goalGraphic} from './design-icons.js';
-import {startingMethod,startLabels} from './design-start.js';
+import {startingMethod,startLabels,matchesMethod} from './design-start.js';
 import {completedDesign,compatible} from './design-chain.js';
 import {periodicStack} from './design-physics.js';
 import {defaults as p} from './physics.js';
@@ -24,6 +24,20 @@ test('every design card and its first step identify the starting calculation',()
    assert.ok(startLabels[active]&&detail,task);
   }
  }
+});
+
+test('objective groups have stable links and the method filters include both-route tools',()=>{
+ assert.equal(new Set(groups.map(g=>g.id)).size,groups.length);
+ assert.ok(groups.every(g=>g.id&&g.id!=='analytical'));
+ for(const method of ['analytical','numerical','either']){
+  assert.ok(matchesMethod(method,'all'));
+  assert.ok(matchesMethod(method,method));
+  assert.equal(matchesMethod(method,'either'),method==='either');
+  assert.equal(matchesMethod(method,'analytical'),method!=='numerical');
+  assert.equal(matchesMethod(method,'numerical'),method!=='analytical');
+ }
+ assert.ok(groups.find(g=>g.id==='tolerances').tools.includes('sensitivity'));
+ assert.ok(groups.find(g=>g.id==='spectral').tools.includes('trim'));
 });
 
 test('the starting method follows the available geometry and selected model',()=>{
