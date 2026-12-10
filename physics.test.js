@@ -56,8 +56,13 @@ test("gap closure and reversal", () => {
 test("standing waves join continuously and alternate at the zone boundary", () => {
   for (const m of spectrum(p, 0.5).roots) {
     const a = profile(p, 0.5, m);
-    for (const i of [126, 252]) near(a[i - 1][1], a[i][1]);
-    for (let i = 0; i < 126; i++) near(a[i][1] * (m.k ? -1 : 1), a[i + 126][1]);
+    const cell = a.length / 3;
+    assert.ok(Number.isInteger(cell) && cell > 126);
+    for (const i of [cell, 2 * cell]) {
+      near(a[i - 1][0], a[i][0]);
+      near(a[i - 1][1], a[i][1]);
+    }
+    for (let i = 0; i < 2 * cell; i++) near(a[i][1] * (m.k ? -1 : 1), a[i + cell][1]);
   }
 });
 

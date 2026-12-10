@@ -157,14 +157,15 @@ export function edges(p, f, spec = spectrum(p, f)) {
   }
   return result;
 }
+const layerSamples = 64, tailSamples = 160;
 export function profile(p, f, mode, count = 7) {
   const out = [],
     bulk = !!mode.cut,
     fac = bulk ? (mode.k ? -1 : 1) : mode.factor;
   if (!bulk) {
     const g = mode.left / weight(p, p.nc);
-    for (let j = 0; j < 100; j++) {
-      const z = -1.5 + (1.5 * j) / 100;
+    for (let j = 0; j < tailSamples; j++) {
+      const z = -1.5 + (1.5 * j) / tailSamples;
       out.push([z, Math.exp(g * z)]);
     }
   }
@@ -173,10 +174,10 @@ export function profile(p, f, mode, count = 7) {
     let z = m,
       v = init.map((a) => a * fac ** m);
     for (const [n, t] of layers(p)) {
-      for (let j = 0; j < 25; j++)
+      for (let j = 0; j < layerSamples; j++)
         out.push([
-          z + (t * j) / 25,
-          act(layer(p, n, (t * j) / 25, f, mode.x), v)[0],
+          z + (t * j) / layerSamples,
+          act(layer(p, n, (t * j) / layerSamples, f, mode.x), v)[0],
         ]);
       v = act(layer(p, n, t, f, mode.x), v);
       z += t;
@@ -226,11 +227,11 @@ export function finiteProfile(p,f,N,mode) {
   const parts=finiteHalfLayers(p,N), out=[[0,mode.parity==='even'?1:0]];
   let v=mode.parity==='even'?[1,0]:[0,1], z=0;
   for(const [n,t] of parts) {
-    for(let j=1;j<=16;j++)out.push([z+t*j/16,act(layer(p,n,t*j/16,f,mode.x),v)[0]]);
+    for(let j=1;j<=layerSamples;j++)out.push([z+t*j/layerSamples,act(layer(p,n,t*j/layerSamples,f,mode.x),v)[0]]);
     v=act(layer(p,n,t,f,mode.x),v);z+=t;
   }
   const gamma=tau*Math.sqrt(mode.x**2-(p.nc*f)**2);
-  for(let j=1;j<=40;j++)out.push([N/2+1.5*j/40,v[0]*Math.exp(-gamma*1.5*j/40)]);
+  for(let j=1;j<=tailSamples;j++)out.push([N/2+1.5*j/tailSamples,v[0]*Math.exp(-gamma*1.5*j/tailSamples)]);
   const norm=Math.max(...out.map(v=>Math.abs(v[1]))), sign=mode.parity==='even'?1:-1;
   return [...out.slice(1).reverse().map(([z,y])=>[-z,sign*y/norm]),...out.map(([z,y])=>[z,y/norm])];
 }

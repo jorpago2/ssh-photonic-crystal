@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="style.css?v=8" />
     <link rel="stylesheet" href="finite2d.css?v=10" />
-    <link rel="stylesheet" href="design.css?v=10" />
+    <link rel="stylesheet" href="design.css?v=11" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -52,8 +52,8 @@
         </select>
         <h3>Polarization</h3>
         <div class="segment" id="pol">
-          <button data-pol="TE">TE (Hₓ)</button
-          ><button data-pol="TM">TM (Eₓ)</button>
+          <button data-pol="TE">TE (H<sub>x</sub>)</button
+          ><button data-pol="TM">TM (E<sub>x</sub>)</button>
         </div>
         <details class="parameter-group"><summary>Refractive indices</summary>
         <div id="materials"></div>
@@ -151,7 +151,7 @@
             <div id="detailText" class="hint"></div>
             <div id="edgeExplanation" class="edge-explanation" hidden>
               <p id="fieldRatioDefinition"></p>
-              <svg viewBox="0 0 400 105" role="img" aria-label="The mode propagates along y, out of the page, while its field decays away from the interface along z">
+              <svg viewBox="0 0 478 80" style="background:white" role="img" aria-label="The mode propagates along +y, out of the page, while its field decays away from the interface along z">
                 <rect x="3" y="2" width="194" height="73" fill="#f2eaf7"/>
                 <rect x="203" y="2" width="194" height="73" fill="#eaf2f8"/>
                 <path d="M197 4V75" stroke="#718297" stroke-dasharray="3 3"/>
@@ -159,13 +159,9 @@
                 <text x="100" y="18" text-anchor="middle" fill="#764896" font-size="12">Cladding</text>
                 <text x="300" y="18" text-anchor="middle" fill="#1b639a" font-size="12">Photonic crystal</text>
                 <text x="197" y="73" text-anchor="middle" fill="#405163" font-size="11">interface</text>
-                <path d="M265 91H330 M330 91l-6-3m6 3-6 3" fill="none" stroke="#405163" stroke-width="1.3"/>
-                <text x="336" y="95" fill="#405163" font-size="12">+z</text>
-                <circle cx="25" cy="90" r="6" fill="none" stroke="#405163"/>
-                <circle cx="25" cy="90" r="1.8" fill="#405163"/>
-                <text x="38" y="95" fill="#405163" font-size="12">+y (along the interface)</text>
+                <g id="interfaceAxes"></g>
               </svg>
-              <p>The mode propagates along y, parallel to the interface. Its field decays along z, away from the interface on both sides. The curve is illustrative.</p>
+              <p>The mode propagates along +y, out of the page and parallel to the interface. Its field decays along z, away from the interface on both sides. The curve is illustrative.</p>
               <p>The terms “incident” and “reflected” refer to mathematical components along z. In the evanescent cladding, these components grow and decay away from the interface. A bound mode contains only the decaying component.</p>
               <p>At the crossing, the tangential electric and magnetic fields match. Equivalently, the evanescent-wave reflection coefficient has a pole. Its magnitude squared is not the usual power reflectance in this regime.</p>
             </div>
@@ -191,10 +187,10 @@
       <form method="dialog"><button aria-label="Close">Close</button></form>
       <h2>How to read the model</h2>
       <p>
-        Light propagates along <i>y</i>. The index varies across the layers
+        Light propagates along +<i>y</i>, out of the page. The index varies across the layers
         along <i>z</i>. We use the photonic-crystal convention of
         <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a> TE has
-        Hₓ along the invariant axis and TM has Eₓ.
+        H<sub>x</sub> along the invariant axis and TM has E<sub>x</sub>.
       </p>
       <h3>Geometry</h3>
       <p>
@@ -210,7 +206,7 @@
         Grey regions contain extended Bloch waves. The transverse bands resolve
         these states in k<sub>z</sub> at the selected frequency. Bands are
         numbered downwards in effective index. For an isolated, complete band,
-        opposite Hₓ or Eₓ parities at the zone centre and boundary give a Zak
+        opposite H<sub>x</sub> or E<sub>x</sub> parities at the zone centre and boundary give a Zak
         phase of π. Equal parities give zero. We use the midpoint of d₃ as the
         inversion centre. Moving the origin by half a period swaps these labels.
       </p>
@@ -249,7 +245,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=28"></script>
+    <script type="module" src="app.js?v=29"></script>
   </body>
 </html>
 

@@ -58,16 +58,33 @@ export function interfaceStack(p,n,cut){
  return stack;
 }
 export function defectStack(p,n,index,thickness){const a=periodicStack(p,n).map(x=>({...x})),g=a.filter(x=>x.kind==='dimer gap');if(!(thickness>0))throw Error('Defect gap must be positive.');g[clamp(index-1,0,n-1)].thickness=thickness;return a;}
-export function randomStack(stack,percent,seed,indices){
- let state=seed>>>0;const rand=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296;};
+function seededRandom(seed){
+ let state=seed>>>0;
+ return ()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296;};
+}
+function perturbStack(stack,percent,rand,indices){
  return stack.map(a=>({...a,...(indices?{index:a.index*(1+(2*rand()-1)*percent/100)}:{thickness:a.thickness*(1+(2*rand()-1)*percent/100)})}));
+}
+export function randomStack(stack,percent,seed,indices){
+ return perturbStack(stack,percent,seededRandom(seed),indices);
 }
 function edgeFraction(field,total,width){let whole=0,edge=0;for(let i=1;i<field.length;i++){const [x0,y0]=field[i-1],[x1,y1]=field[i],x=(x0+x1)/2,value=(y0*y0+y1*y1)/2*(x1-x0);whole+=value;if((x>=0&&x<=width)||(x>=total-width&&x<=total))edge+=value;}return whole?edge/whole:0;}
 export function cutoff(p,stack,start,end,count,ref){const data=sample(p,stack,start,end,count,ref),total=stack.reduce((x,a)=>x+a.thickness,0),width=Math.min(2*period(p),total/2);return data.map((m,i)=>({lambda:start+i*(end-start)/(count-1),neff:m?.neff??null,edge:m?edgeFraction(m.field,total,width):null}));}
+// In the symmetric scalar waveguide the Sturm level fixes the node count
+// and hence parity. Compare that same branch on the centred coordinate z/L−½.
+function designBranch(p,stack,lambda,ref,referenceLength){
+ const mode=solveStack(p,stack,lambda).find(m=>m.level===ref.level);
+ if(!mode)return null;
+ const candidate=modeField(p,stack,lambda,mode);
+ const length=stack.reduce((sum,layer)=>sum+layer.thickness,0);
+ const normalized=(field,L)=>field.map(([z,a])=>[z/L-.5,a]);
+ const overlap=overlapFields(normalized(ref.field,referenceLength??length),normalized(candidate.field,length));
+ return overlap>=.5?{...candidate,overlap}:null;
+}
 export function optimize(p,n,lambda,range2,range3,objective,band,ref){
- let best=null;const evaluate=(d2,d3)=>{const q={...p,d2,d3},stack=periodicStack(q,n);let base=pick(q,stack,lambda,ref);if(!base)return;
+ let best=null;const evaluate=(d2,d3)=>{const q={...p,d2,d3},stack=periodicStack(q,n);let base=designBranch(q,stack,lambda,ref,n*period(p));if(!base)return;
   const h=Math.max(1,band/10),points=objective==='flat'?[-2,-1,0,1,2]:[0],values=[];
-  for(const z of points){const l=lambda+z*band/4;if(l-h<=0)return;const b=pick(q,stack,l,base);if(!b)return;const a=pick(q,stack,l-h,b),c=pick(q,stack,l+h,b);if(!a||!c)return;values.push(-l*1e13/C*(a.neff-2*b.neff+c.neff)/(h*h));}
+  for(const z of points){const l=lambda+z*band/4;if(l-h<=0)return;const b=z===0?base:designBranch(q,stack,l,base);if(!b)return;const a=designBranch(q,stack,l-h,b),c=designBranch(q,stack,l+h,b);if(!a||!c)return;values.push(-l*1e13/C*(a.neff-2*b.neff+c.neff)/(h*h));}
   const score=Math.sqrt(values.reduce((s,x)=>s+x*x,0)/values.length);if(!best||score<best.score)best={d2,d3,score,D:values[Math.floor(values.length/2)],neff:base.neff};};
  let bounds2=[...range2],bounds3=[...range3];for(let round=0;round<3;round++){
   const step2=(bounds2[1]-bounds2[0])/4,step3=(bounds3[1]-bounds3[0])/4;
@@ -87,8 +104,16 @@ export function runTask(o){
  if(task==='cutoff')return {data:cutoff(p,stack,o.start,o.end,o.points,selected),selected,stack};
  if(task==='apodization'||task==='interface')return {modes:initial.map(({neff})=>neff),selected,stack};
  if(task==='inverse'){const inv=inverse(p,n,lambda,selected,o.target,o.min,o.max),all=modes(p,inv.stack,lambda);if(!all.length)throw Error('The designed structure has no guided mode at this wavelength.');let mode=all.map(m=>({...m,overlap:overlapFields(selected.field,m.field)})).sort((a,b)=>b.overlap-a.overlap)[0];return {...inv,selected:mode,modes:all.map(m=>m.neff)};}
- if(task==='optimize'){const best=optimize(p,n,lambda,[o.d2min,o.d2max],[o.d3min,o.d3max],o.objective,o.band,selected),q={...p,d2:best.d2,d3:best.d3},designed=periodicStack(q,n),mode=pick(q,designed,lambda,selected);return {best,selected:mode,stack:designed};}
- if(task==='disorder'){const data=[];for(let i=0;i<o.realizations;i++){const perturbed=randomStack(stack,o.amount,o.seed+i,o.disorderKind==='index'),m=pick(p,perturbed,lambda,selected);data.push({sample:i+1,neff:m?.neff??null});}return {data,selected,stack};}
+ if(task==='optimize'){const best=optimize(p,n,lambda,[o.d2min,o.d2max],[o.d3min,o.d3max],o.objective,o.band,selected),q={...p,d2:best.d2,d3:best.d3},designed=periodicStack(q,n),mode=designBranch(q,designed,lambda,selected,n*period(p));return {best,selected:mode,stack:designed};}
+ if(task==='disorder'){
+  // Restarting the generator with consecutive seeds correlates the first layers.
+  const data=[],rand=seededRandom(o.seed);
+  for(let i=0;i<o.realizations;i++){
+   const perturbed=perturbStack(stack,o.amount,rand,o.disorderKind==='index'),m=pick(p,perturbed,lambda,selected);
+   data.push({sample:i+1,neff:m?.neff??null});
+  }
+  return {data,selected,stack};
+ }
  throw Error('Unknown design tool.');
 }
 

@@ -1,6 +1,7 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
+import {axes} from './diagram.js?v=1';
 import {classifyLocalization} from './finite2d-classify.js?v=1';
-import {readParameter,setParameter} from './parameter-input.js?v=1';
+import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 const $=id=>document.getElementById(id);
 let worker=null, solved=null, result=null;
 const materialColors={film:'#2e608d',spacer:'#b5d3e6',cladding:'#e8e2f2'};
@@ -17,7 +18,7 @@ function materialKey(v){
  $('materialKey').replaceChildren(...materials.map(([name,index,color])=>{
    const label=document.createElement('span'),chip=document.createElement('i');
    chip.style.background=color;
-   label.append(chip,name+' ('+index+')');
+   label.append(chip,name+' ('+fmt(index)+')');
    return label;
  }));
 }
@@ -34,7 +35,7 @@ export function setSource(hash, resetExtras=false){
  const modeIndex=Math.min(edges.length-1,Math.max(0,parseInt(q.get('mode'))||0));
  setParameter($('target'),edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2);
  $('oneDReference').textContent=edges.length
-  ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>(m.x/one.f).toFixed(4)+' ('+m.parity+')').join(', ')+'. The 2D search starts near the selected 1D index. The resulting mode can have a different field profile.'
+  ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>fmt(m.x/one.f)+' ('+m.parity+')').join(', ')+'. The 2D search starts near the selected 1D index. The resulting mode can have a different field profile.'
   : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
  if(resetExtras){for(const [id,value] of Object.entries({height:.8,padding:1,dz:.02,dx:.02,count:2}))$(id).value=value;$('component').value='Ex';$('modeFilter').value='edge-localized';$('polarizationFilter').value='all';}
  if(worker){worker.terminate();worker=null;}
@@ -79,7 +80,7 @@ const el=(tag,attrs={})=>{const x=document.createElementNS('http://www.w3.org/20
 function frame(v) {
  const c=makeConfig(v,true), pad=v.padding, w=c.widthUm+2*pad, h=v.height+2*pad;
  const scale=500/w, H=h*scale;
- const svg=el('svg',{viewBox:`-100 -24 630 ${H+94}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
+ const svg=el('svg',{viewBox:`-100 -24 630 ${H+112}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale. Light propagates along +y, out of the page'});
  svg.append(el('rect',{x:0,y:0,width:500,height:H,fill:materialColors.cladding}));
  for(const r of c.polygonRegions){const v0=r.vertices[0],v2=r.vertices[2];svg.append(el('rect',{x:(v0.xUm+w/2)*scale,y:(h/2-v2.yUm)*scale,width:(v2.xUm-v0.xUm)*scale,height:v.height*scale,fill:Math.abs(r.index-v.nh)<1e-8?materialColors.film:materialColors.spacer}));}
  svg.append(el('rect',{x:pad*scale,y:pad*scale,width:c.widthUm*scale,height:v.height*scale,fill:'none',stroke:'#9d3f27','stroke-width':1}));
@@ -91,9 +92,10 @@ function frame(v) {
   text(xx,H+24,((frac-.5)*w).toFixed(2),19,frac===0?'start':frac===1?'end':'middle');text(-8,yy+6,((.5-frac)*h).toFixed(2),19,'end');
  }
  text(250,H+52,'z (µm)',22);const yLabel=el('text',{x:-83,y:H/2,'text-anchor':'middle',fill:'#203040','font-size':22,transform:`rotate(-90 -83 ${H/2})`});yLabel.textContent='x (µm)';svg.append(yLabel);
+ svg.insertAdjacentHTML('beforeend',axes(-71,H+59,1.35));
  return {svg,config:c,w,h,s:scale,H};
 }
-function geometry(){try{const v=vals(), {svg,config}=frame(v), nz=Math.max(12,Math.ceil((config.widthUm+2*v.padding)/v.dz-1e-10)), nx=Math.max(12,Math.ceil((config.heightUm+2*v.padding)/v.dx-1e-10));$('geometry2d').replaceChildren(svg);materialKey(v);$('limits').textContent=(nz>2048||nx>2048)?'The requested mesh exceeds 2048 cells per direction. Increase Δz or Δx before solving.':(nz*nx>65536?'This mesh may take a long time to solve or exceed the available memory.':'');$('meshPreview').textContent='Mesh: '+nz+' × '+nx+' cells. Actual Δz = '+((config.widthUm+2*v.padding)/nz).toPrecision(5)+' µm and Δx = '+((config.heightUm+2*v.padding)/nx).toPrecision(5)+' µm.';}catch(e){$('materialKey').replaceChildren();$('geometry2d').textContent='Check the parameters to display the cross-section.';$('limits').textContent=e.message;$('meshPreview').textContent='';}}
+function geometry(){try{const v=vals(), {svg,config}=frame(v), nz=Math.max(12,Math.ceil((config.widthUm+2*v.padding)/v.dz-1e-10)), nx=Math.max(12,Math.ceil((config.heightUm+2*v.padding)/v.dx-1e-10));$('geometry2d').replaceChildren(svg);materialKey(v);$('limits').textContent=(nz>2048||nx>2048)?'The requested mesh exceeds 2048 cells per direction. Increase Δz or Δx before solving.':(nz*nx>65536?'This mesh may take a long time to solve or exceed the available memory.':'');$('meshPreview').textContent='Mesh: '+nz+' × '+nx+' cells. Actual Δz = '+fmt(((config.widthUm+2*v.padding)/nz))+' µm and Δx = '+fmt(((config.heightUm+2*v.padding)/nx))+' µm.';}catch(e){$('materialKey').replaceChildren();$('geometry2d').textContent='Check the parameters to display the cross-section.';$('limits').textContent=e.message;$('meshPreview').textContent='';}}
 function show(){if(!result?.modes.length || $('mode2d').value==='')return;const m=result.modes[Number($('mode2d').value)],c=$('component').value;const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'},field=m.fields[map[c]].real, x=result.xEdgesUm,y=result.yEdgesUm;let max=0;
  for(const row of field)for(const value of row)max=Math.max(max,Math.abs(value));max=max||1;
  const v=solved, f=frame(v), svg=f.svg;
@@ -125,7 +127,7 @@ function updateModeOptions(){
   const m=modes[i],matches=(filter==='all'||m.localization.kind===filter)&&(polarization==='all'||m.polarization===polarization);
   const row=$('results2d').querySelector('[data-mode-index="'+i+'"]');if(row)row.hidden=!matches;
   if(!matches)continue;
-  const opt=document.createElement('option');opt.value=i;opt.textContent=`${i+1} (nₑff = ${m.neff.toFixed(5)})`;$('mode2d').append(opt);
+  const opt=document.createElement('option');opt.value=i;opt.textContent=`${i+1} (effective index ${fmt(m.neff)})`;$('mode2d').append(opt);
  }
  if(Array.from($('mode2d').options).some(o=>o.value===previous))$('mode2d').value=previous;
  const count=$('mode2d').options.length, summary=$('filterSummary');
@@ -135,19 +137,19 @@ function updateModeOptions(){
  show();
 }
 function showResults(){
- $('solvedMesh').textContent=`The ${result.backend} solver used a ${result.nx} × ${result.ny} mesh with Δz = ${result.dxUm.toPrecision(5)} µm and Δx = ${result.dyUm.toPrecision(5)} µm.`;
+ $('solvedMesh').textContent=`The ${result.backend} solver used a ${result.nx} × ${result.ny} mesh with Δz = ${fmt(result.dxUm)} µm and Δx = ${fmt(result.dyUm)} µm.`;
  $('solvedMesh').hidden=false;
  const modes=result.modes,width=solved.n*(solved.d1+2*solved.d2+solved.d3);
  for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height);
  const table=document.createElement('table'),head=document.createElement('tr');
- for(const t of ['Mode','nₑff','Polarization','Localization','Edge / center','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
- modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';tr.dataset.modeIndex=i;for(const value of [i+1,m.neff.toFixed(6),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
+ for(const t of ['Mode','Effective index','Polarization','Localization','Edge / center','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
+ modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';tr.dataset.modeIndex=i;for(const value of [i+1,fmt(m.neff),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
  const scroller=document.createElement('div');scroller.className='table-scroll';scroller.append(table);$('results2d').replaceChildren(scroller);
  const summary=document.createElement('p');summary.id='filterSummary';summary.className='hint';$('results2d').append(summary);
  const note=document.createElement('p');
  note.textContent='The edge-to-center ratio compares the mean |E|² in the two outer quarters of the stack with the mean in the central half, over the waveguide height. A ratio above 1 indicates an edge-localized profile. A ratio of 1 or less indicates a bulk-like profile. This comparison alone cannot establish a bandgap or a topological origin.';
  const pol=document.createElement('p');
- pol.textContent='The polarization labels are approximate. In the coordinates shown here, the dominant electric field component is E𝓏 for quasi-TE modes and Eₓ for quasi-TM modes.';
+ pol.innerHTML='The polarization labels are approximate. In the coordinates shown here, the dominant electric field component is E<sub>z</sub> for quasi-TE modes and E<sub>x</sub> for quasi-TM modes.';
  const info=document.createElement('details');info.className='parameter-help';const label=document.createElement('summary');label.textContent='How modes are classified';info.append(label,note,pol);$('results2d').append(info);
  const warnings=[...result.warnings],cellsAcross=Math.min(solved.d1,solved.d2,solved.d3)/result.dxUm;
  if(cellsAcross<4)warnings.push('The narrowest layer spans fewer than 4 horizontal grid cells. Treat the field and effective indices as qualitative.');

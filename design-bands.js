@@ -1,7 +1,7 @@
+import {formatResult as number} from './parameter-input.js?v=2';
 // The projected coordinates are x = k_y Λ/(2π) and f = Λ/λ.
 const ink = '#203040', blue = '#0072B2';
 const modeColor = kind => kind === 'edge-localized' ? blue : kind === 'bulk-like' ? ink : '#7B3294';
-const number = x => String(Number(x.toPrecision(5)));
 const px = x => +x.toFixed(2);
 
 function ticks(lo, hi, count) {
@@ -51,7 +51,7 @@ export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, heig
   const Y = y => bottom - (y-ymin)/(ymax-ymin)*(bottom-top);
   const y = px(Y(f)), x = px(X(focus));
   const box = `x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"`;
-  const description = `Projected bands. Mode ${selected+1}, effective index ${mode.neff.toFixed(8)}, normalized frequency ${number(f)}.`;
+  const description = `Projected bands. Mode ${selected+1}, effective index ${number(mode.neff)}, normalized frequency ${number(f)}.`;
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${description}" fill="${ink}" font-size="13">
     <rect width="100%" height="100%" fill="white"/>
     <svg ${box} style="width:${right-left}px;height:${bottom-top}px;overflow:hidden" viewBox="${left} ${top} ${right-left} ${bottom-top}">
@@ -63,7 +63,7 @@ export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, heig
   modes.forEach((m,i) => {
     if (i === selected) return;
     svg += `<circle cx="${px(X(m.neff*f))}" cy="${y}" r="3.6" fill="${modeColor(m.kind)}" stroke="white" stroke-width="1">
-      <title>Mode ${i+1}, ${m.kind}, effective index ${m.neff.toFixed(8)}</title></circle>`;
+      <title>Mode ${i+1}, ${m.kind}, effective index ${number(m.neff)}</title></circle>`;
   });
   svg += `</svg><rect ${box} fill="none" stroke="${ink}"/>`;
   for (const t of ticks(xmin,xmax,Math.max(3,Math.floor((right-left)/42)))) {
@@ -79,7 +79,7 @@ export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, heig
       <path d="M0 -8L8 0 0 8 -8 0Z" fill="${blue}" stroke="white" stroke-width="4"/>
       <path d="M0 -8L8 0 0 8 -8 0Z" fill="${blue}" stroke="${ink}" stroke-width="1.35"/>
     </g>
-    <text x="${(left+right)/2}" y="${height-9}" text-anchor="middle" font-size="14">k<tspan baseline-shift="sub" font-size="11">y</tspan>Λ / (2π) = n<tspan baseline-shift="sub" font-size="11">eff</tspan> Λ / λ</text>
+    <text x="${(left+right)/2}" y="${height-9}" text-anchor="middle" font-size="14">k<tspan baseline-shift="-0.28em" font-size="11">y</tspan>Λ / (2π) = n<tspan baseline-shift="-0.28em" font-size="11">eff</tspan> Λ / λ</text>
     <text transform="translate(16 ${(top+bottom)/2}) rotate(-90)" text-anchor="middle" font-size="14">ωΛ / (2πc) = Λ / λ</text>
   </svg>`;
 }

@@ -8,7 +8,7 @@ const dot = (x, y, color = blue) =>
   `<circle cx="${x}" cy="${y}" r="2.9" fill="${color}" stroke="white" stroke-width=".8"/>`;
 const label = (x, y, text) =>
   `<text x="${x}" y="${y}" text-anchor="middle" fill="${ink}">${text}</text>`;
-const sub = text => `<tspan baseline-shift="sub" font-size="10">${text}</tspan>`;
+const sub = text => `<tspan baseline-shift="-0.28em" font-size="10">${text}</tspan>`;
 const axes = (y, x = 'λ') =>
   path('M36 9H230V62H36Z', ink, 1.1) + label(17, 39, y) + label(133, 77, x);
 const films = (positions, y, height, width = 7) =>

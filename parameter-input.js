@@ -1,3 +1,10 @@
+// Output precision is independent of editable parameters and solver data.
+export function formatResult(value) {
+  if (!Number.isFinite(value)) return '—';
+  if (value !== 0 && Math.abs(value) < .001) return value.toExponential(3);
+  return String(Number(value.toFixed(3)));
+}
+
 // The compact value is only a display format. Solvers must read the exact
 // value, including after a field has received and lost focus without an edit.
 const records = new WeakMap();

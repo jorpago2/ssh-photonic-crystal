@@ -181,6 +181,18 @@ body.dark #designStatus.problem { color: #ffc480; }
 .mode-plots .design-field-heading { align-items: center; margin-bottom: 6px; }
 .mode-plots .design-chart { height: clamp(294px,38vh,410px); }
 .mode-plots .hint { margin: 4px 0 0; }
+.field-key {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.field-key svg { flex: 0 0 62px; width: 62px; height: 52px; background: white; border-radius: 3px; }
+.design-results .field-key p { margin: 0; }
+.design-results .result-summary { margin: 0 0 14px; font-size: 15px; }
+.design-results section + section { margin-top: 16px; }
+.design-view sub { line-height: 0; }
 .band-key {
   grid-column: 1 / -1;
   display: flex;

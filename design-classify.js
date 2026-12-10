@@ -3,7 +3,7 @@ import {periodicStack} from './design-physics.js';
 
 // A custom spacer list can still describe a periodic guide. Recover its
 // actual unit cell, accounting for the two half-spacers at the boundaries.
-function repeatingCell(p, stack) {
+export function repeatingCell(p, stack) {
   const n = (stack.length - 1) / 4;
   if (!Number.isInteger(n) || n < 1) return null;
   const cell = {...p, d1: 2 * stack[0].thickness, d2: stack[1].thickness, d3: stack[2].thickness};

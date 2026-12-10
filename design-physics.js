@@ -53,7 +53,7 @@ export function solveStack(p,stack,lambda,{maxModes=80}={}) {
 }
 // Reconstruct from the two claddings towards the centre; logarithmic scaling
 // prevents the growing transfer-matrix solution from overflowing.
-export function fieldStack(p,stack,lambda,neff,{samples=8,padding=1.5}={}) {
+export function fieldStack(p,stack,lambda,neff,{samples=8,padding=1.5,tailSamples=30}={}) {
  const L=period(p),total=stack.reduce((x,a)=>x+a.thickness,0),mid=total/2;
  const left=[],right=[];let z=0;
  for(const a of stack){const end=z+a.thickness;
@@ -66,7 +66,7 @@ export function fieldStack(p,stack,lambda,neff,{samples=8,padding=1.5}={}) {
   let pos=direction>0?0:total,v=unit([1,direction*g]),log=0;
   const records=[{z:pos,value:v[0],log}];
   // Cladding amplitude is referenced to the normalized boundary state.
-  for(let i=1;i<=30;i++)records.push({z:pos-direction*padding*L*i/30,value:v[0],log:-decay*padding*L*i/30});
+  for(let i=1;i<=tailSamples;i++)records.push({z:pos-direction*padding*L*i/tailSamples,value:v[0],log:-decay*padding*L*i/tailSamples});
   for(const a of segments){
    for(let j=1;j<=samples;j++){
     const t=direction*a.thickness*j/samples, raw=act(layer(p,a.index,t/L,L/lambda,neff*L/lambda),v);

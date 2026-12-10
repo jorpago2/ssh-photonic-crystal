@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {period,finiteModes} from './physics.js';
-import {periodicStack,solveStack,fieldStack,stackFromSpacers} from './design-physics.js';
+import {periodicStack,solveStack,fieldStack,stackFromSpacers,overlapFields} from './design-physics.js';
 import {runTask,inverse,randomStack} from './design-engine.js';
 const p={nl:1.6,nh:3.5,nc:1.6,d1:100,d2:100,d3:200,pol:'TM'},lambda=1000,n=9;
 test('finite stack modes agree with the existing periodic solver',()=>{
@@ -30,4 +30,30 @@ test('inverse design recovers the uniform spacing from its edge multiplier',()=>
 });
 test('disorder generator is reproducible and stays within the requested bounds',()=>{
  const stack=periodicStack(p,n),a=randomStack(stack,2,17,false),b=randomStack(stack,2,17,false);assert.deepEqual(a,b);a.forEach((v,i)=>assert.ok(Math.abs(v.thickness/stack[i].thickness-1)<=.02000001));
+});
+test('dispersion design keeps the even reference branch and compares fields at equal fractional positions',()=>{
+ const r=runTask({task:'optimize',p,n,lambda,mode:9,d2min:70,d2max:130,d3min:140,d3max:260,objective:'zero',band:100});
+ const q={...p,d2:r.best.d2,d3:r.best.d3},f=period(q)/lambda;
+ const match=finiteModes(q,f,n).find(m=>Math.abs(m.x/f-r.best.neff)<1e-8);
+ assert.equal(match?.parity,'even');
+ assert.equal(r.selected.level,9);
+ assert.equal(r.selected.neff,r.best.neff);
+ const stack=periodicStack(p,n),ref=solveStack(p,stack,lambda)[8];
+ const field=fieldStack(p,stack,lambda,ref.neff,{samples:4}).points;
+ const scale=(points,L)=>points.map(([z,a])=>[z/L-.5,a]);
+ const expected=overlapFields(scale(field,n*period(p)),scale(r.selected.field,n*period(q)));
+ assert.ok(Math.abs(r.selected.overlap-expected)<1e-10);
+});
+test('fabrication samples use consecutive blocks of one reproducible random stream',()=>{
+ const stack=periodicStack(p,1);
+ for(const disorderKind of ['thickness','index']){
+  const o={task:'disorder',p,n:1,lambda,mode:1,amount:.1,seed:42,realizations:2,disorderKind};
+  const {data}=runTask(o);
+  assert.deepEqual(runTask({...o,realizations:3}).data.slice(0,2),data);
+  const stream=randomStack([...stack,...stack],o.amount,o.seed,disorderKind==='index');
+  data.forEach(({neff},i)=>{
+   const perturbed=stream.slice(i*stack.length,(i+1)*stack.length);
+   assert.equal(neff,solveStack(p,perturbed,lambda)[0].neff);
+  });
+ }
 });

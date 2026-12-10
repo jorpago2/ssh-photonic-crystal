@@ -12,8 +12,9 @@ import {
   finiteResidual,
   finiteProfile,
   classifyFiniteMode,
-} from "./physics.js?v=8";
-import {setParameter, readParameter} from "./parameter-input.js?v=1";
+} from "./physics.js?v=9";
+import {axes} from "./diagram.js?v=1";
+import {formatResult as fmt, setParameter, readParameter} from "./parameter-input.js?v=2";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#D55E00",
@@ -23,7 +24,6 @@ const $ = (id) => document.getElementById(id),
   grey = "#c7d4df",
   film = "#2e608d",
   silica = "#e4eff7";
-const fmt = (x) => (Number.isFinite(x) ? Number(x.toFixed(3)).toString() : "—");
 const presets = {
   paper: {},
   sin: { d1: 150, d2: 160, d3: 200, nl: 1.45, nh: 2.014, nc: 1.45, f: 0.67 },
@@ -31,9 +31,9 @@ const presets = {
   reverse: { d1: 200, d3: 100 },
 };
 const ranges = {
-  nl: ["Spacer  nℓ", 1, 4.2, 0.001],
-  nh: ["Film  nₕ", 1, 4.2, 0.001],
-  nc: ["Cladding index", 1, 4.2, 0.001],
+  nl: ["Spacer n<sub>ℓ</sub>", 1, 4.2, 0.001],
+  nh: ["Film n<sub>h</sub>", 1, 4.2, 0.001],
+  nc: ["Cladding n<sub>c</sub>", 1, 4.2, 0.001],
   d1: ["Intercell spacer  d₁", 10, 800, 1],
   d2: ["Film  d₂", 10, 600, 1],
   d3: ["Intracell gap  d₃", 10, 800, 1],
@@ -78,14 +78,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=19");
+      const response = await fetch("finite2d.html?panel=20");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=19");
+      twoDModule = await import("./finite2d.js?v=20");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -107,7 +107,7 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=13");
+    if (!designModule) designModule = await import("./design.js?v=14");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     showPanel("design");
@@ -136,12 +136,13 @@ const isEdge = () => tab === "edge",
   wave = () => period(p) / p.f;
 const metric = (l, v) =>
   '<div class="metric"><span>' +
-  l.replace("nₑff", "n<sub>eff</sub>") +
+  l +
   "</span><b>" +
   v +
   "</b></div>";
 const math = (tex, displayMode = false) =>
   window.katex.renderToString(tex, { throwOnError: false, displayMode });
+$("interfaceAxes").innerHTML = axes(427, 47, 1.1);
 document.querySelectorAll("[data-tex]").forEach((el) => {
   el.innerHTML = math(el.dataset.tex);
 });
@@ -150,9 +151,9 @@ const sw = (c, l, block = false) =>
   (block ? "block" : "") +
   '" style="background:' +
   c +
-  '"></i>' +
+  '"></i><span>' +
   l +
-  "</span>";
+  "</span></span>";
 function control(k) {
   const [label, min, max, step] = ranges[k];
   return (
@@ -177,7 +178,7 @@ function control(k) {
     '" step="' +
     step +
     '" aria-label="' +
-    label +
+    label.replace(/<\/?sub>/g, "") +
     ' slider" data-k="' +
     k +
     '"></div>'
@@ -475,9 +476,12 @@ const svg = (w, h, s, label, click = false) =>
   s +
   "</svg>";
 function stack() {
+  const width = Math.max(300, $("stack").clientWidth),
+    w = width - 68,
+    orientation = axes(width - 43, 58),
+    L = period(p);
   if (isFiniteGuide()) {
-    const w = Math.max(300, $("stack").clientWidth), L = period(p),
-      left = 55, right = w - 55, u = (right-left)/cells,
+    const left = w < 350 ? 43 : 55, right = w - left, u = (right-left)/cells,
       a = p.d1/(2*L), b = p.d2/L;
     let s = rect(9,32,w-18,36,"#e8e2f2") + rect(left,32,right-left,36,silica);
     for(let i=0;i<cells;i++){
@@ -485,19 +489,17 @@ function stack() {
       s+=line(left+i*u,27,left+i*u,72,K,1,"3 3");
     }
     s+=line(left,27,left,72,R,1.3)+line(right,27,right,72,R,1.3);
-    s+=txt(left/2,54,"Clad.",K,"middle",11)+txt((right+w)/2,54,"Clad.",K,"middle",11);
+    s+=txt((9+left)/2,54,"Clad.",K,"middle",11)+txt((right+w-9)/2,54,"Clad.",K,"middle",11);
     s+=txt((left+right)/2,18,cells+" cells (Λ = "+fmt(L)+" nm)",K,"middle",12);
     s+=txt(left,87,"z = −NΛ/2",K,"middle",11)+txt(right,87,"z = +NΛ/2",K,"middle",11);
-    $("stack").innerHTML=svg(w,96,s,"Finite multilayer with cladding on both sides");
+    $("stack").innerHTML=svg(width,96,s+orientation,"Finite multilayer with cladding on both sides. Light propagates along +y, out of the page.");
     $("geoTitle").textContent="Finite multilayer";
-    $("legend").innerHTML=sw(film,"Film  nₕ = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer  nℓ = "+fmt(p.nl),true)+sw("#c5b7df","Cladding = "+fmt(p.nc),true)+"<span>Propagation along y</span>";
+    $("legend").innerHTML=sw(film,"Film n<sub>h</sub> = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer n<sub>ℓ</sub> = "+fmt(p.nl),true)+sw("#c5b7df","Cladding n<sub>c</sub> = "+fmt(p.nc),true)+"<span>Propagation along +y, out of the page</span>";
     return;
   }
-  const w = Math.max(300, $("stack").clientWidth),
-    L = period(p),
-    edge = isEdge(),
+  const edge = isEdge(),
     N = w < 550 ? 2 : 4,
-    P = w * 0.19,
+    P = Math.max(55, w * 0.19),
     U = (w - P - 14) / N;
   let s = rect(9, 32, w - 23, 36, silica),
     a = p.d1 / (2 * L),
@@ -511,7 +513,7 @@ function stack() {
       const x = P + (i + u) * U;
       if (x + b * U <= 9) continue;
       s += rect(Math.max(9, x), 32, x + b * U - Math.max(9, x), 36, film);
-      if (i === 0 && b * U > 22) s += txt(x + (b * U) / 2, 54, "nₕ", "white");
+      if (i === 0 && b * U > 22) s += txt(x + (b * U) / 2, 54, 'n<tspan baseline-shift="-0.28em" font-size="10">h</tspan>', "white");
     }
     if (i >= 0)
       s += line(
@@ -532,30 +534,29 @@ function stack() {
   s +=
     txt(P, 88, edge ? "z = 0" : "Cell start", edge ? R : K, "middle", 12) +
     txt(P + U / 2, 88, "d₃", K) +
-    txt(P + U, 88, "d₁", K) +
-    txt(w - 18, 88, "z →", K, "end");
+    txt(P + U, 88, "d₁", K);
   if (b * U > 19 && (a + b / 2) * U > 42)
     s += txt(P + (a + b / 2) * U, 88, "d₂");
   $("stack").innerHTML = svg(
-    w,
+    width,
     96,
-    s,
-    "Layer sequence with a cell starting halfway through the intercell spacer",
+    s + orientation,
+    "The cell starts halfway through the intercell spacer. Light propagates along +y, out of the page.",
   );
   $("geoTitle").textContent = edge
     ? "Semi-infinite multilayer"
     : "Periodic multilayer";
   $("legend").innerHTML =
-    sw(film, "Film  nₕ = " + fmt(p.nh), true) +
-    sw("#b5d3e6", "Spacer  nℓ = " + fmt(p.nl), true) +
+    sw(film, "Film n<sub>h</sub> = " + fmt(p.nh), true) +
+    sw("#b5d3e6", "Spacer n<sub>ℓ</sub> = " + fmt(p.nl), true) +
     (edge
       ? sw(
           p.nc === p.nl ? "#b5d3e6" : "#c5b7df",
-          "Cladding = " + fmt(p.nc),
+          "Cladding n<sub>c</sub> = " + fmt(p.nc),
           true,
         )
       : "") +
-    "<span>Propagation along y</span>";
+    "<span>Propagation along +y, out of the page</span>";
 }
 function ticks(low, high, n = 5) {
   const t = (high - low) / n,
@@ -616,11 +617,11 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
       txt(l - 8, Y(y) + 5, fmt(y), K, "end", 14);
   const math = (t) =>
     t.replace(
-      /n_eff|k_z|kᵧ|k₀|Z₀|Y₀/g,
+      /n_eff|k_z|k_y|H_x|E_x|k₀|Z₀|Y₀/g,
       (v) =>
         v[0] +
-        '<tspan baseline-shift="sub" font-size="12">' +
-        ({ n_eff: "eff", k_z: "z", kᵧ: "y" }[v] || "0") +
+        '<tspan baseline-shift="-0.28em" font-size="12">' +
+        ({ n_eff: "eff", k_z: "z", k_y: "y", H_x: "x", E_x: "x" }[v] || "0") +
         "</tspan>",
     );
   s +=
@@ -681,7 +682,7 @@ function projected() {
     zoom ? Math.min(xmax, focus + dx) : xmax,
     zoom ? Math.max(0, p.f - dyZoom) : 0,
     zoom ? Math.min(max, p.f + dyZoom) : max,
-    "kᵧΛ / (2π) = n_eff Λ / λ",
+    "k_yΛ / (2π) = n_eff Λ / λ",
     "ωΛ / (2πc) = Λ / λ",
     (X, Y, l, r, t, b) => {
       let s = "",
@@ -777,7 +778,7 @@ function bulk() {
     0,
     p.nh * 1.04,
     "k_z Λ / π",
-    "n_eff = kᵧ / k₀",
+    "n_eff = k_y / k₀",
     (X, Y) => {
       let s = "";
       for (const [i, b] of sp.bands.entries()) {
@@ -835,7 +836,7 @@ function bulk() {
   $("metrics").innerHTML =
     metric("Normalized frequency Λ/λ", fmt(p.f)) +
     metric("Vacuum wavelength", fmt(wave()) + " nm") +
-    metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
+    metric("Selected n<sub>eff</sub>", m ? fmt(m.x / p.f) : "—") +
     metric(
       n ? "Zak phase of band " + n : "Zak phase",
       n ? sp.bands[n - 1].zak : "—",
@@ -844,8 +845,8 @@ function bulk() {
     table(
       [
         "Band",
-        "Lower nₑff",
-        "Upper nₑff",
+        "Lower n<sub>eff</sub>",
+        "Upper n<sub>eff</sub>",
         "Centre parity",
         "Boundary parity",
         "Zak phase",
@@ -879,7 +880,7 @@ function edge() {
   $("rightTitle").textContent = pol ? "Surface impedance" : "Surface admittance";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
-    metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
+    metric("Selected n<sub>eff</sub>", m ? fmt(m.x / p.f) : "—") +
     metric("Cell factor  ζ", m ? fmt(m.factor) : "—") +
     metric("Decay length / Λ", m ? fmt(m.depth) : "—");
   const gap =
@@ -931,7 +932,7 @@ function edge() {
       sw(V, "Cladding") +
       "<br>" +
       (m
-        ? "The intersection gives nₑff = " + fmt(m.x / p.f) + "."
+        ? "The intersection gives n<sub>eff</sub> = " + fmt(m.x / p.f) + "."
         : "The curves do not intersect in this gap.");
   } else {
     $("detail").innerHTML =
@@ -941,7 +942,7 @@ function edge() {
   }
   $("results").innerHTML = ms.length
     ? table(
-        ["Gap", "nₑff", "kᵧΛ / 2π", "Cell factor", "Decay length (µm)"],
+        ["Gap", "n<sub>eff</sub>", "k<sub>y</sub>Λ / 2π", "Cell factor", "Decay length (µm)"],
         ms.map((v) => [
           v.order,
           fmt(v.x / p.f),
@@ -957,7 +958,7 @@ function drawField() {
   if (isFiniteGuide()) return drawFiniteField();
   const m = modeData[pick],
     edge = isEdge(),
-    name = p.pol === "TE" ? "Hₓ" : "Eₓ";
+    name = p.pol === "TE" ? "H_x" : "E_x";
   $("fieldTitle").textContent = edge
     ? "Guided edge mode"
     : "Bloch field";
@@ -968,7 +969,7 @@ function drawField() {
         i +
         '">' +
         (edge
-          ? "Gap " + v.order + ", nₑff = " + fmt(v.x / p.f)
+          ? "Gap " + v.order + ", effective index " + fmt(v.x / p.f)
           : "Band " +
             v.band +
             " at the " +
@@ -1047,7 +1048,7 @@ function finiteView() {
   $("edgeExplanation").hidden = true;
   $("rightTitle").textContent = "Field continuity at the right interface";
   const m=modeData[pick];
-  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
+  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",modeData.length)+metric("Selected n<sub>eff</sub>",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
   const lo=p.nc+1e-8, hi=p.nh-1e-8;
   if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";$("results").textContent="No guided modes found at this frequency.";return;}
   chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Normalized field mismatch",(X,Y,l,r)=>{
@@ -1062,12 +1063,12 @@ function finiteView() {
   $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Blue markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
     '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
     "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
-  $("results").innerHTML=finiteAll.length?table(["Mode","nₑff","Symmetry","Classification"],finiteAll.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
+  $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
-  const m=modeData[pick], name=p.pol==="TE"?"Hₓ":"Eₓ", L=period(p), a=p.d1/(2*L),b=p.d2/L;
+  const m=modeData[pick], name=p.pol==="TE"?"H_x":"E_x", L=period(p), a=p.d1/(2*L),b=p.d2/L;
   $("fieldTitle").textContent="Edge mode";
-  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' ('+v.parity+'), nₑff = '+fmt(v.x/p.f)+'</option>').join("");
+  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' ('+v.parity+'), effective index '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
   field=m?finiteProfile(p,p.f,cells,m):[];
   if (!m) {
