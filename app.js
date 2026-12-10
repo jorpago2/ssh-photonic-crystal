@@ -60,40 +60,32 @@ const initial2DSource = url.get("view") === "2d" ? location.hash : null;
 const initialDesignSource = url.get("view") === "design";
 let designModule;
 let twoDModule, twoDSourceKey = "";
+function showPanel(view) {
+  const planar = view !== "2d" && view !== "design";
+  document.body.classList.remove("editing", "editing2d", "editingDesign");
+  document.querySelector(".layout").hidden = !planar;
+  $("twodView").hidden = view !== "2d";
+  $("designView").hidden = view !== "design";
+  $("help").hidden = $("share").hidden = !planar;
+  document.querySelectorAll("[data-tab]").forEach(button =>
+    button.setAttribute("aria-pressed", button.dataset.tab === view));
+  window.scrollTo(0, 0);
+}
 async function show2d(sourceHash = location.hash) {
-  const button = $("open2d");
-  button.disabled = true;
+  $("open2d").disabled = true;
   try {
     const source = new URLSearchParams(sourceHash.replace(/^#/, ""));
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=16");
+      const response = await fetch("finite2d.html?panel=18");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
-      const nav = document.createElement("nav");
-      nav.setAttribute("aria-label", "Crystal model");
-      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite waveguide</button><button aria-pressed="true" type="button">Finite 2D</button><button data-design type="button">Design tools</button>';
-      nav.querySelector("[data-design]").onclick = () => showDesign();
-      nav.querySelectorAll("[data-return]").forEach(b => {
-        b.onclick = () => {
-          $("twodView").hidden = true;
-          document.querySelector(".layout").hidden = false;
-          document.body.classList.remove("editing2d");
-          $("help").hidden = false;
-          $("share").hidden = false;
-          if (tab !== b.dataset.return) pick = 0;
-          tab = b.dataset.return;
-          render();
-          window.scrollTo(0, 0);
-        };
-      });
-      panel.insertBefore(nav, panel.querySelector(".intro"));
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=16");
+      twoDModule = await import("./finite2d.js?v=18");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -102,46 +94,27 @@ async function show2d(sourceHash = location.hash) {
       twoDModule.setSource(sourceHash);
       twoDSourceKey = key;
     }
-    document.body.classList.remove("editing", "editingDesign");
-    $("designView").hidden = true;
-    document.querySelector(".layout").hidden = true;
-    $("twodView").hidden = false;
-    $("help").hidden = true;
-    $("share").hidden = true;
+    showPanel("2d");
     source.set("view", "2d");
     history.replaceState(null, "", "#" + source);
-    window.scrollTo(0, 0);
   } catch (error) {
     if (!twoDModule) $("twodView").replaceChildren();
+    showPanel(tab);
     $("error").textContent = error instanceof Error ? error.message : "Unable to open the 2D view.";
   } finally {
-    button.disabled = false;
+    $("open2d").disabled = false;
   }
 }
-$("open2d").onclick = () => show2d();
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=6");
+    if (!designModule) designModule = await import("./design.js?v=8");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
-    $("designView").querySelectorAll("[data-return]").forEach(button => {
-      button.onclick = () => {
-        $("designView").hidden = true;
-        document.body.classList.remove("editingDesign");
-        document.querySelector(".layout").hidden = false;
-        $("help").hidden = false; $("share").hidden = false;
-        tab = button.dataset.return; pick = 0; render(); window.scrollTo(0, 0);
-      };
-    });
-    $("designView").querySelector("[data-open2d]").onclick = () => show2d();
-    document.body.classList.remove("editing", "editing2d");
-    $("twodView").hidden = true; document.querySelector(".layout").hidden = true;
-    $("designView").hidden = false; $("help").hidden = true; $("share").hidden = true;
+    showPanel("design");
     const sourceHash = new URLSearchParams(location.hash.slice(1)); sourceHash.set("view", "design");
-    history.replaceState(null, "", "#" + sourceHash); window.scrollTo(0, 0);
+    history.replaceState(null, "", "#" + sourceHash);
   } catch (error) { $("error").textContent = error.message || "Unable to open the design tools."; }
 }
-$("openDesign").onclick = () => showDesign();
 for (const k in defaults)
   if (url.has(k)) {
     const v = url.get(k);
@@ -233,22 +206,22 @@ function sync() {
   $("cells").value = cells;
   $("hold").value = hold;
   $("holdHint").textContent = hold === "f"
-    ? "Λ/λ stays fixed. If the period Λ changes, the vacuum wavelength λ changes in the same proportion."
-    : "The vacuum wavelength λ stays fixed. If the period Λ changes, the normalized frequency Λ/λ changes.";
+    ? "The wavelength scales with the period so that Λ/λ stays constant."
+    : "Changing the period changes Λ/λ while the wavelength stays fixed.";
   const showEdgeHoldHint = isEdge() && Math.abs(p.nc - p.nl) < 1e-10;
   $("edgeHoldHint").hidden = !showEdgeHoldHint;
   $("edgeHoldHint").textContent = showEdgeHoldHint
-    ? "With matched cladding, varying d₁ at fixed λ, d₂ and d₃ changes the field penetration while the effective index of an existing edge mode remains unchanged."
+    ? "With matched cladding and fixed λ, d₂ and d₃, changing d₁ alters the penetration depth. The effective index stays constant as long as the edge mode exists."
     : "";
   $("cladHint").textContent = !hasCladding()
-    ? "The infinite crystal has no cladding. Switch to the semi-infinite guide to set it."
+    ? "The cladding index applies only to the waveguides."
     : p.linked
       ? "Uncheck to set an independent cladding index."
       : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
   $("range").textContent =
-    "Normalized frequency: 0.08–0.85. For this period, wavelength: " +
+    "For this period, Λ/λ from 0.08 to 0.85 covers " +
     fmt(period(p) / 0.85) + "–" + fmt(period(p) / 0.08) +
-    " nm. Changing either value updates the other.";
+    " nm.";
   $("period").textContent = fmt(period(p)) + " nm";
   $("delta").textContent = fmt(p.d2 / period(p));
   const sum = p.d1 + p.d3,
@@ -263,9 +236,6 @@ function sync() {
   document
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
-  document
-    .querySelectorAll("[data-tab]")
-    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === tab));
   const u = new URLSearchParams({ ...p, view: tab, hold, mode: pick, cells });
   history.replaceState(null, "", "#" + u);
 }
@@ -361,16 +331,18 @@ document.querySelectorAll("[data-pol]").forEach(
       render();
     }),
 );
-document.querySelectorAll("[data-tab]").forEach(
-  (b) =>
-    (b.onclick = () => {
-      if (tab !== b.dataset.tab) {
-        tab = b.dataset.tab;
-        pick = 0;
-        render();
-      }
-    }),
-);
+document.querySelectorAll("[data-tab]").forEach(button => {
+  button.onclick = () => {
+    const view = button.dataset.tab;
+    if (button.getAttribute("aria-pressed") === "true") return;
+    if (view === "2d") return show2d();
+    if (view === "design") return showDesign();
+    if (tab !== view) pick = 0;
+    tab = view;
+    showPanel(tab);
+    render();
+  };
+});
 $("openParams").onclick = () => {
   document.body.classList.add("editing");
   scrollTo(0, 0);
@@ -492,11 +464,11 @@ function stack() {
     }
     s+=line(left,27,left,72,R,1.3)+line(right,27,right,72,R,1.3);
     s+=txt(left/2,54,"Clad.",K,"middle",11)+txt((right+w)/2,54,"Clad.",K,"middle",11);
-    s+=txt((left+right)/2,18,cells+" cells · Λ = "+fmt(L)+" nm",K,"middle",12);
+    s+=txt((left+right)/2,18,cells+" cells (Λ = "+fmt(L)+" nm)",K,"middle",12);
     s+=txt(left,87,"z = −NΛ/2",K,"middle",11)+txt(right,87,"z = +NΛ/2",K,"middle",11);
     $("stack").innerHTML=svg(w,96,s,"Finite multilayer with cladding on both sides");
     $("geoTitle").textContent="Finite multilayer";
-    $("legend").innerHTML=sw(film,"Film  nₕ = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer  nℓ = "+fmt(p.nl),true)+sw("#c5b7df","Cladding = "+fmt(p.nc),true)+"<span>Propagation along y · Layers along z</span>";
+    $("legend").innerHTML=sw(film,"Film  nₕ = "+fmt(p.nh),true)+sw("#b5d3e6","Spacer  nℓ = "+fmt(p.nl),true)+sw("#c5b7df","Cladding = "+fmt(p.nc),true)+"<span>Propagation along y</span>";
     return;
   }
   const w = Math.max(300, $("stack").clientWidth),
@@ -561,7 +533,7 @@ function stack() {
           true,
         )
       : "") +
-    "<span>Propagation along y · Layers along z</span>";
+    "<span>Propagation along y</span>";
 }
 function ticks(low, high, n = 5) {
   const t = (high - low) / n,
@@ -574,8 +546,8 @@ function ticks(low, high, n = 5) {
 }
 function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
   const el = $(id),
-    w = Math.max(285, el.clientWidth),
-    h = opts.h || Math.min(400, Math.max(300, w * 0.66)),
+    w = el.getBoundingClientRect().width || 300,
+    h = id === "detail" ? Math.min(400, Math.max(300, w * 0.66)) : el.clientHeight,
     l = 70,
     r = w - 18,
     t = 20,
@@ -630,7 +602,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
         "</tspan>",
     );
   s +=
-    txt((l + r) / 2, h - 7, math(xlab), K, "middle", w < 360 ? 14 : 15) +
+    txt((l + r) / 2, h - 11, math(xlab), K, "middle", w < 360 ? 14 : 15) +
     '<g transform="translate(17 ' +
     (t + b) / 2 +
     ') rotate(-90)">' +
@@ -656,7 +628,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
   g.onpointermove = (e) => {
     const [x, y, a, c] = point(e);
     tip.hidden = a < l || a > r || c < t || c > b;
-    tip.textContent = fmt(x) + " , " + fmt(y);
+    tip.textContent = fmt(x) + ", " + fmt(y);
     tip.style.left = Math.max(0, Math.min(w - 120, a + 8)) + "px";
     tip.style.top = Math.max(0, c - 30) + "px";
   };
@@ -721,7 +693,6 @@ function projected() {
       return s;
     },
     {
-      h: Math.min(570, Math.max(390, $("project").clientWidth * 1.6)),
       click: (x, y) => {
         change("f", Math.min(0.85, Math.max(0.08, +y.toFixed(3))));
         if (modeData.length) {
@@ -774,7 +745,7 @@ function requestSweep() {
 }
 function bulk() {
   $("edgeExplanation").hidden = true;
-  $("rightTitle").textContent = "Bloch bands at the selected frequency";
+  $("rightTitle").textContent = "Transverse Bloch wavevector";
   const m = modeData[pick],
     n = m?.band;
   chart(
@@ -838,13 +809,13 @@ function bulk() {
     sw(G, "Even") +
     " &nbsp; " +
     sw(V, "Odd") +
-    " &nbsp; Select a band endpoint to inspect its field. Parity is measured about the cell centre.";
+    "<br>Select a band edge to see its field. Even and odd refer to reflection about the centre of the unit cell.";
   $("metrics").innerHTML =
-    metric("Frequency  ωΛ / 2πc", fmt(p.f)) +
+    metric("Normalized frequency Λ/λ", fmt(p.f)) +
     metric("Vacuum wavelength", fmt(wave()) + " nm") +
     metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
     metric(
-      n ? "Band " + n + " · Zak phase" : "Zak phase",
+      n ? "Zak phase of band " + n : "Zak phase",
       n ? sp.bands[n - 1].zak : "—",
     );
   $("results").innerHTML =
@@ -866,7 +837,7 @@ function bulk() {
         b.zak,
       ]),
     ) +
-    '<p class="hint">A partial band extends beyond the real positive propagation constants shown here. At a degeneracy, the two standing waves form a possible basis and the individual Zak phase is undefined.</p>';
+    '<p class="hint">The table covers real, positive propagation constants. A band that extends outside this range is shown only in part. At a degeneracy, the individual Zak phases are undefined.</p>';
 }
 const table = (heads, rows) =>
   "<table><thead><tr>" +
@@ -883,7 +854,7 @@ function edge() {
   $("fieldRatioDefinition").innerHTML = pol
     ? "<strong>TE field ratio at the interface.</strong> " + math(String.raw`Z=E_y/H_x`) + " is the surface impedance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Z_0\approx 376.730\,\Omega`) + " is the free-space impedance. The axis shows " + math(String.raw`\operatorname{Im}(Z/Z_0)`) + "."
     : "<strong>TM field ratio at the interface.</strong> " + math(String.raw`Y=-H_y/E_x`) + " is the surface admittance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Y_0=1/Z_0`) + " is the free-space admittance, with " + math(String.raw`Z_0\approx 376.730\,\Omega`) + ". The axis shows " + math(String.raw`\operatorname{Im}(Y/Y_0)`) + ".";
-  $("rightTitle").textContent = "Field matching at the interface";
+  $("rightTitle").textContent = pol ? "Surface impedance" : "Surface admittance";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
     metric("Selected nₑff", m ? fmt(m.x / p.f) : "—") +
@@ -939,10 +910,7 @@ function edge() {
       "<br>" +
       (m
         ? "The intersection gives nₑff = " + fmt(m.x / p.f) + "."
-        : "No match in the displayed gap.") +
-      " " +
-      (pol ? " TE surface impedance." : " TM surface admittance.");
-    $("rightTitle").textContent = "Field matching at the interface";
+        : "The curves do not intersect in this gap.");
   } else {
     $("detail").innerHTML =
       '<div class="empty">No open internal gap overlaps the evanescent cladding range at this frequency.</div>';
@@ -963,13 +931,14 @@ function edge() {
     : "No bound edge mode found at this frequency.";
 }
 function drawField() {
+  $("edgeCriterion").hidden = !isFiniteGuide();
   if (isFiniteGuide()) return drawFiniteField();
   const m = modeData[pick],
     edge = isEdge(),
     name = p.pol === "TE" ? "Hₓ" : "Eₓ";
   $("fieldTitle").textContent = edge
     ? "Guided edge mode"
-    : "Bloch field across three cells";
+    : "Bloch field";
   $("mode").innerHTML = modeData
     .map(
       (v, i) =>
@@ -977,13 +946,12 @@ function drawField() {
         i +
         '">' +
         (edge
-          ? "Gap " + v.order + " · nₑff " + fmt(v.x / p.f)
+          ? "Gap " + v.order + ", nₑff = " + fmt(v.x / p.f)
           : "Band " +
             v.band +
-            " · " +
+            " at the " +
             (v.k ? "zone boundary" : "zone centre") +
-            " · " +
-            v.parity) +
+            " (" + v.parity + ")") +
         "</option>",
     )
     .join("");
@@ -994,8 +962,8 @@ function drawField() {
     $("field").innerHTML =
       '<div class="empty">' +
       (edge
-        ? "No guided edge field at the selected frequency. Select a blue branch in the projected bands or try the reference design."
-        : "No band endpoint in this slice.") +
+        ? "There is no guided edge mode at this frequency. Select a point on a blue branch in the band diagram."
+        : "There is no band edge at this frequency.") +
       "</div>";
     $("fieldText").textContent = "";
     return;
@@ -1037,26 +1005,25 @@ function drawField() {
         )
       );
     },
-    { h: Math.min(350, Math.max(300, $("field").clientWidth * 0.56)) },
   );
   $("fieldText").textContent = edge
-    ? "The cladding ends at z = 0. The crystal extends beyond the seven periods shown. The amplitude " +
+    ? "The crystal starts at z = 0 and continues beyond the seven periods shown. The field " +
       (m.factor < 0 ? "changes sign and " : "") +
       "retains " +
       fmt(100 * Math.abs(m.factor)) +
-      "% per period. The cladding decay length is " +
+      "% of its amplitude each period. In the cladding, the decay length is " +
       fmt((period(p) * weight(p, p.nc)) / m.left / 1000) +
       " µm."
-    : "The dashed lines mark cell boundaries. About the dotted centre at z = 0 the signed field is " +
+    : "The dashed lines separate the three unit cells. The field is " +
       m.parity +
-      ". " +
+      " about z = 0. " +
       (m.k
-        ? "At the zone boundary the field reverses sign each period while remaining continuous."
-        : "At the zone centre the field repeats with the same sign each period.");
+        ? "At the zone boundary, it changes sign from one cell to the next."
+        : "At the zone centre, it repeats after one period.");
 }
 function finiteView() {
   $("edgeExplanation").hidden = true;
-  $("rightTitle").textContent = "Field matching at the interface";
+  $("rightTitle").textContent = "Field continuity at the right interface";
   const m=modeData[pick];
   $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
   const lo=p.nc+1e-8, hi=p.nh-1e-8;
@@ -1077,11 +1044,15 @@ function finiteView() {
 }
 function drawFiniteField() {
   const m=modeData[pick], name=p.pol==="TE"?"Hₓ":"Eₓ", L=period(p), a=p.d1/(2*L),b=p.d2/L;
-  $("fieldTitle").textContent="Finite edge-localized mode";
-  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' · '+v.parity+' · nₑff '+fmt(v.x/p.f)+'</option>').join("");
+  $("fieldTitle").textContent="Edge mode";
+  $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' ('+v.parity+'), nₑff = '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
   field=m?finiteProfile(p,p.f,cells,m):[];
-  if(!m){$("field").innerHTML='<div class="empty">No edge-localized mode found at this frequency. Guided bulk-like modes, if present, remain in the table.</div>';$("fieldText").textContent="The edge criterion requires an internal bandgap and a larger mean squared field in the outer quarters than in the central half of the finite crystal. It does not establish a topological origin.";return;}
+  if (!m) {
+    $("field").innerHTML = '<div class="empty">There is no edge-localized mode at this frequency.</div>';
+    $("fieldText").textContent = finiteAll.length ? "The table lists the other guided modes." : "";
+    return;
+  }
   const left=-cells/2, right=cells/2;
   chart("field",left-1.5,right+1.5,-1.15,1.15,"Transverse position z / Λ","Normalized "+name,(X,Y,l,r,t,h)=>{
     let s=rect(l,t,X(left)-l,h-t,"#f1edf6")+rect(X(right),t,r-X(right),h-t,"#f1edf6");
@@ -1092,9 +1063,12 @@ function drawFiniteField() {
     }
     s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
     return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
-  },{h:Math.min(350,Math.max(300,$("field").clientWidth*0.56))});
-  $("fieldText").textContent="Edge-localized means the effective index lies in an internal bandgap of the infinite crystal and the mean squared field in the outer quarters exceeds that in the central half of the finite crystal. This practical criterion depends on N and does not establish a topological origin. Parity is measured about z = 0." +
-    (modeData.some((v,i)=>modeData.some((u,j)=>i!==j && Math.abs(v.x-u.x)/p.f<0.001)) ? " Some mode indices differ by less than 0.001 and can appear identical when rounded; very small splittings can be numerically unresolved." : "");
+  });
+  const closePair = modeData.some(v => v !== m && Math.abs(v.x - m.x) / p.f < 0.001);
+  $("fieldText").textContent =
+    "The blue lines mark the two interfaces with the cladding. The field is " + m.parity + " about the centre of the waveguide (z = 0)." +
+    (closePair ? " Two modes can have the same rounded index. Very small splittings may be below the numerical resolution." : "");
+
 }
 function render() {
   $("error").textContent = "";
@@ -1177,14 +1151,20 @@ $("csv").onclick = () => {
   );
 };
 $("additionalAnalysis").addEventListener("toggle", () => { if ($("additionalAnalysis").open) render(); });
-let previous = 0;
-new ResizeObserver(() => {
-  const w = $("stack").clientWidth;
-  if (w && w !== previous) {
-    previous = w;
-    render();
+// Both 1D plots share a CSS height. Redraw on viewport height changes as well
+// as width changes so the SVG axes and pointer coordinates stay aligned.
+const plotResize = new ResizeObserver(() => {
+  if (!$("project").clientWidth) return;
+  stack();
+  projected();
+  drawField();
+  if ($("additionalAnalysis").open) {
+    isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
   }
-}).observe($("stack"));
+});
+plotResize.observe($("project"));
+plotResize.observe($("field"));
+showPanel(tab);
 render();
 if (initial2DSource) show2d(initial2DSource);
 if (initialDesignSource) showDesign();

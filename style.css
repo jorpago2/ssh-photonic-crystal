@@ -29,6 +29,7 @@ body.dark {
   --soft: #213f58;
   color-scheme: dark;
 }
+html { scrollbar-gutter: stable; }
 button,
 input,
 select {
@@ -107,7 +108,9 @@ header button:hover {
 .layout {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  min-height: calc(100vh - 56px);
+  max-width: 1680px;
+  margin: 0 auto;
+  min-height: calc(100vh - 110px);
 }
 aside {
   background: var(--paper);
@@ -224,7 +227,7 @@ input[type="checkbox"] {
 }
 main {
   min-width: 0;
-  padding: 0 24px 20px;
+  padding: 16px 20px 20px;
   max-width: 1750px;
   width: 100%;
   margin: auto;
@@ -233,9 +236,12 @@ main {
 nav {
   display: flex;
   gap: 24px;
-  margin-bottom: 16px;
+  max-width: 1680px;
+  margin: auto;
+  padding: 0 20px;
   border-bottom: 1px solid var(--line);
 }
+
 nav button {
   background: transparent;
   border: 0;
@@ -258,9 +264,13 @@ section,
   margin-bottom: 14px;
   min-width: 0;
 }
-.geometry .row {
-  margin-bottom: 4px;
-}
+.geometry { padding-block: 12px 0; }
+.geometry .row { margin-bottom: 5px; flex-wrap: wrap; }
+.geometry .legend { margin: 0 auto 0 10px; }
+.geometry .live { order: 1; }
+#edgeCriterion { margin-top: 9px; color: var(--muted); font-size: 13px; }
+#edgeCriterion summary { cursor: pointer; color: var(--accent); }
+#edgeCriterion p { margin: 6px 0 0; }
 .live {
   font-size: 12px;
   color: var(--muted);
@@ -304,14 +314,48 @@ section,
 }
 .plots {
   display: grid;
-  grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.5fr);
-  gap: 14px;
-  align-items: start;
+  grid-template-columns: minmax(268px, 36fr) minmax(0, 64fr);
+  column-gap: 14px;
+}
+.plots > section {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
+.plots .row {
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.plots .tools { min-width: 0; max-width: 100%; }
+.plots .graph {
+  height: clamp(300px, min(34vw, 46vh, 100vh - 425px), 510px);
+}
+.plots .graph svg { height: 100%; }
+.plots .empty {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 18px;
+}
+.plots .hint { margin-top: 7px; }
+.plots .link, .plots .save { white-space: nowrap; }
+.plots .hint:empty { margin: 0; }
+.layout footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 18px;
 }
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 13px 0;
+  margin: 6px -18px 0;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
 }
 .metric {
   padding: 0 18px;
@@ -327,7 +371,7 @@ section,
   color: var(--muted);
 }
 .metric b {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 500;
   letter-spacing: -0.4px;
 }
@@ -336,7 +380,7 @@ section,
   flex-wrap: wrap;
   gap: 5px 17px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   margin-top: 7px;
 }
 .key {
@@ -455,7 +499,12 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
+  body.editing nav, body.editing2d nav, body.editingDesign nav { display: none; }
   .plots { grid-template-columns: 1fr; }
+  .plots > section { display: block; grid-row: auto; }
+  .plots #project { height: clamp(355px, 78vw, 455px); }
+  .plots #field { height: clamp(275px, 60vw, 390px); }
+  nav { padding: 0 12px; gap: 16px; }
   .layout {
     display: block;
   }
@@ -464,6 +513,7 @@ dialog p {
   }
   .mobile {
     display: block;
+    margin-bottom: 12px;
   }
   .mobile button,
   #applyMobile {
@@ -543,10 +593,14 @@ dialog p {
     border: 0;
   }
   nav {
-    gap: 6px;
+    gap: 2px;
+    padding: 0 4px;
   }
   nav button {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 10px 2px;
+    line-height: 1.3;
     font-size: 12px;
   }
   .live {
@@ -567,12 +621,18 @@ dialog p {
   .legend {
     gap: 5px 10px;
   }
-  .geometry .row {
-    flex-wrap: wrap;
-  }
 }
 
-.hold-hint { margin: 6px 0 10px; padding: 8px 10px; border-left: 2px solid var(--accent); background: var(--soft); color: var(--fg); font-size: 12px; line-height: 1.4; }
+@media (max-width: 1150px) {
+  .geometry .legend { order: 2; width: 100%; margin: 0; }
+}
+@media (max-width: 600px) {
+  .geometry { padding-bottom: 0; }
+  .metrics { margin-inline: -10px; }
+}
+
+.hold-hint { margin: 6px 0 10px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+#edgeHoldHint { padding-left: 10px; border-left: 2px solid var(--accent); }
 .hold-hint[hidden] { display: none; }
 
 .parameter-group { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }

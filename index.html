@@ -7,11 +7,11 @@
       name="description"
       content="Explore Bloch bands, Zak phase and guided edge modes of an SSH multilayer with a transfer-matrix solver."
     />
-    <title>SSH photonic crystal · Jorge Parra Gómez</title>
+    <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=6" />
-    <link rel="stylesheet" href="finite2d.css?v=8" />
-    <link rel="stylesheet" href="design.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="finite2d.css?v=10" />
+    <link rel="stylesheet" href="design.css?v=6" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -29,6 +29,13 @@
         ><button id="help">Model</button><button id="share">Copy link</button>
       </div>
     </header>
+    <nav aria-label="Crystal model">
+      <button data-tab="bulk">Infinite crystal</button>
+      <button data-tab="edge">Semi-infinite waveguide</button>
+      <button data-tab="finite">Finite waveguide</button>
+      <button id="open2d" data-tab="2d">Finite 2D</button>
+      <button id="openDesign" data-tab="design">Design tools</button>
+    </nav>
     <div class="layout">
       <aside>
         <div class="row">
@@ -37,16 +44,16 @@
         </div>
         <label for="preset">Reference design</label
         ><select id="preset">
-          <option value="paper">da Silva et al. · Δ/Λ = 0.05</option>
-          <option value="sin">Si₃N₄ / SiO₂ · 1 µm</option>
-          <option value="uniform">Equal spacings · Δ = 0</option>
+          <option value="paper">da Silva et al. (Δ/Λ = 0.05)</option>
+          <option value="sin">Si₃N₄ / SiO₂ at 1 µm</option>
+          <option value="uniform">Equal spacings (Δ = 0)</option>
           <option value="reverse">Reversed dimerization</option>
           <option value="custom" disabled>Custom design</option>
         </select>
         <h3>Polarization</h3>
         <div class="segment" id="pol">
-          <button data-pol="TE">TE · Hₓ</button
-          ><button data-pol="TM">TM · Eₓ</button>
+          <button data-pol="TE">TE (Hₓ)</button
+          ><button data-pol="TM">TM (Eₓ)</button>
         </div>
         <details class="parameter-group"><summary>Refractive indices</summary>
         <div id="materials"></div>
@@ -56,7 +63,7 @@
         <div id="external"></div>
         <small id="cladHint"></small>
         </details>
-        <details class="parameter-group"><summary>Layer thicknesses <span>nm</span></summary>
+        <details class="parameter-group"><summary>Layer thicknesses <span>(nm)</span></summary>
         <div id="dims"></div>
         </details>
         <div class="control" id="finiteControls" hidden>
@@ -77,10 +84,10 @@
           ><span>d₂ / Λ <b id="delta"></b></span>
         </div>
         <h3>Operating point</h3>
-        <label for="hold">Keep fixed when geometry changes</label
+        <label for="hold">Keep fixed as the geometry changes</label
         ><select id="hold" aria-describedby="holdHint edgeHoldHint">
-          <option value="f">Normalized frequency · Λ/λ</option>
-          <option value="lambda">Vacuum wavelength · λ</option>
+          <option value="f">Normalized frequency (Λ/λ)</option>
+          <option value="lambda">Vacuum wavelength (λ)</option>
         </select>
         <p id="holdHint" class="hold-hint"></p>
         <p id="edgeHoldHint" class="hold-hint" hidden></p>
@@ -93,44 +100,44 @@
         <div class="mobile">
           <button id="openParams">Edit parameters</button>
         </div>
-        <nav aria-label="Crystal model">
-          <button data-tab="bulk">Infinite crystal</button
-          ><button data-tab="edge">Semi-infinite guide</button
-          ><button data-tab="finite">Finite waveguide</button
-          ><button id="open2d" type="button" aria-pressed="false">Finite 2D</button><button id="openDesign" type="button">Design tools</button>
-        </nav>
         <section class="geometry">
           <div class="row">
             <h1 id="geoTitle"></h1>
             <span class="live" id="status" role="status">Calculating</span>
+            <div class="legend" id="legend"></div>
           </div>
           <div id="stack"></div>
-          <div class="legend" id="legend"></div>
+          <div class="metrics" id="metrics"></div>
         </section>
-        <div class="metrics" id="metrics"></div>
         <div class="plots">
           <section>
             <div class="row">
               <h2>Projected bands</h2>
-              <button class="link" id="zoom">Zoom in</button
-              ><button class="save" data-save="project">SVG ↓</button>
+              <div class="tools"><button class="link" id="zoom">Zoom in</button
+              ><button class="save" data-save="project" aria-label="Download projected bands as SVG">SVG ↓</button></div>
             </div>
             <div id="project" class="graph"></div>
-            <div class="legend" id="specKey"></div>
-            <p class="hint">
-              Select a frequency in the diagram to move the dashed line.
-            </p>
+            <div class="plot-caption">
+              <div class="legend" id="specKey"></div>
+              <p class="hint">Select a frequency in the diagram. The dashed line marks your selection.</p>
+            </div>
           </section>
           <section class="field">
-          <div class="row">
-            <h2 id="fieldTitle"></h2>
-            <div class="tools">
-              <select id="mode" aria-label="Field solution"></select
-              ><button class="save" data-save="field">SVG ↓</button>
+            <div class="row">
+              <h2 id="fieldTitle"></h2>
+              <div class="tools">
+                <select id="mode" aria-label="Field solution"></select>
+                <button class="save" data-save="field" aria-label="Download field as SVG">SVG ↓</button>
+              </div>
             </div>
-          </div>
-          <div id="field" class="graph"></div>
-          <p id="fieldText" class="hint"></p>
+            <div id="field" class="graph"></div>
+            <div class="plot-caption">
+              <p id="fieldText" class="hint"></p>
+              <details id="edgeCriterion" hidden>
+                <summary>How we identify edge modes</summary>
+                <p>We classify a mode as edge-localized if its effective index lies in an internal bandgap of the infinite crystal and its mean squared field is higher in the two outer quarters than in the central half of the stack. This criterion depends on the number of cells. Localization alone does not establish a topological origin.</p>
+              </details>
+            </div>
           </section>
         </div>
         <details class="additional-analysis" id="additionalAnalysis">
@@ -138,7 +145,7 @@
           <section>
             <div class="row">
               <h2 id="rightTitle"></h2>
-              <button class="save" data-save="detail">SVG ↓</button>
+              <button class="save" data-save="detail" aria-label="Download additional plot as SVG">SVG ↓</button>
             </div>
             <div id="detail" class="graph"></div>
             <div id="detailText" class="hint"></div>
@@ -172,14 +179,9 @@
           <div id="results"></div>
         </section>
         <footer>
-          Lossless, isotropic layers · Transfer-matrix method ·
-          <a href="https://doi.org/10.1002/nap2.70168"
-            >Notation of da Silva et al.</a
-          >
-          ·
-          <a href="https://github.com/jorpago2/ssh-photonic-crystal"
-            >Source code</a
-          >
+          <span>The transfer-matrix model assumes lossless, isotropic layers and follows the notation of
+            <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
+          <a href="https://github.com/jorpago2/ssh-photonic-crystal">Source code</a>
         </footer>
       </main>
     </div>
@@ -212,7 +214,7 @@
         phase of π. Equal parities give zero. We use the midpoint of d₃ as the
         inversion centre. Moving the origin by half a period swaps these labels.
       </p>
-      <h3>Semi-infinite guide</h3>
+      <h3>Semi-infinite waveguide</h3>
       <p>
         The cladding occupies z &lt; 0. The calculation selects the decaying
         Bloch solution in each gap and matches both tangential fields at z = 0.
@@ -227,15 +229,16 @@
         the same axes on both sides, using exp(−iωt).
       </p>
       <h3>Try changing the spacer</h3>
-      <h3>Finite waveguide</h3>
-      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
       <p>
-        Choose the semi-infinite guide, keep the vacuum wavelength fixed and
+        Choose the semi-infinite waveguide, keep the vacuum wavelength fixed and
         vary d₁ with matched cladding. Watch the mode index and penetration
         depth. Then uncheck the match box and change the cladding. With a fixed
         normalized frequency instead, changing the period also changes the
         wavelength.
       </p>
+      <h3>Finite waveguide</h3>
+      <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
+      <h3>Calculation and export</h3>
       <p>
         Indices are real and independent of wavelength. The sampled dispersion
         map may miss very narrow features. Select a frequency to solve that
@@ -246,7 +249,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=21"></script>
+    <script type="module" src="app.js?v=23"></script>
   </body>
 </html>
 
