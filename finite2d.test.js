@@ -22,6 +22,15 @@ test('finite 2D vector modes satisfy the eigenproblem', { timeout: 60000 }, asyn
  assert.ok(Math.abs(result.dxUm-.07)<1e-12);
  assert.ok(Math.abs(result.dyUm-.1)<1e-12);
  for(const m of result.modes){assert.ok(m.neff>1.6&&m.neff<3.5);assert.ok(m.residual<1e-8);assert.ok(m.fields.Ex.real.flat().every(Number.isFinite));}
+ const twentyPromise=new Promise(resolve=>resolveReply=resolve);
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:n*L,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:24,meshStepXUm:.07,meshStepYUm:.1,modeCount:20,polygonRegions:regions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ const twenty=await twentyPromise;
+ assert.equal(twenty.error,undefined);
+ assert.ok(twenty.result.modes.length>0 && twenty.result.modes.length<=20);
+ const invalidPromise=new Promise(resolve=>resolveReply=resolve);
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:n*L,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:24,meshStepXUm:.07,meshStepYUm:.1,modeCount:21,polygonRegions:regions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ const invalid=await invalidPromise;
+ assert.match(invalid.error,/between 1 and 20/);
  // Exercise the full 40-cell geometry with distinct spacer and cladding.
  const many=40, span=many*L, segments=[];
  for(let i=0;i<many;i++) for(const [len,index] of [[d1/2,1.6],[d2,3.5],[d3,1.6],[d2,3.5],[d1/2,1.6]]) {

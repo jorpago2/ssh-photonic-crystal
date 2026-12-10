@@ -56,7 +56,7 @@ export const PARAMETER_MAXIMUMS = {
   extinction: 50,
   dispersionPerUm: 1_000,
   gridResolution: 256,
-  modeCount: 8,
+  modeCount: 20,
   meshBias: 1.5,
   sweepPoints: 101,
   bendRadiusUm: 1_000_000,
