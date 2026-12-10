@@ -1,4 +1,4 @@
-import {apodized} from './design-engine.js?v=5';
+import {apodized} from './design-engine.js?v=6';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -16,49 +16,77 @@ export const goals = {
     title:'Calculate mode dispersion', step:'Wavelength sweep',
     description:'Follow the effective index, group index and dispersion as the wavelength changes.',
     hint:'Include the operating wavelength in the sweep.',
-    method:'We follow the mode towards shorter and longer wavelengths by comparing field profiles. The slope of the effective index gives the group index, and its curvature gives the dispersion. Material indices stay fixed.',
+    method:[
+      "We solve for a mode that decays into a semi-infinite crystal and into the cladding. We follow the same bandgap as the wavelength changes.",
+      "We add the second boundary and follow the selected finite mode by field overlap. The two edges can couple and split the isolated mode into two branches.",
+      "We compare the effective index, group index and dispersion. Material indices stay fixed in both models."
+    ],
     mode:'Choose the guided mode at the operating wavelength. Its field provides the starting point for the sweep.'
   },
   optimize: {
     title:'Design for a target dispersion', step:'Dispersion target',
-    description:'Set a normal, zero or anomalous dispersion target at one wavelength or across a band.',
+    description:'Design the dimer for a target dispersion at one wavelength or across a band. You can also specify the effective index.',
     hint:'Choose the target and the dimensions you can fabricate.',
-    method:'We scan the film thickness and the gap within each dimer, then refine the search around the closest match. The spacing between dimers and all material indices stay fixed, so the calculated dispersion comes from the waveguide geometry.',
+    method:[
+      "With matched cladding, the dimer sets the isolated edge index wherever the mode remains localized. We vary the film thickness and the gap to approach the spectral target.",
+      "We keep those dimensions and add the second boundary. This gives the shift caused by the finite number of cells.",
+      "We adjust the dimer again for the selected finite branch, keeping the spacers fixed. If the single-edge model does not apply, we search the finite waveguide directly."
+    ],
     mode:'Choose the mode to design for. As the dimensions change, we keep its mode order and check the overlap of the field profiles after scaling them to the same width.'
   },
   cutoff: {
     title:'Track guidance and cutoff', step:'Confinement criteria',
     description:'Check when a mode approaches cutoff or spreads away from the edges.',
     hint:'Choose the wavelength range and the fraction of the field you want near the edges.',
-    method:'We follow the mode by field overlap. At guidance cutoff, its effective index reaches the cladding index. Separately, we track how much of the squared field lies near the edges. A mode can cross the chosen threshold and remain guided.',
+    method:[
+      "For a single edge we check two conditions. The effective index must exceed the cladding index, and the field must decay from cell to cell.",
+      "We follow the selected finite mode and measure how much of its field lies near the two ends.",
+      "We compare the light line, the decay per cell and the chosen edge fraction. They describe different limits."
+    ],
     mode:'Choose the mode to track. The solver follows guided solutions only, so losing the branch does not by itself establish cutoff.'
   },
   apodization: {
     title:'Apodize the spacers', step:'Spacer profile',
     description:'Set the spacing between dimers and inspect the resulting field.',
     hint:'Choose how the spacer thickness varies from left to right.',
-    method:'Changing the spacers changes the coupling between neighbouring dimers. We keep the dimers identical and solve the full finite stack to see where each mode is concentrated.',
+    method:[
+      "With matched cladding, the isolated edge mode gives a field ratio for each spacer. Multiplying successive ratios predicts the envelope from the left.",
+      "We calculate the modes of the actual finite stack with both boundaries.",
+      "We compare the predicted envelope with the peak field in each dimer. A finite list of spacers alone cannot establish decay to infinity."
+    ],
     mode:'These modes belong to the modified stack. Select a mode to see how its field follows the spacer profile.'
   },
   inverse: {
     title:'Design a field envelope', step:'Target envelope',
     description:'Specify the field amplitude at each dimer and find the required spacings.',
     hint:'Enter one positive relative amplitude per dimer, from left to right.',
-    method:'For an isolated edge mode, the ratio of successive amplitudes determines the spacer thickness between those dimers. We apply that relation to each pair, then solve the finite waveguide to check the envelope.',
-    mode:'Choose a reference mode close to a semi-infinite edge solution. Coupling between the two ends of the finite waveguide can change the envelope.'
+    method:[
+      "We solve the matched, semi-infinite reference crystal. The ratio of two successive target amplitudes gives the spacer thickness between those dimers.",
+      "We limit the spacings to the fabrication range, add the second boundary and calculate the resulting envelope.",
+      "If refinement is enabled, we adjust the internal spacers to reduce the amplitude error in the finite waveguide."
+    ],
+    mode:'Choose a finite mode in the same bandgap as the isolated edge mode. Coupling between the two ends of the finite waveguide can change the envelope.'
   },
   interface: {
     title:'Introduce an interface or defect', step:'Interface or defect',
     description:'Look for modes localized inside the waveguide.',
     hint:'Cells are numbered from the left. The drawing marks the change.',
-    method:'We either swap the two gap widths on one side of an interface or change a single gap. We then solve the modified stack and compare its modes with the bands of the original crystal.',
+    method:[
+      "For a domain wall we join two semi-infinite crystals. For a defect we place the modified cell between two periodic half-spaces.",
+      "We match the tangential fields and require decay away from the junction on both sides. This gives candidate effective indices.",
+      "We truncate both sides, add the cladding and inspect the field at the marked position. A nearby index alone cannot establish interface localization."
+    ],
     mode:'Look for a field peak near the marked position. A mode in a reference bandgap can also be localized at an outer edge.'
   },
   disorder: {
     title:'Estimate effective index shifts', step:'Fabrication errors',
     description:'Test how random errors in thickness or refractive index affect a selected mode.',
     hint:'Choose the parameter and its maximum deviation. Reusing the seed reproduces the same samples.',
-    method:'For each waveguide, we draw an independent, uniformly distributed error for every layer. We match the resulting mode to the original field and record the change in effective index.',
+    method:[
+      "When a periodic edge reference exists, we estimate how its index responds to a small, systematic change in each parameter.",
+      "We calculate the unperturbed mode of the finite waveguide. Its effective index sets the reference for the shifts.",
+      "We perturb each layer independently in the finite stack and track the mode by field overlap. The systematic sensitivities and the random shifts answer different questions."
+    ],
     mode:'Select the unperturbed mode. Its effective index sets the zero of the shift plot.'
   }
 };
@@ -101,7 +129,17 @@ export const fields = {
     <label class="wide" hidden>Spacer thicknesses (nm)<textarea required id="labManual" rows="3"></textarea></label>
     <p class="wide hint" id="profileHelp"></p>`,
   inverse: `<label class="wide"><span id="targetLabel"></span><textarea required id="labTarget" rows="3"></textarea></label>
-    ${limits}<p class="wide hint">These limits apply to the internal spacers. Both end layers retain their original thicknesses.</p>`,
+    ${limits}<p class="wide hint">These limits apply to the internal spacers. Both end layers retain their original thicknesses.</p>
+    <label class="wide design-check"><input id="labRefine" type="checkbox" checked>Refine the spacers in the finite waveguide</label>
+    <div class="wide" id="jointOptions" hidden>
+      <label class="design-check"><input id="labJoint" type="checkbox">Also recover the previous dispersion target</label>
+      <p class="hint" id="jointHelp"></p>
+      <div class="design-tool" id="jointWeights" hidden>
+       ${input('labEnvelopeScale','Envelope error scale',0,null,'any',0.05)}
+       ${input('labJointDScale','Dispersion error scale [fs/(nm cm)]',0,null,'any',1)}
+       <p class="wide hint">One scale unit has equal weight for each error. Smaller scales give that target more weight. We keep the new spacers fixed during the final dimer adjustment.</p>
+      </div>
+    </div>`,
   interface: `<label class="wide">Structure<select id="labInterface">
     <option value="domain">Reverse the dimerization</option><option value="defect">Change one intracell gap</option>
     </select></label>
@@ -118,6 +156,11 @@ export const fields = {
     <p class="wide hint" id="signHelp">Use positive D for anomalous dispersion, negative D for normal dispersion or zero for a zero-dispersion target.</p>
     ${input('labBand','Full bandwidth (nm)',0,null,'any',100)}
     <p class="wide hint" id="bandHelp" aria-live="polite"></p>
+    <label class="wide design-check"><input id="labFitIndex" type="checkbox">Also target the effective index at the centre wavelength</label>
+    ${input('labTargetIndex','Target n<sub>eff</sub>',1,4.2)}
+    ${input('labIndexScale','Index error scale',0,null,'any',0.001)}
+    ${input('labDispersionScale','Dispersion error scale [fs/(nm cm)]',0,null,'any',1)}
+    <p class="wide hint" id="scaleHelp">We divide each error by its scale and minimize the sum of their squares. A smaller scale gives that target more weight.</p>
     <h3 class="wide">Dimer dimensions</h3>
     ${input('labD2min','Minimum film thickness d<sub>2</sub> (nm)',10,600)}${input('labD2max','Maximum film thickness d<sub>2</sub> (nm)',10,600)}
     ${input('labD3min','Minimum gap d<sub>3</sub> (nm)',10,800)}${input('labD3max','Maximum gap d<sub>3</sub> (nm)',10,800)}`
@@ -164,7 +207,12 @@ export function refreshOptions(task,{n,lambda}) {
       manual:`Enter ${n+1} positive values from left to right. The two end layers use half of the first and last values.`
     }[kind];
   }
-  if (task==='inverse') $('targetLabel').textContent = `Target amplitudes (${n} positive values)`;
+  if (task==='inverse'){
+    $('targetLabel').textContent = `Target amplitudes (${n} positive values)`;
+    const joint=!$('jointOptions').hidden&&$('labJoint').checked;
+    $('jointWeights').hidden=!joint;
+    $('labEnvelopeScale').disabled=$('labJointDScale').disabled=!joint;
+  }
   if (task==='interface') {
     const defect = $('labInterface').value==='defect';
     visible('labDefect',defect);
@@ -173,6 +221,9 @@ export function refreshOptions(task,{n,lambda}) {
   }
   if (task==='optimize') {
     const across=$('labObjective').value==='band', band=value('labBand');
+    const fit=$('labFitIndex').checked;
+    for(const id of ['labTargetIndex','labIndexScale','labDispersionScale'])visible(id,fit);
+    $('scaleHelp').hidden=!fit;
     visible('labBand',across);
     $('bandHelp').textContent = !across
       ? `At ${fmt(lambda)} nm, we minimize the absolute difference from the target. You can change this wavelength in step 1.`
@@ -201,6 +252,13 @@ export function readOptions(task,guide) {
     apodized(p,n,o.kind,o.min,o.max,o.manual);
   }
   if (task==='inverse') {
+    o.refine=$('labRefine').checked;
+    o.joint=!$('jointOptions').hidden&&$('labJoint').checked;
+    if(o.joint){
+      o.envelopeScale=value('labEnvelopeScale');
+      o.jointDScale=value('labJointDScale');
+      if(!(o.envelopeScale>0&&o.jointDScale>0))throw Error('Both error scales must be positive.');
+    }
     o.target=readParameterList($('labTarget'));
     const a=o.target.split(/[\s,;]+/).filter(Boolean).map(Number);
     if (a.length!==n||a.some(x=>!Number.isFinite(x)||x<=0)) throw Error(`Enter ${n} positive amplitudes, one per dimer.`);
@@ -215,6 +273,13 @@ export function readOptions(task,guide) {
   if (task==='optimize') {
     o.objective=$('labObjective').value;
     o.targetD=value('labTargetD');
+    if($('labFitIndex').checked){
+      o.targetIndex=value('labTargetIndex');
+      o.indexScale=value('labIndexScale');
+      o.dispersionScale=value('labDispersionScale');
+      if(!(o.targetIndex>p.nc&&o.targetIndex<p.nh))throw Error('The target effective index must lie between the cladding and film indices.');
+      if(!(o.indexScale>0&&o.dispersionScale>0))throw Error('Both error scales must be positive.');
+    }
     o.band=o.objective==='band'?value('labBand'):0;
     Object.assign(o,{d2min:value('labD2min'),d2max:value('labD2max'),d3min:value('labD3min'),d3max:value('labD3max')});
     if (!Number.isFinite(o.targetD)) throw Error('Enter a finite dispersion target.');

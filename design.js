@@ -1,10 +1,14 @@
-import {completedDesign,compatible,spacerInputs,matchMode} from './design-chain.js?v=1';
+import {sameGap} from './design-reference.js?v=1';
+import {modelReport,suggestedMode,sensitivityReport} from './design-model-report.js?v=1';
+import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=1';
+import {envelopeResults} from './design-envelope-report.js?v=1';
+import {completedDesign,compatible,spacerInputs,matchMode} from './design-chain.js?v=2';
 import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
-import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=5';
+import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=6';
 import {goalGraphic} from './design-icons.js?v=3';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=6';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=7';
 import {bandSvg} from './design-bands.js?v=2';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
@@ -55,6 +59,16 @@ const chartObserver=new ResizeObserver(entries=>{
 function showCharts(html){
  chartObserver.disconnect();
  $('designResults').innerHTML=html;
+ // Wide comparisons become one labelled group per design on narrow screens.
+ for(const table of $('designResults').querySelectorAll('.stage-table')){
+  const heads=table.tHead.rows[0].cells;
+  if(heads.length<5)continue;
+  table.classList.add('wide-comparison');
+  for(const row of table.tBodies[0].rows){
+   for(const cell of row.cells)cell.dataset.column=heads[cell.cellIndex].textContent
+     .replace(/^d2 /,'d₂ ').replace(/^d3 /,'d₃ ').replace(/^neff$/,'Effective index');
+  }
+ }
  $('designResults').querySelectorAll('[data-chart]').forEach(node=>chartObserver.observe(node));
 }
 function plot(title,xlabel,ylabel,series,stack){
@@ -125,91 +139,6 @@ function fieldPanel(result,o){
  ${plot('Mode field and layers','Transverse position z (nm)','Normalized '+component(o.p),[{data:mode.field,color:'#0072b2'}],result.stack)}
  ${fieldKey(o)}</section>`;
 }
-function crossings(data,key,level){
- const found=[];
- data.forEach((b,i)=>{
-  if(!Number.isFinite(b[key]))return;
-  const a=data[i-1];
-  if(b[key]===level)found.push(fmt(b.lambda));
-  else if(Number.isFinite(a?.[key])&&(a[key]-level)*(b[key]-level)<0)
-   found.push(fmt(a.lambda+(b.lambda-a.lambda)*(level-a[key])/(b[key]-a[key])));
- });
- return found.join(', ');
-}
-function dispersionResults(data){
- const panels=[['Effective index','n_eff','neff'],['Group index','n_g','ng'],['Waveguide dispersion','D (fs nm⁻¹ cm⁻¹)','D']];
- const zeros=crossings(data,'D',0);
- const message=zeros?`Estimated zero-dispersion wavelengths (nm) — <strong>${zeros}</strong>.`
-   :data.some(d=>Number.isFinite(d.D))?'The calculated dispersion curve has no detected zero.':'Too few consecutive samples to calculate dispersion.';
- return `<section><h2>Wavelength sweep</h2><div class="plot-grid dispersion-grid">${panels.map(([t,y,k])=>
-  `<div><h3>${t}</h3>${plot(t,'Wavelength λ (nm)',y,[{data:data.map(x=>[x.lambda,x[k]]),color:'#0072b2'}])}</div>`).join('')}</div>
-  <p>${message}</p><p class="hint">The material indices remain fixed. Both derivatives require two tracked wavelengths on either side, so the group index and dispersion curves cover a shorter interval.</p></section>`;
-}
-function cutoffResults(data,o){
- const valid=data.filter(d=>Number.isFinite(d.neff)), missing=data.length-valid.length;
- const hits=crossings(data,'edge',o.threshold);
- const series=(key,line)=>[{data:data.map(d=>[d.lambda,d[key]]),color:'#0072b2'},{data:data.map(d=>[d.lambda,line]),color:'#b95200',dash:true}];
- return `<section><h2>Guidance and edge localization</h2><div class="plot-grid"><div><h3>Effective index</h3>
-  ${plot('Guided branch','Wavelength λ (nm)','n_eff',series('neff',o.p.nc))}
-  <p>The dashed line marks the cladding index n<sub>c</sub> = ${fmt(o.p.nc)}. ${missing?
-    `The solver tracked the mode from ${fmt(valid[0].lambda)} to ${fmt(valid.at(-1).lambda)} nm. A missing solution alone cannot establish cutoff.`:
-    'The mode remains guided at every sampled wavelength.'}</p></div>
-  <div><h3>Field near the edges</h3>${plot('Edge localization','Wavelength λ (nm)','Edge fraction',series('edge',o.threshold))}
-  <p>The dashed line marks the chosen threshold of ${fmt(o.threshold)}. ${hits?'The fraction reaches this value at approximately '+hits+' nm.':'The tracked samples show no crossing.'} Crossing this threshold does not imply cutoff.</p></div></div>
-  <p class="hint">The edge fraction integrates the squared field in up to two cells at each end and divides by the integral over the plotted profile, including 1.5Λ of cladding on each side. ${o.n<=4?'Here the two edge regions cover the whole stack. ':''}The mode selector uses a separate comparison between the outer quarters and the centre.</p></section>`;
-}
-function envelopeResults(result){
- const actual=[],spacers=[];
- let z=0,start;
- for(const layer of result.stack){
-  if(layer.kind==='spacer'){
-   spacers.push(layer.thickness);
-   if(start!=null)actual.push(Math.max(0,...result.selected.field.filter(([x])=>x>=start&&x<=z).map(([,y])=>Math.abs(y))));
-   start=z+layer.thickness;
-  }
-  z+=layer.thickness;
- }
- const normalize=values=>{const peak=Math.max(...values)||1;return values.map((v,i)=>[i+1,v/peak]);};
- const target=normalize(result.target), profile=normalize(actual);
- const errors=profile.map(([,v],i)=>Math.abs(v-target[i][1])), worst=Math.max(...errors);
- return `<section><h2>Target and calculated envelope</h2>
-  ${plot('Dimer field amplitude','Dimer number','Normalized amplitude',[{data:target,color:'#b95200',dash:true},{data:profile,color:'#0072b2',dots:true}])}
-  <p>The largest amplitude difference is <strong>${fmt(worst)}</strong> at dimer ${errors.indexOf(worst)+1}. The blue points give the peak field magnitude in each dimer. The dashed curve shows the target. Each profile is normalized to its own maximum.</p>
-  <p class="hint">The spacer design assumes a single edge in a semi-infinite crystal. In the finite waveguide, the two edges can couple. We show the guided mode with the largest field overlap with the original mode, so its envelope can differ from the target.</p>
-  <h3>Physical spacer thicknesses</h3><p>From left to right, the internal spacers measure ${spacers.slice(1,-1).map(fmt).join(', ')} nm. The left and right end layers measure ${fmt(spacers[0])} and ${fmt(spacers.at(-1))} nm, respectively.</p>
-  <p>${result.outside?`${result.outside} of the requested internal spacings fell outside the allowed range and were clipped.`:'All internal spacings fall within the specified limits.'}</p></section>`;
-}
-function optimizationResults(result,o){
- const b=result.best, band=o.objective==='band', units='fs/(nm cm)';
- const limit=b.d2===o.d2min||b.d2===o.d2max||b.d3===o.d3min||b.d3===o.d3max;
- const values=b.samples.map(s=>s.D), low=Math.min(...values), high=Math.max(...values);
- const worst=b.samples.reduce((a,v)=>Math.abs(v.D-o.targetD)>Math.abs(a.D-o.targetD)?v:a);
- const signMiss=o.targetD>0?low<=0:o.targetD<0?high>=0:false;
- const regime=d=>d>0?'anomalous':d<0?'normal':'zero';
- const warning=signMiss?`<p class="target-warning">The best design found does not give ${regime(o.targetD)} dispersion ${band?'at every sampled wavelength':'at the selected wavelength'}.</p>`:'';
- const curve=band?`<div class="target-curve">
-   ${plot('Calculated and target dispersion','Wavelength λ (nm)','D (fs nm⁻¹ cm⁻¹)',[
-     {data:b.samples.map(s=>[s.lambda,o.targetD]),color:'#b95200',dash:true},
-     {data:b.samples.map(s=>[s.lambda,s.D]),color:'#0072b2',dots:true,continuous:true}
-   ])}
-   <p class="hint">The blue points show the calculated dispersion. The dashed line marks the target.</p>
-  </div>`:'';
- return `<section class="target-result"><h2>Closest match found</h2>
-  <div class="${band?'target-columns':''}"><div>
-   <p class="result-line">Film thickness d<sub>2</sub> = <strong>${fmt(b.d2)} nm</strong>, gap d<sub>3</sub> = <strong>${fmt(b.d3)} nm</strong>.</p>
-   <dl class="target-values">
-    <div><dt>Target D</dt><dd>${fmt(o.targetD)} ${units}</dd></div>
-    <div><dt>Calculated D at ${fmt(o.lambda)} nm</dt><dd>${fmt(b.D)} ${units}</dd></div>
-    ${band?`<div><dt>Range across the band</dt><dd>${fmt(low)} to ${fmt(high)} ${units}</dd></div>`:''}
-    <div><dt>${band?'RMS deviation':'Absolute deviation'}</dt><dd>${fmt(b.score)} ${units}</dd></div>
-    ${band?`<div><dt>Largest deviation at ${fmt(worst.lambda)} nm</dt><dd>${fmt(Math.abs(worst.D-o.targetD))} ${units}</dd></div>`:''}
-   </dl>
-   ${warning}
-   <p class="hint">${limit?'At least one dimension lies at a search limit. ':''}${band?
-     `We use ${b.searchSamples} wavelengths for the initial search and compare the closest designs at ${b.samples.length} wavelengths, including both ends of the band. The reported deviations apply to these samples.`:
-     'We minimize the absolute deviation at the selected wavelength.'} Material indices remain fixed.</p>
-  </div>${curve}</div></section>`;
-}
 function disorderResults(result){
  const data=result.data, count=data.filter(d=>Number.isFinite(d.neff)).length;
  return `<section><h2>Effective index shifts</h2>
@@ -221,17 +150,20 @@ function disorderResults(result){
 }
 function draw(result,o){
  charts=[];
- const p=result.best?{...o.p,d2:result.best.d2,d3:result.best.d3}:o.p;
+ const p=['optimize','inverse'].includes(o.task)?{...o.p,d2:result.stack[1].thickness,d3:result.stack[2].thickness}:o.p;
  result.selected.field=displayField(p,result.stack,o.lambda,result.selected.neff);
  let html=`<p class="result-summary">${escapeText(calculationSummary(o))}</p>`;
- if(o.task==='optimize')html+=optimizationResults(result,o);
+ if(o.task==='optimize')html+=optimizationResults(result,o,plot);
+ else if(o.task!=='inverse')html+=modelReport(o,result.selected);
+ if(['inverse','apodization'].includes(o.task))html+=envelopeResults(result,o,plot);
+ if(o.task==='disorder')html+=sensitivityReport(result.workflow.slopes);
  html+=fieldPanel(result,o);
  switch(o.task){
-  case 'dispersion':html+=dispersionResults(result.data);break;
-  case 'cutoff':html+=cutoffResults(result.data,o);break;
+  case 'dispersion':html+=dispersionResults(result,o,plot);break;
+  case 'cutoff':html+=cutoffResults(result,o,plot);break;
   case 'apodization':
   case 'interface':html+=classifiedModeList(o.mode);break;
-  case 'inverse':html+=envelopeResults(result);break;
+
   case 'disorder':html+=disorderResults(result);break;
  }
  showCharts(html);
@@ -369,7 +301,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=7',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=8',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -484,7 +416,9 @@ function selectMode() {
   charts=[];
   const {p,n,lambda,min,max,target}=state.options;
   state.bands.selected=Number($('labMode').value)-1;
-  showCharts(modePreview(ref));
+  state.options.reference=state.modelReference;
+  state.options.estimate=sameGap(state.modelReference,ref);
+  showCharts(modelReport(state.options,ref)+modePreview(ref));
   $('bandZoom').onclick=()=>{
     const bands=state.bands, chart=$('designBands');
     bands.zoom=!bands.zoom;
@@ -507,7 +441,7 @@ function selectMode() {
 }
 function findModes() {
   const o=state.options;
-  const key=JSON.stringify([o.p,o.lambda,state.stack]);
+  const key=JSON.stringify([o.p,o.lambda,state.stack,o.feature,o.interfaceKind,o.cell]);
   if (key===state.modeKey && state.modes?.length) {
     selectMode();
     return;
@@ -522,7 +456,8 @@ function findModes() {
   state.modeKey=null;
   showCharts('');
   state.loadingModes=true;
-  solve({p:o.p,lambda:o.lambda,stack:state.stack,task:'list'},({list,reference,cell,f,rows,max})=>{
+  solve({...o,originalTask:o.task,task:'list'},({list,reference,cell,f,rows,max,modelReference})=>{
+    state.modelReference=modelReference;
     state.modes=list;
     state.bands={cell,f,rows,max,modes:list,zoom:false};
     state.usesReference=reference==='reference';
@@ -537,9 +472,7 @@ function findModes() {
     $('modeTransfer').textContent=!state.source.mode?'':tracked
       ? `Mode ${match+1} is the suggested continuation. Check its field before calculating.`
       : 'The previous mode could not be matched reliably. Choose a mode from the current structure.';
-    const gap=state.task==='interface' ? list.findIndex(m=>m.kind==='gap mode') : -1;
-    const edge=list.findIndex(m=>m.kind==='edge-localized');
-    const selected=tracked ? match : gap>=0 ? gap : Math.max(0,edge);
+    const selected=suggestedMode(modelReference,list,match);
     setupModeFilter(selected,tracked);
   });
 }
@@ -573,6 +506,12 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original) {
   state.modeKey=null;
   state.modes=[];
   $('designTool').innerHTML=fields[task];
+  if(task==='inverse'&&source.spectral){
+    const t=source.spectral;
+    $('jointOptions').hidden=false;
+    $('jointHelp').textContent='The previous target was D = '+fmt(t.targetD)+' fs/(nm cm) '+(t.objective==='band'?'over '+fmt(t.band)+' nm centred ':'')+'at '+fmt(t.lambda)+' nm'+(t.targetIndex!=null?', with a centre index of '+fmt(t.targetIndex):'')+'. We check it after changing the spacers. Optionally, we can fine-tune the dimer within the original limits while also fitting the envelope.';
+    setParameter($('labJointDScale'),t.dispersionScale||1);
+  }
   $('labPol').value=source.p.pol;
   for(const k of ['Nh','Nl','Nc','D1','D2','D3'])setParameter($('lab'+k),source.p[k.toLowerCase()]);
   $('labLinked').checked=!!source.p.linked;
@@ -612,6 +551,7 @@ function calculationSummary(o) {
     case 'optimize':
       detail = `Target D = ${fmt(o.targetD)} fs/(nm cm)` + (o.objective==='band'
         ? ` from ${fmt(o.lambda-o.band/2)} to ${fmt(o.lambda+o.band/2)} nm` : ' at the operating wavelength');
+      if(o.targetIndex!=null)detail+=', with a target effective index of '+fmt(o.targetIndex);
       break;
     case 'disorder':
       detail = `${o.realizations} samples with up to ${fmt(o.amount)}% variation in ${o.disorderKind==='index'?'refractive index':'layer thickness'}`;
@@ -631,7 +571,7 @@ function goTo(step) {
     return;
   }
   const goal=goals[state.task], finished=step===4;
-  const titles=['Waveguide',goal.step,'Guided mode','Results'];
+  const titles=['Waveguide',goal.step,'Reference and finite mode','Results'];
   $('flowTitle').textContent=goal.title;
   $('designProgress').innerHTML=titles.map((title,i)=>{
     const label=`<span>${i+1}</span>${title}`;
@@ -648,10 +588,18 @@ function goTo(step) {
   const first=state.custom
     ? 'We keep the saved layer thicknesses. You can change the wavelength, polarization or refractive indices below.'
     : startHint;
-  $('stepHint').textContent=[first,goal.hint,goal.mode,''][step-1];
+  const modeHint=state.task==='optimize'?'These values describe the starting geometry. Choose the finite branch to follow. Calculate will design the dimer and show the result at each stage.':goal.mode;
+  $('stepHint').textContent=[first,goal.hint,modeHint,''][step-1];
   $('continuePanel').hidden=!finished;
   $('designMethod').hidden=step!==2;
-  $('methodText').textContent=goal.method;
+  const strategy=goal.method.slice();
+  if(state.source.feature&&state.task!=='interface'){
+    strategy[0]='We first match the fields of the two periodic regions at the junction and look for a mode that decays on both sides.';
+    if(state.task==='cutoff')strategy[2]='We compare the finite index with the cladding light line. The edge fraction measures the field at the outer ends, so it can be small for a guided interface mode.';
+    if(state.task==='dispersion')strategy[2]='We calculate the group index and dispersion of that finite branch with fixed material indices.';
+    if(state.task==='disorder')strategy[2]='We perturb each layer independently and follow the finite mode by field overlap.';
+  }
+  $('methodText').innerHTML=strategy.map(step=>'<li>'+step+'</li>').join('');
   $('guideFields').hidden=step!==1;
   $('designTool').hidden=step!==2;
   $('modeFields').hidden=step!==3;
@@ -692,6 +640,9 @@ function nextStep() {
       state.options=readOptions(state.task,guide);
       renderDesignStructure();
       if (!state.stack) throw Error('Check the layer dimensions before selecting a mode.');
+      state.options.spectral=state.source.spectral;
+      if(state.options.joint&&(guide.lambda!==state.source.spectral.lambda||guide.p.pol!==state.source.spectral.pol))
+        throw Error('Use the original wavelength and polarization to recover the previous spectral target, or clear that option.');
       state.options.feature=state.source.feature;
       state.options.stack=state.stack;
       goTo(3);
@@ -716,7 +667,7 @@ export function mountDesign(source) {
   $('designView').innerHTML=`<main class="design-view">
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
-      <p class="design-lead">Choose what you want to calculate or design in the finite waveguide.</p>
+      <p class="design-lead">Start with a design goal. Where a semi-infinite model applies, we use it to predict the response before solving the finite waveguide.</p>
       <div id="sourcePicker" class="chain-panel" hidden>
         <label>Starting waveguide<select id="designSource"></select></label>
         <div><p id="sourceInfo"></p><p class="hint">Previous designs are available while this page stays open.</p></div>
@@ -748,7 +699,6 @@ export function mountDesign(source) {
           <p id="stepHint" class="hint"></p>
           <div id="guideFields">${waveguideFields}</div>
           <div id="designTool" class="design-tool"></div>
-          <div id="designMethod" class="design-method"><h3>How it works</h3><p class="hint" id="methodText"></p></div>
           <div id="modeFields">
             <p id="modeSummary"></p>
             <label>Mode type<select id="labModeFilter"></select></label>
@@ -768,6 +718,7 @@ export function mountDesign(source) {
           <h2>Waveguide cross-section</h2>
           <div class="design-structure" id="labStructure"></div>
           <p id="labSource" class="hint"></p>
+          <div id="designMethod" class="design-method"><h3>Design strategy</h3><ol id="methodText"></ol></div>
         </section>
         <div id="designResults" class="design-results"></div>
       </div>

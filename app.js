@@ -107,7 +107,7 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=16");
+    if (!designModule) designModule = await import("./design.js?v=17");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     showPanel("design");

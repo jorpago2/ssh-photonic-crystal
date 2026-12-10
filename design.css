@@ -350,3 +350,47 @@ body.dark #designStatus.problem { color: #ffc480; }
   #designStatus { order: -1; flex-basis: 100%; }
   #designStatus:empty { display: none; }
 }
+
+#methodText {
+  margin: 12px 0 0;
+  padding-left: 1.5em;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#methodText li { padding-left: 5px; margin: 9px 0; }
+#methodText li::marker { color: var(--accent); font-weight: 650; }
+.model-report { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.model-report > div { min-width: 0; }
+.model-report > div + div { border-left: 1px solid var(--line); padding-left: 20px; }
+.design-results .model-report p, .design-results .stage-note { font-size: 14px; line-height: 1.5; margin: 6px 0; }
+.model-report strong { color: var(--fg); }
+.stage-scroll { max-width: 100%; overflow-x: auto; margin: 14px 0; }
+.stage-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stage-table th, .stage-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 12px;
+  text-align: right;
+  color: var(--fg);
+}
+.stage-table thead th { color: var(--muted); font-weight: 600; }
+.stage-table tbody th { font-weight: 500; }
+.stage-table tr > :first-child { text-align: left; }
+.stage-table tbody tr:last-child { background: color-mix(in srgb,var(--accent) 6%,transparent); }
+#jointOptions { border-top: 1px solid var(--line); padding-top: 8px; }
+@container (max-width: 660px) {
+  .model-report { grid-template-columns: 1fr; gap: 12px; }
+  .model-report > div + div { border: 0; border-top: 1px solid var(--line); padding: 13px 0 0; }
+  .stage-table th, .stage-table td { padding: 8px 7px; font-size: 13px; }
+}
+
+.stage-table { white-space: normal; }
+.stage-table td { overflow-wrap: anywhere; }
+.stage-table sub { white-space: nowrap; }
+@container (max-width: 560px) {
+  .wide-comparison, .wide-comparison tbody, .wide-comparison tr { display: block; }
+  .wide-comparison thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .wide-comparison tbody th { display: block; font-weight: 650; }
+  .wide-comparison td { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; }
+  .wide-comparison td::before { content: attr(data-column); color: var(--muted); text-align: left; }
+}

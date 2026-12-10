@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {period,finiteModes} from './physics.js';
+import {period,finiteModes,edges} from './physics.js';
 import {periodicStack,solveStack,fieldStack,stackFromSpacers,overlapFields} from './design-physics.js';
 import {runTask,inverse,randomStack} from './design-engine.js';
 const p={nl:1.6,nh:3.5,nc:1.6,d1:100,d2:100,d3:200,pol:'TM'},lambda=1000,n=9;
@@ -173,4 +173,74 @@ test('inverse design changes only internal spacers and its selected mode can be 
  const next=runTask({...base,mode,stack:r.stack,task:'dispersion',start:998,end:1002,points:5});
  assert.equal(next.data[2].neff,r.selected.neff);
  assert.ok(Number.isFinite(next.data[2].D));
+});
+
+const edgeDesign={...targetDesign,n:5,mode:5,edgeOrder:1,targetD:-17};
+test('the decaying edge solution seeds a finite calculation at exactly the same dimensions',()=>{
+ const {best,stages:{semi,finite,reason},selected}=runTask(edgeDesign);
+ assert.equal(reason,null);
+ assert.equal(finite.d2,semi.d2);
+ assert.equal(finite.d3,semi.d3);
+ const q={...p,d2:semi.d2,d3:semi.d3};
+ const index=l=>{
+  const f=period(q)/l,m=edges(q,f).find(m=>m.order===edgeDesign.edgeOrder);
+  assert.ok(m.x>q.nc*f&&Math.abs(m.factor)<1);
+  return m.x/f;
+ };
+ assert.equal(semi.neff,index(lambda));
+ const [a,b,c,d,e]=[-2,-1,0,1,2].map(j=>index(lambda+j));
+ const D=-lambda*1e13/299792458*(-a+16*b-30*c+16*d-e)/12;
+ assert.ok(Math.abs(semi.D-D)<1e-6);
+ const check=runTask({...edgeDesign,p:q,task:'dispersion',start:998,end:1002,points:5}).data[2];
+ assert.ok(Math.abs(check.neff-finite.neff)<1e-10);
+ assert.ok(Math.abs(check.D-finite.D)<1e-6);
+ assert.ok(Math.abs(finite.D-semi.D)>.1);
+ assert.equal(selected.level,edgeDesign.mode);
+ assert.ok(best.score<finite.score&&best.score<1e-4);
+});
+test('the joint target uses dimensionless errors and preserves the dispersion error in physical units',()=>{
+ const options={...edgeDesign,targetIndex:2.68,indexScale:.01,dispersionScale:2};
+ const {best,stages}=runTask(options);
+ for(const r of [stages.semi,stages.finite,best]){
+  assert.equal(r.score,Math.abs(r.D-options.targetD));
+  const expected=Math.hypot(r.score/options.dispersionScale,(r.neff-options.targetIndex)/options.indexScale);
+  assert.ok(Math.abs(r.loss-expected)<1e-12);
+ }
+ assert.ok(best.loss<stages.finite.loss&&best.loss<1e-4);
+ for(const invalid of [{indexScale:0},{dispersionScale:Infinity},{targetIndex:NaN}]){
+  assert.throws(()=>runTask({...options,...invalid}),/positive/);
+ }
+});
+test('both stages report the full band and keep a better input design if necessary',()=>{
+ const options={...edgeDesign,objective:'band',band:50,targetIndex:2.62};
+ const input=runTask({...options,d2min:p.d2,d2max:p.d2,d3min:p.d3,d3max:p.d3}).best;
+ const {best,stages}=runTask(options);
+ for(const r of [stages.semi,stages.finite,best]){
+  assert.equal(r.searchSamples,5);
+  assert.equal(r.samples.length,17);
+  assert.equal(r.samples[0].lambda,975);
+  assert.equal(r.samples.at(-1).lambda,1025);
+  assert.equal(r.samples[8].D,r.D);
+  const rms=Math.sqrt(r.samples.reduce((sum,s)=>sum+(s.D-options.targetD)**2,0)/17);
+  assert.ok(Math.abs(rms-r.score)<1e-12);
+ }
+ assert.ok(best.loss<=stages.finite.loss&&best.loss<=input.loss);
+});
+test('unmatched cladding or an unavailable gap triggers an explicit finite-only search',()=>{
+ const fixed={...edgeDesign,d2min:p.d2,d2max:p.d2,d3min:p.d3,d3max:p.d3};
+ for(const [changes,reason] of [[{p:{...p,nc:1.55}},/cladding/],[{edgeOrder:99},/gap/],[{edgeOrder:null},/reference/]]){
+  const {best,stages}=runTask({...fixed,...changes});
+  assert.match(stages.reason,reason);
+  assert.equal(stages.semi,null);
+  assert.equal(stages.finite,null);
+  assert.ok(Number.isFinite(best.D));
+ }
+});
+test('a semi-infinite seed that loses the selected finite branch is reported and discarded',()=>{
+ const {best,stages,selected}=runTask({...edgeDesign,mode:6,d2min:5,d2max:100,d3min:103,d3max:225,targetD:0,targetIndex:1.601});
+ assert.ok(stages.semi);
+ assert.equal(stages.finite,null);
+ assert.match(stages.reason,/could not be tracked/);
+ assert.equal(selected.level,6);
+ assert.ok(Number.isFinite(best.D));
 });

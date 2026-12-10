@@ -1,3 +1,4 @@
+import {envelopeLevels} from './design-envelope.js?v=1';
 import {period,edges,bisect} from './physics.js';
 import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields,nodeCount} from './design-physics.js';
 const C=299792458;
@@ -39,10 +40,9 @@ export function inverse(p,n,lambda,ref,target,min,max,source=periodicStack(p,n))
  if(A.length!==n||A.some(x=>!Number.isFinite(x)||x<=0))throw Error(`Enter exactly ${n} positive target amplitudes, one per dimer.`);
  if(!(min>0&&max>=min))throw Error('Spacer limits must be positive and ordered.');
  const cell={...p,d2:source[1].thickness,d3:source[2].thickness};
- const f=period(cell)/lambda,solutions=edges(cell,f).sort((a,b)=>Math.abs(a.x/f-ref.neff)-Math.abs(b.x/f-ref.neff));
- if(!solutions.length)throw Error('No semi-infinite edge solution is available for this dimer and wavelength.');
+ const f=period(cell)/lambda,solutions=edges(cell,f).filter(e=>ref.neff*f>e.gap.l.x&&ref.neff*f<e.gap.h.x).sort((a,b)=>Math.abs(a.x/f-ref.neff)-Math.abs(b.x/f-ref.neff));
+ if(!solutions.length)throw Error('Choose a finite mode in the same reference gap as a semi-infinite edge solution.');
  const edge=solutions[0],edgeIndex=edge.x/f;
- if(Math.abs(edgeIndex-ref.neff)>.03)throw Error('Choose a finite mode close to a semi-infinite edge solution before designing its envelope.');
  const gamma=2*Math.PI/lambda*Math.sqrt(edgeIndex**2-p.nl**2),factor=Math.abs(edge.factor);
  if(!(gamma>0&&factor>0))throw Error('The reference edge solution must decay in the spacer.');
  // The eigenvector of an identical symmetric dimer is unchanged when only d1 varies.
@@ -111,7 +111,7 @@ export function cutoff(p,stack,start,end,count,ref,feature){
 }
 // The Sturm level fixes the node count even without mirror symmetry.
 // Compare the fields on the centred coordinate z/L−½.
-function designBranch(p,stack,lambda,ref,referenceLength){
+export function designBranch(p,stack,lambda,ref,referenceLength){
  // Only the requested Sturm level is needed at each wavelength. Its node
  // count changes at the same effective index found by solveStack.
  const level=ref.level,lo=p.nc+Math.max(1e-9,Math.abs(p.nc)*1e-10),hi=p.nh-1e-10;
@@ -126,84 +126,186 @@ function designBranch(p,stack,lambda,ref,referenceLength){
 }
 // Five-point curvature in nm. The differentiation step depends on the
 // local wavelength, independently of the requested design bandwidth.
-function designDispersion(p,stack,lambda,mode){
+function branchDispersion(modeAt,lambda,mode){
  const h=.001*lambda;
- const sides=[-2,-1,1,2].map(j=>designBranch(p,stack,lambda+j*h,mode));
+ const sides=[-2,-1,1,2].map(j=>modeAt(lambda+j*h,mode));
  if(sides.some(m=>!m))return null;
  const [a,b,c,d]=sides.map(m=>m.neff-mode.neff);
  return -lambda*1e13/C*(16*(b+c)-a-d)/(12*h*h);
 }
 
-function withDimer(stack,d2,d3){
+export function designDispersion(p,stack,lambda,mode){
+ return branchDispersion((l,ref)=>designBranch(p,stack,l,ref),lambda,mode);
+}
+export function withDimer(stack,d2,d3){
  return stack.map(a=>a.kind==='film'?{...a,thickness:d2}:a.kind==='dimer gap'?{...a,thickness:d3}:a);
 }
-export function optimize(p,n,lambda,range2,range3,objective,band,ref,targetD=0,source=periodicStack(p,n)){
+function edgeBranch(p,lambda,order){
+ const f=period(p)/lambda;
+ const edge=edges(p,f).find(m=>m.order===order&&m.x>p.nc*f&&Math.abs(m.factor)<1);
+ return edge?{neff:edge.x/f}:null;
+}
+const around=(range,x,radius)=>[Math.max(range[0],x-radius),Math.min(range[1],x+radius)];
+const span=range=>range[1]-range[0];
+const inside=(x,range)=>x>=range[0]&&x<=range[1];
+
+// With two targets, matching D alone can move the index away from its target.
+// Use the local sensitivities of both residuals, accepting only improvements.
+function refineJoint(evaluate,residuals,start,range2,range3){
+ let best=start;
+ const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+ for(let i=0;i<6&&best.loss>1e-6;i++){
+  const r=residuals(best);
+  function slope(key,range){
+   const h=Math.min(.01,span(range)/2);
+   if(!h)return r.map(()=>0);
+   for(const step of [h,-h]){
+    const x=best[key]+step;
+    if(!inside(x,range))continue;
+    const c=key==='d2'?evaluate(x,best.d3):evaluate(best.d2,x);
+    if(c)return residuals(c).map((v,j)=>(v-r[j])/step);
+   }
+   return r.map(()=>0);
+  }
+  const u=slope('d2',range2),v=slope('d3',range3);
+  const a=dot(u,u),b=dot(u,v),c=dot(v,v),du=dot(u,r),dv=dot(v,r),det=a*c-b*b;
+  const independent=det>1e-12*a*c;
+  const dx=independent?(b*dv-c*du)/det:(a?-du/a:0);
+  const dy=independent?(b*du-a*dv)/det:(!a&&c?-dv/c:0);
+  let next=null;
+  for(let t=1;t>=1/32;t/=2){
+   const trial=evaluate(clamp(best.d2+t*dx,...range2),clamp(best.d3+t*dy,...range3));
+   if(trial&&trial.loss<best.loss){next=trial;break;}
+  }
+  if(!next)break;
+  best=next;
+ }
+}
+
+function spectralDesign(o,ref,source){
+ const {p,lambda,objective,band,targetD=0,targetIndex=null,indexScale=.001,dispersionScale=1,edgeOrder}=o;
+ const range2=[o.d2min,o.d2max],range3=[o.d3min,o.d3max];
  const broadband=objective==='band'||objective==='flat';
  if(!broadband&&objective!=='point'&&objective!=='zero')throw Error('Choose a wavelength or a wavelength band.');
  if(!Number.isFinite(targetD))throw Error('Enter a finite dispersion target.');
+ if(targetIndex!==null&&!(Number.isFinite(targetIndex)&&targetIndex>0))throw Error('Enter a positive effective index target.');
+ if(![indexScale,dispersionScale].every(x=>Number.isFinite(x)&&x>0))throw Error('Both error scales must be positive finite numbers.');
  if(!(lambda>0)||!Number.isFinite(lambda))throw Error('Enter a positive centre wavelength.');
  if(broadband&&!(band>0&&band<2*lambda))throw Error('The band must have positive width and positive wavelengths.');
- const searchSamples=broadband?5:1;
- const cache=new Map(),length=stackLength(source);
- function evaluate(d2,d3,count=searchSamples){
-  const key=[d2,d3,count].join('/');
-  if(cache.has(key))return cache.get(key);
-  const q={...p,d2,d3},stack=withDimer(source,d2,d3);
-  const base=designBranch(q,stack,lambda,ref,length);
-  if(!base)return null;
-  const samples=[],mid=(count-1)/2;
-  for(let i=0;i<count;i++){
-   const l=i===mid?lambda:lambda+band*(i-mid)/(count-1);
-   const mode=i===mid?base:designBranch(q,stack,l,base);
-   if(!mode)return null;
-   const D=designDispersion(q,stack,l,mode);
-   if(!Number.isFinite(D))return null;
-   samples.push({lambda:l,D});
+ const searchSamples=broadband?5:1,reportSamples=broadband?17:1;
+ const initial={d2:source[1].thickness,d3:source[2].thickness};
+ const includeInitial=inside(initial.d2,range2)&&inside(initial.d3,range3);
+ const length=stackLength(source);
+ function residuals(candidate){
+  const scale=dispersionScale*Math.sqrt(candidate.samples.length);
+  const r=candidate.samples.map(s=>(s.D-targetD)/scale);
+  if(targetIndex!==null)r.push((candidate.neff-targetIndex)/indexScale);
+  return r;
+ }
+
+ // The two models share the wavelength grid, differentiation and objective.
+ // The semi-infinite branch is identified by its gap at every stencil point.
+ function evaluator(semi){
+  const cache=new Map();
+  return function evaluate(d2,d3,count=searchSamples){
+   const key=[d2,d3,count].join('/');
+   if(cache.has(key))return cache.get(key);
+   cache.set(key,null);
+   const q={...p,d2,d3},stack=semi?null:withDimer(source,d2,d3);
+   const modeAt=semi
+    ? l=>edgeBranch(q,l,edgeOrder)
+    : (l,prev)=>designBranch(q,stack,l,prev??ref,prev?undefined:length);
+   const base=modeAt(lambda);
+   if(!base)return null;
+   const samples=[],mid=(count-1)/2;
+   for(let i=0;i<count;i++){
+    const l=i===mid?lambda:lambda+band*(i-mid)/(count-1);
+    const mode=i===mid?base:modeAt(l,base);
+    if(!mode)return null;
+    const D=branchDispersion(modeAt,l,mode);
+    if(!Number.isFinite(D))return null;
+    samples.push({lambda:l,D});
+   }
+   const score=Math.hypot(...samples.map(s=>s.D-targetD))/Math.sqrt(count);
+   const candidate={d2,d3,neff:base.neff,D:samples[mid].D,targetD,targetIndex,score,samples,searchSamples};
+   candidate.loss=Math.hypot(...residuals(candidate));
+   cache.set(key,candidate);
+   return candidate;
+  };
+ }
+
+ function search(evaluate,seed=null){
+  // A finite seed starts a local search. In its absence scan the full box.
+  const box2=seed?around(range2,seed.d2,span(range2)/4):range2;
+  const box3=seed?around(range3,seed.d3,span(range3)/4):range3;
+  const seen=new Set();
+  function trial(d2,d3){
+   const c=evaluate(d2,d3);
+   if(c)seen.add(c);
+   return c;
   }
-  const score=Math.hypot(...samples.map(s=>s.D-targetD))/Math.sqrt(count);
-  const candidate={d2,d3,neff:base.neff,D:samples[mid].D,targetD,score,samples,searchSamples};
-  cache.set(key,candidate);
-  return candidate;
- }
- const inside=(x,[lo,hi])=>x>=lo&&x<=hi;
- const d2=source[1].thickness,d3=source[2].thickness;
- const initial=inside(d2,range2)&&inside(d3,range3)?evaluate(d2,d3):null;
- const ranked=()=>Array.from(cache.values()).sort((a,b)=>a.score-b.score);
- let bounds2=range2,bounds3=range3;
- for(let round=0;round<3;round++){
-  const step2=(bounds2[1]-bounds2[0])/4,step3=(bounds3[1]-bounds3[0])/4;
-  for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)
-   evaluate(Math.min(bounds2[1],bounds2[0]+step2*i),Math.min(bounds3[1],bounds3[0]+step3*j));
-  const best=ranked()[0];
-  if(!best)throw Error('No trackable mode found in the chosen design range.');
-  bounds2=[Math.max(range2[0],best.d2-step2),Math.min(range2[1],best.d2+step2)];
-  bounds3=[Math.max(range3[0],best.d3-step3),Math.min(range3[1],best.d3+step3)];
- }
- const candidates=ranked();
- if(!broadband){
-  // Refine a bracket of the signed target without assuming that a crossing
-  // exists or that the mode remains guided between the two designs.
-  let a=candidates[0],b=candidates.find(c=>(c.D-targetD)*(a.D-targetD)<0);
-  for(let i=0;b&&i<24&&Math.min(a.score,b.score)>1e-7;i++){
-   const mid=evaluate((a.d2+b.d2)/2,(a.d3+b.d3)/2);
-   if(!mid)break;
-   if((mid.D-targetD)*(a.D-targetD)>0)a=mid;
-   else b=mid;
+  if(seed)trial(seed.d2,seed.d3);
+  if(includeInitial&&inside(initial.d2,box2)&&inside(initial.d3,box3))trial(initial.d2,initial.d3);
+  const ranked=()=>Array.from(seen).sort((a,b)=>a.loss-b.loss);
+  let bounds2=box2,bounds3=box3;
+  for(let round=0;round<3;round++){
+   const step2=span(bounds2)/4,step3=span(bounds3)/4;
+   for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)
+    trial(Math.min(bounds2[1],bounds2[0]+step2*i),Math.min(bounds3[1],bounds3[0]+step3*j));
+   const best=ranked()[0];
+   if(!best)return null;
+   bounds2=around(box2,best.d2,step2);
+   bounds3=around(box3,best.d3,step3);
   }
-  return ranked()[0];
+  const candidates=ranked();
+  if(targetIndex!==null)refineJoint(trial,residuals,candidates[0],box2,box3);
+  else if(!broadband){
+   let a=candidates[0],b=candidates.find(c=>(c.D-targetD)*(a.D-targetD)<0);
+   for(let i=0;b&&i<24&&Math.min(a.score,b.score)>1e-7;i++){
+    const mid=trial((a.d2+b.d2)/2,(a.d3+b.d3)/2);
+    if(!mid)break;
+    if((mid.D-targetD)*(a.D-targetD)>0)a=mid;
+    else b=mid;
+   }
+  }
+
+  // Compare the seed, input and leading designs on the same reporting grid.
+  let best=seed;
+  if(includeInitial){
+   const input=evaluate(initial.d2,initial.d3,reportSamples);
+   if(input&&(!best||input.loss<best.loss))best=input;
+  }
+  let checked=0;
+  for(const c of ranked()){
+   const result=evaluate(c.d2,c.d3,reportSamples);
+   if(!result)continue;
+   if(!best||result.loss<best.loss)best=result;
+   if(++checked===3||!broadband)break;
+  }
+  return best;
  }
- // Re-rank the leading geometries and the original design on a denser
- // grid, so the reported error always describes the plotted wavelengths.
- let best=initial&&evaluate(initial.d2,initial.d3,17);
- let checked=0;
- for(const candidate of candidates){
-  const refined=evaluate(candidate.d2,candidate.d3,17);
-  if(!refined)continue;
-  if(!best||refined.score<best.score)best=refined;
-  if(++checked===3)break;
+
+ const finite=evaluator(false),stages={semi:null,finite:null,reason:null};
+ if(Math.abs(p.nc-p.nl)>1e-8)stages.reason='The cladding and spacer indices differ.';
+ else if(!Number.isInteger(edgeOrder)||edgeOrder<1)stages.reason='The selected mode has no matching semi-infinite edge reference.';
+ else {
+  stages.semi=search(evaluator(true));
+  if(!stages.semi)stages.reason='No design retained the decaying edge mode in the requested gap at all sampled wavelengths.';
+  else {
+   const {d2,d3}=stages.semi;
+   stages.finite=finite(d2,d3,reportSamples);
+   if(!stages.finite)stages.reason='The selected finite mode could not be tracked at the semi-infinite design.';
+  }
  }
- if(!best)throw Error('The selected mode could not be tracked across the full band.');
- return best;
+ const best=search(finite,stages.finite);
+ if(!best)throw Error('No trackable mode found in the chosen design range at all sampled wavelengths.');
+ return {best,stages};
+}
+
+// Keep the original programmatic entry point for finite-only designs.
+export function optimize(p,n,lambda,range2,range3,objective,band,ref,targetD=0,source=periodicStack(p,n)){
+ const [d2min,d2max]=range2,[d3min,d3max]=range3;
+ return spectralDesign({p,lambda,d2min,d2max,d3min,d3max,objective,band,targetD},ref,source).best;
 }
 export function runTask(o){
  const {p,n,lambda,task}=o;
@@ -219,12 +321,19 @@ export function runTask(o){
  if(task==='dispersion')return {data:dispersion(p,stack,o.start,o.end,o.points,selected),selected,stack};
  if(task==='cutoff')return {data:cutoff(p,stack,o.start,o.end,o.points,selected,o.feature),selected,stack};
  if(task==='apodization'||task==='interface')return {modes:initial.map(({neff})=>neff),selected,stack};
- if(task==='inverse'){const inv=inverse(p,n,lambda,selected,o.target,o.min,o.max,stack),all=modes(p,inv.stack,lambda);if(!all.length)throw Error('The designed structure has no guided mode at this wavelength.');let mode=all.map(m=>({...m,overlap:overlapFields(selected.field,m.field)})).sort((a,b)=>b.overlap-a.overlap)[0];return {...inv,selected:mode,modes:all.map(m=>m.neff)};}
+ if(task==='inverse'){
+  const inv=inverse(p,n,lambda,selected,o.target,o.min,o.max,stack),all=modes(p,inv.stack,lambda);
+  const levels=envelopeLevels(p,lambda,inv.stack,inv.edgeIndex);
+  const pair=all.filter(m=>levels.includes(m.level));
+  if(!pair.length)throw Error('Neither branch near the isolated edge solution could be resolved as a guided mode. Try a different envelope or spacing range.');
+  const mode=pair.map(m=>({...m,overlap:overlapFields(selected.field,m.field)})).sort((a,b)=>b.overlap-a.overlap)[0];
+  return {...inv,selected:mode,modes:all.map(m=>m.neff)};
+ }
  if(task==='optimize'){
-  const best=optimize(p,n,lambda,[o.d2min,o.d2max],[o.d3min,o.d3max],o.objective,o.band,selected,o.targetD,stack);
+  const {best,stages}=spectralDesign(o,selected,stack);
   const q={...p,d2:best.d2,d3:best.d3},designed=withDimer(stack,best.d2,best.d3);
   const mode=designBranch(q,designed,lambda,selected,stackLength(stack));
-  return {best,selected:mode,stack:designed};
+  return {best,stages,selected:mode,stack:designed};
  }
  if(task==='disorder'){
   // Restarting the generator with consecutive seeds correlates the first layers.
