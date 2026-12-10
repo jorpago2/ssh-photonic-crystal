@@ -116,7 +116,7 @@
             <div id="detail" class="graph"></div>
             <div id="detailText" class="hint"></div>
             <div id="edgeExplanation" class="edge-explanation" hidden>
-              <svg viewBox="0 0 400 78" role="img" aria-label="Illustration of a field decaying away from the interface into the cladding and the photonic crystal">
+              <svg viewBox="0 0 400 105" role="img" aria-label="The mode propagates along y, out of the page, while its field decays away from the interface along z">
                 <rect x="3" y="2" width="194" height="73" fill="#f2eaf7"/>
                 <rect x="203" y="2" width="194" height="73" fill="#eaf2f8"/>
                 <path d="M197 4V75" stroke="#718297" stroke-dasharray="3 3"/>
@@ -124,8 +124,14 @@
                 <text x="100" y="18" text-anchor="middle" fill="#764896" font-size="12">Cladding</text>
                 <text x="300" y="18" text-anchor="middle" fill="#1b639a" font-size="12">Photonic crystal</text>
                 <text x="197" y="73" text-anchor="middle" fill="#405163" font-size="11">interface</text>
+                <path d="M265 91H330 M330 91l-6-3m6 3-6 3" fill="none" stroke="#405163" stroke-width="1.3"/>
+                <text x="336" y="95" fill="#405163" font-size="12">+z</text>
+                <circle cx="25" cy="90" r="6" fill="none" stroke="#405163"/>
+                <circle cx="25" cy="90" r="1.8" fill="#405163"/>
+                <text x="38" y="95" fill="#405163" font-size="12">+y (along the interface)</text>
               </svg>
-              <p>Illustration of a localized field. It decays away from the interface on both sides.</p>
+              <p>The mode propagates along y, parallel to the interface. Its field decays along z, away from the interface on both sides. The curve is illustrative.</p>
+              <p>The terms “incident” and “reflected” refer to mathematical components along z. In the evanescent cladding, these components grow and decay away from the interface. A bound mode contains only the decaying component.</p>
               <p>At the crossing, the tangential electric and magnetic fields match. Equivalently, the evanescent-wave reflection coefficient has a pole. Its magnitude squared is not the usual power reflectance in this regime.</p>
             </div>
           </section>
