@@ -1,0 +1,19 @@
+.contour-controls {margin-top:12px;font-size:14px}
+.contour-controls summary {cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
+.contour-controls summary span {font-weight:400}
+.contour-controls p,.contour-row small {color:var(--muted);font-size:13px;line-height:1.5}
+.contour-controls p {max-width:76ch;margin:4px 0 12px}
+.contour-row {
+  display:grid;
+  grid-template-columns:minmax(0,345px) minmax(110px,180px) auto;
+  align-items:end;
+  justify-content:start;
+  gap:6px 12px;
+  margin-bottom:12px;
+}
+.contour-row small {grid-column:1/-1}
+@container (max-width:520px) {
+  .contour-row {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .contour-row label:first-child {grid-column:1/-1}
+  .contour-controls :is(input,select,button) {min-height:44px}
+}

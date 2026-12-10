@@ -1,11 +1,13 @@
 import {parameters,keysFor,currentValue,sampleValues,suggestedRange,compatibleAxes} from './scan-input.js?v=59';
 import {scanPlot} from './scan-plot.js?v=58';
-import {scanMap} from './scan-map.js?v=59';
+import {scanMap} from './scan-map.js?v=67';
+import {mountContours} from './contour-controls.js?v=67';
+import {mountRefiner,nearestMode} from './scan-refine.js?v=67';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
 import {info} from './context-help.js?v=66';
-import {showFieldTab} from './result-tabs.js?v=64';
+import {showFieldTab} from './result-tabs.js?v=67';
 import {enlargePlot} from './plot-viewer.js?v=64';
 
 const metrics={
@@ -107,6 +109,8 @@ export function mountScan(host,applyPoint,previewPlanar){
    </div>
    <div class="scan-tools"><div class="scan-quantity"><div><label for="${host.id}Metric">Plot</label><span data-s="metricHelp"></span></div><select id="${host.id}Metric" data-s="metric"></select></div>
     <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="svg">SVG ↓</button></div>
+   <div data-s="contours" hidden></div>
+   <div data-s="refine" hidden></div>
    <div class="scan-display">
     <div class="scan-graphics">
      <div data-s="figure"></div>
@@ -158,7 +162,14 @@ export function mountScan(host,applyPoint,previewPlanar){
  let map=false,nx=0,first=true;
  // Keep the original sweep and its full-precision inputs while the waveguide
  // displays a sampled point. A new sweep starts from the live waveguide.
- let live=null,runOptions=null,applying=null,committing=false,applied=-1;
+ let live=null,runOptions=null,applying=null,committing=false,applied=null;
+ let series=[];
+ const history=[];
+ const overlays=mountContours(ui.contours,draw);
+ const refiner=mountRefiner(ui.refine,{
+   region:box=>ui.figure.firstElementChild?.showRegion?.(box),
+   calculate:refine,back:previousMap,cancel:stopRefining
+ });
  let previewJob=null,previewTimer,prepared=null,redrawPreview=null;
  const options=()=>({...base,key:ui.key.value,keyY:map?ui.keyY.value:undefined,hold:ui.hold.value});
  const modes=()=>base.v?base.result.modes:base.modes;
@@ -166,7 +177,8 @@ export function mountScan(host,applyPoint,previewPlanar){
  function reset(){
    cancelApply();
    clearPreview();
-   applied=-1;runOptions=null;back.hidden=ui.retained.hidden=true;
+   applied=null;runOptions=null;
+   history.length=0;series=[];refiner.reset();overlays.setData([],metrics,[],'',false);back.hidden=ui.retained.hidden=true;
    active?.abort();active=null;running(false);
    rows=[];ui.figure.replaceChildren();ui.output.hidden=true;ui.status.textContent='';
  }
@@ -227,11 +239,12 @@ export function mountScan(host,applyPoint,previewPlanar){
  }
  function draw(){
    if(!rows.length||!host.open||ui.figure.hidden||ui.figure.clientWidth<1)return;
-   const key=ui.metric.value,series=key==='fraction'?rows.map(r=>({...r,fraction:r.fraction==null?null:100*r.fraction})):rows;
+   const key=ui.metric.value;
    const args={rows:series,key,xlabel:parameters[ui.key.value],width:ui.figure.clientWidth,selected,reference,onSelect:inspect};
-   const plot=map?scanMap({...args,ylabel:parameters[ui.keyY.value],zlabel:metrics[key],referenceY}):
+   const plot=map?scanMap({...args,contours:overlays.levels(),onSelect:i=>{if(!refiner.pick(rows[i]))inspect(i);},ylabel:parameters[ui.keyY.value],zlabel:metrics[key],referenceY}):
      scanPlot({...args,ylabel:metrics[key]});
    ui.figure.replaceChildren(plot);
+   if(map)refiner.paint();
  }
  function inspect(index){
    if(index!==selected)cancelApply();
@@ -263,9 +276,9 @@ export function mountScan(host,applyPoint,previewPlanar){
  }
  function applicationState(message=''){
    const available=Number.isFinite(rows[selected]?.neff);
-   ui.apply.disabled=!available||!!applying||!!previewJob;
+   ui.apply.disabled=!available||!!applying||!!previewJob||!!active;
    ui.stopApply.hidden=!applying;
-   ui.apply.textContent=selected===applied?'Show applied mode':'Apply point and show mode';
+   ui.apply.textContent=rows[selected]===applied?'Show applied mode':'Apply point and show mode';
    ui.feedback.textContent=message||(!available?'No resolved mode is available at this point.':
      applying?'Solving the selected structure and checking the mode…':'');
  }
@@ -357,7 +370,7 @@ export function mountScan(host,applyPoint,previewPlanar){
  };
  ui.stopApply.onclick=()=>{cancelApply();applicationState('Cancelled. The structure is unchanged.');};
  ui.apply.onclick=async()=>{
-   if(selected===applied){showApplied();return;}
+   if(rows[selected]===applied){showApplied();return;}
    const row=rows[selected];
    if(!Number.isFinite(row?.neff)||applying)return;
    const job=new AbortController();applying=job;
@@ -368,7 +381,7 @@ export function mountScan(host,applyPoint,previewPlanar){
        if(!host.isConnected||!host.getClientRects().length)throw Error('Return to the sweep to apply this point.');
        committing=true;
        try{change();}finally{committing=false;}
-       applied=selected;
+       applied=row;
        ui.setup.hidden=true;
        ui.retained.hidden=back.hidden=false;
        ui.current.textContent=appliedText.textContent=pointLabel(row);
@@ -394,14 +407,65 @@ export function mountScan(host,applyPoint,previewPlanar){
    if(map){
      ui.caption.textContent='Select a cell or use the two sliders. '+count+' of '+rows.length+' cells have a value for this quantity.'+
        (count<rows.length?' Inspect a hatched cell to see why its value is unavailable.':'')+
-       (key==='D'?' Positive D indicates anomalous dispersion and negative D indicates normal dispersion. The black contour estimates D = 0 where the samples bracket a zero.':'');
+       (key==='D'?' Positive D indicates anomalous dispersion and negative D indicates normal dispersion.':'');
    }else{
      const issue=rows.find(r=>r.reason&&!/^Not sampled|^Tracking stopped at an earlier/.test(r.reason))?.reason;
      ui.caption.textContent=(count?'Select a point on the curve or move the slider. The grey dashed line marks the starting value when it lies in range. ':'')+
        (issue?'Some points are missing. '+issue:'');
    }
  }
- function present(){
+ function stopRefining(){
+   active?.abort();active=null;
+   applicationState();
+ }
+ function previousMap(){
+   if(active||!history.length)return;
+   cancelApply();
+   const old=history.pop();
+   rows=old.rows;runOptions=old.options;
+   present({metric:old.metric,index:old.selected});
+   refiner.focus();
+ }
+ async function refine(grid){
+   if(active)return;
+   cancelApply();
+   const job=new AbortController();active=job;
+   applicationState();
+   const {values:x,valuesY:y}=grid,dx=x.at(-1)-x[0],dy=y.at(-1)-y[0];
+   const cx=x[0]+dx/2,cy=y[0]+dy/2;
+   const progress=n=>{if(active===job)refiner.message('Calculating '+n+' / '+x.length*y.length+' points…');};
+   try{
+     let inputs={...runOptions,...grid},data;
+     progress(0);
+     if(vector){
+       const {resolveScan2D,run2D}=await import('./scan-2d.js?v=60');
+       job.signal.throwIfAborted();
+       // Restart field tracking near the chosen region, using a verified
+       // solution from the parent map rather than jumping from the design.
+       const anchor=rows[nearestMode(rows,cx,cy,dx,dy)];
+       const point=await resolveScan2D(runOptions,anchor,job.signal);
+       job.signal.throwIfAborted();
+       inputs={...inputs,...point,linked:point.v.linked};
+       data=await run2D(inputs,progress,job.signal);
+     }else data=await planarWorker(inputs,progress,job.signal);
+     if(active!==job)return;
+     const index=nearestMode(data,cx,cy,dx,dy);
+     if(index<0)throw Error('No mode was resolved in this region. The previous map is unchanged. Try a different region or a smaller step.');
+     const metric=ui.metric.value;
+     history.push({rows,options:runOptions,selected,metric});
+     active=null;rows=data;runOptions=inputs;
+     present({metric,index});
+     refiner.focus();
+   }catch(error){
+     if(active===job){active=null;refiner.message(error.message,true);applicationState();}
+   }
+ }
+ function present(restore){
+   nx=runOptions.values.length;
+   ui.figure.replaceChildren();
+   ui.setup.hidden=!!applied||history.length>0;
+   series=rows.some(r=>Number.isFinite(r.fraction))?
+     rows.map(r=>({...r,fraction:r.fraction==null?null:100*r.fraction})):rows;
    const valid=rows.filter(r=>Number.isFinite(r.neff));
    ui.status.textContent=valid.length+' of '+rows.length+' points resolved.';
    const keys=Object.keys(metrics).filter(k=>k!==ui.key.value&&(!map||k!==ui.keyY.value)&&valid.some(r=>Number.isFinite(r[k]))&&
@@ -411,8 +475,11 @@ export function mountScan(host,applyPoint,previewPlanar){
    if(expectsD&&!keys.includes('D'))ui.status.textContent+=' Dispersion is unavailable on this grid. Inspect a point for details.';
    const previous=ui.metric.value;
    ui.metric.replaceChildren(...keys.map(k=>new Option(metrics[k],k)));
-   if(map&&keys.includes('D'))ui.metric.value='D';
+   if(restore&&keys.includes(restore.metric))ui.metric.value=restore.metric;
+   else if(map&&keys.includes('D'))ui.metric.value='D';
    else if(keys.includes(previous))ui.metric.value=previous;
+   overlays.setData(map?series:[],metrics,keys,ui.metric.value,!!restore);
+   refiner.load(runOptions,history.length,valid.length);
    ui.output.hidden=false;
    ui.metric.disabled=ui.svg.disabled=ui.figure.hidden=!valid.length;
    ui.point.max=nx-1;
@@ -420,7 +487,7 @@ export function mountScan(host,applyPoint,previewPlanar){
    const dx=rows[nx-1].value-rows[0].value,dy=map?rows.at(-1).valueY-rows[0].valueY:1;
    const distance=r=>Math.hypot((r.value-reference)/dx,map?(r.valueY-referenceY)/dy:0);
    const pool=valid.length?valid:rows;
-   inspect(rows.indexOf(pool.reduce((a,b)=>distance(a)<=distance(b)?a:b)));
+   inspect(restore?.index??rows.indexOf(pool.reduce((a,b)=>distance(a)<=distance(b)?a:b)));
    caption();
  }
  function samples(suffix,ref){
@@ -445,7 +512,7 @@ export function mountScan(host,applyPoint,previewPlanar){
      const data=o.v?await (await import('./scan-2d.js?v=60')).run2D(inputs,progress,job.signal):
        await planarWorker(inputs,progress,job.signal);
      if(active!==job)return;
-     runOptions=inputs;rows=data;present();
+     active=null;running(false);runOptions=inputs;rows=data;present();
    }catch(error){if(active===job)ui.status.textContent=error.message;}
    finally{if(active===job){active=null;running(false);}}
  }
@@ -473,7 +540,11 @@ export function mountScan(host,applyPoint,previewPlanar){
    const data=rows.map(r=>({...meta,...Object.fromEntries(Object.entries(r).map(([k,v])=>[csvNames[k]??k,v]))}));
    downloadFile(filename()+'.csv',rowsCSV(data),'text/csv;charset=utf-8');
  };
- ui.svg.onclick=()=>downloadFile(filename()+'-'+ui.metric.value+'.svg',new XMLSerializer().serializeToString(ui.figure.firstElementChild),'image/svg+xml');
+ ui.svg.onclick=()=>{
+   const plot=ui.figure.firstElementChild.cloneNode(true);
+   plot.querySelectorAll('[data-region]').forEach(el=>el.remove());
+   downloadFile(filename()+'-'+ui.metric.value+'.svg',new XMLSerializer().serializeToString(plot),'image/svg+xml');
+ };
  new ResizeObserver(draw).observe(ui.figure);
  host.ontoggle=draw;
  function load(next){

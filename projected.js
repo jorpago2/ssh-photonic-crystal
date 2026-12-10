@@ -2,8 +2,7 @@ import {spectrum, edges, period} from './physics.js?v=9';
 import {indicesAt,rangeOf} from './material-laws.js?v=54';
 
 // Use the same frequency slices and band boundaries in both 1D views.
-export function projectedRows(p, max, includeEdges=false,min=0) {
-  const count=320;
+export function projectedRows(p, max, includeEdges=false,min=0,count=320) {
   const [lo,hi]=rangeOf(p.materials,p.linked);
   return Array.from({length:count},(_,i)=>{
     const f=min+(max-min)*(i+.5)/count,lambda=period(p)/f;

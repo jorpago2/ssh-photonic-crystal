@@ -9,8 +9,11 @@ import {
 import {axes} from "./diagram.js?v=1";
 import {mountPlotViewer} from "./plot-viewer.js?v=64";
 import {info,installHelp,setExample} from "./context-help.js?v=66";
-import {mountResultTabs} from "./result-tabs.js?v=64";
-import {mountScan} from "./scan-view.js?v=66";
+import {mountResultTabs} from "./result-tabs.js?v=67";
+import {mountLiveTune} from "./live-tune.js?v=67";
+import {projectedRows} from "./projected.js?v=67";
+import {mountScan} from "./scan-view.js?v=67";
+import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
@@ -51,6 +54,9 @@ const ranges = {
 };
 installHelp();
 mountResultTabs(false);
+const updatePhase=mountPhase($("phasePanel"));
+let openPhase=new URLSearchParams(location.search).get("phase")==="1";
+const updateTuning=mountLiveTune($("liveTune"));
 const updateScan=mountScan($("planarScan"),applyScanPlanar,previewPlanar);
 mountPlotViewer(false);
 let trackedFinite=null;
@@ -65,6 +71,7 @@ let p = { ...defaults },
   sp,
   ms,
   sweep = null,
+  bandPreview = null,
   job,
   seq = 0,
   key = "",
@@ -120,6 +127,7 @@ menu.onclick = event => {
 function showPanel(view) {
   const planar = ["bulk","edge","finite"].includes(view);
   document.body.classList.remove("editing", "editing2d", "editingDesign");
+  if(!planar)updatePhase(null,view);
   $("homeView").hidden = view !== "home";
   menu.close();
   modelNav.hidden = !mobileNav.matches && view === "home";
@@ -154,13 +162,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=66");
+  const response = await fetch("finite2d.html?panel=67");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=66");
+  const module = await import("./finite2d.js?v=67");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -431,6 +439,7 @@ function sync() {
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
   sourceParams = planarParams();
+  updateTuning({p,hold,finite:isFiniteGuide(),neff:modeData[pick]?.x / p.f});
   history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
@@ -816,7 +825,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
       line(X(x), b, X(x), b - 5) +
       line(X(x), t, X(x), t + 5) +
       txt(X(x), b + 19, fmt(x), K, "middle", 14);
-  for (const y of ticks(y0, y1, 6))
+  for (const y of ticks(y0, y1, h < 270 ? 3 : 6))
     s +=
       line(l, Y(y), l + 5, Y(y)) +
       line(r, Y(y), r - 5, Y(y)) +
@@ -871,12 +880,13 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
 function projected() {
   $("zoom").disabled = !sweep;
   document.querySelector("[data-save=project]").disabled = !sweep;
-  if (!sweep) {
+  const map = sweep ?? bandPreview;
+  if (!map) {
     $("project").innerHTML =
       '<div class="empty">Calculating projected bands…</div>';
     return;
   }
-  const {rows,min,max}=sweep,dy=(max-min)/rows.length,
+  const {rows,min,max}=map,dy=(max-min)/rows.length,
     xmax=Math.max(p.nh*p.f,...rows.map(row=>Math.max(row.nh||0,hasCladding()?row.nc||0:0)*row.f),p.materials?0:p.nh*max);
   const focus = modeData[pick]?.x ?? (p.f * (p.nl + p.nh)) / 2,
     dx = Math.max(0.035, p.f * 0.21),
@@ -958,12 +968,21 @@ function requestSweep() {
     seq++;
     const id = seq;
     sweep = null;
+    bandPreview = null;
     clearTimeout(timer);
     job?.terminate();
+    const [lo,hi]=rangeOf(p.materials,p.linked);
+    const min=period(p)/hi, max=Math.min(.9,period(p)/lo);
+    // Sample fewer frequencies while tuning. The selected modes and field
+    // still use the full solver. Only the worker result can be exported.
+    if ($("liveTune").open) {
+      bandPreview={min,max,rows:projectedRows(p,max,true,min,64)};
+    }
     timer = setTimeout(() => {
       job = new Worker("./sweep.js?v=54", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
+        bandPreview = null;
         sweep = e.data;
         if (!document.querySelector(".layout").hidden) projected();
         $("status").textContent = "";
@@ -971,16 +990,16 @@ function requestSweep() {
         $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
       job.onerror = () => {
+        if (id !== seq) return;
         $("status").textContent = "Map failed";
         $("error").textContent =
           "Could not compute the map. Reload the page or check the local server.";
         $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
-      const [lo,hi]=rangeOf(p.materials,p.linked);
-      job.postMessage({id,p,min:period(p)/hi,max:Math.min(.9,period(p)/lo)});
+      job.postMessage({id,p,min,max});
     }, 90);
   }
-  $("status").textContent = sweep ? "" : "Updating bands…";
+  $("status").textContent = sweep ? "" : bandPreview ? "Band preview. Refining the diagram…" : "Updating bands…";
   $("csv").disabled = !sweep;
 }
 function bulk() {
@@ -1267,6 +1286,12 @@ function render(prepared) {
   }
   pick = Math.min(pick, Math.max(0, modeData.length - 1));
   const modes=isFiniteGuide()?finiteAll:modeData;
+  updatePhase(p,tab);
+  if(openPhase&&!$("phasePanel").hidden){
+    openPhase=false;
+    $("phasePanel").open=true;
+    requestAnimationFrame(()=>$("phasePanel").scrollIntoView({block:"start"}));
+  }
   updateScan({view:tab,p:{...p},n:cells,hold,modes,index:modes.indexOf(modeData[pick])});
   sync();
   stack();
@@ -1277,7 +1302,7 @@ function render(prepared) {
   drawField();
   document
     .querySelectorAll("[data-save]")
-    .forEach((b) => (b.disabled = !$(b.dataset.save).querySelector("svg")));
+    .forEach((b) => (b.disabled = (b.dataset.save === "project" && !sweep) || !$(b.dataset.save).querySelector("svg")));
 }
 document.querySelectorAll("[data-save]").forEach(
   (b) =>

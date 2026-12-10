@@ -4,10 +4,10 @@ import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
 import {mountPlotViewer} from './plot-viewer.js?v=64';
-import {mountResultTabs} from './result-tabs.js?v=64';
+import {mountResultTabs} from './result-tabs.js?v=67';
 import {info as topicButton,installHelp,setExample} from './context-help.js?v=66';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=66';
+import {mountScan} from './scan-view.js?v=67';
 const $=id=>document.getElementById(id);
 if(!$('modelNav'))installHelp();
 for(const slot of document.querySelectorAll('.two-d [data-info2d]')){

@@ -1,0 +1,49 @@
+#liveTune {
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+#liveTune summary { padding: 11px 18px; font-weight: 600; cursor: pointer; }
+#liveTune[open] { padding-bottom: 10px; }
+#liveTune[open] summary { color: var(--accent); padding-bottom: 6px; }
+.tune-controls {
+  display: grid;
+  grid-template-columns: minmax(155px, 220px) minmax(70px, 1fr) 92px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+}
+.tune-controls select { min-width: 0; width: 100%; }
+#tuneSlider { grid-column: auto; height: 34px; min-width: 0; }
+#tuneValue { text-align: right; color: var(--accent); font-weight: 600; }
+#liveTune p { margin: 4px 18px 0; font-size: 13px; }
+#tuneNotice { color: var(--muted); }
+#tuneError { color: var(--accent); font-weight: 600; }
+#tuneError:empty { display: none; }
+
+/* Keep the control within reach while inspecting the field. On short
+   landscape screens, let the whole panel scroll out of the way. */
+@media (min-height: 640px) {
+  #liveTune[open] { position: sticky; top: 0; z-index: 3; }
+}
+@media (max-width: 900px) {
+  #liveTune[open] ~ .result-tabs { display: none; }
+  /* The three figures stay together while tuning. The usual panels,
+     metrics and full-size plots return when the control is closed. */
+  #liveTune[open] ~ .geometry { padding: 5px 10px; margin-bottom: 6px; }
+  #liveTune[open] ~ .geometry :is(.row,.metrics) { display: none; }
+  #liveTune[open] ~ .plots :is(#project,#field) { height: clamp(200px,27vh,300px); }
+  #liveTune[open] ~ .plots > section { margin-bottom: 6px; padding: 6px 10px; }
+  #liveTune[open] ~ .plots .row { margin-bottom: 0; }
+  #liveTune[open] ~ .plots .plot-caption > .hint:not(#fieldText) { display: none; }
+}
+@media (max-width: 600px) {
+  #liveTune summary { padding: 10px 12px; }
+  .tune-controls { grid-template-columns: minmax(0,1fr) auto; gap: 0 10px; padding: 0 12px; }
+  #tuneSlider { grid-area: 2 / 1 / 3 / -1; }
+  #liveTune p { margin: 0 12px; }
+  #liveTune #tuneNotice { margin-top: 2px; font-size: 12px; }
+  #liveTune[open] ~ .plots :is(#project,#field) { height: clamp(182px,23vh,240px); }
+  #liveTune[open] ~ .plots .tools select { margin: 0; }
+}

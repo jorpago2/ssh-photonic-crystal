@@ -20,6 +20,7 @@ export function mountResultTabs(vector) {
   const model = vector ? 'vector' : 'planar';
   const root = document.querySelector(vector ? '.two-results' : '.layout main');
   const comparison = vector && root.querySelector('.two-comparison');
+  const tuning = !vector && root.querySelector('#liveTune');
   const mobile = matchMedia('(max-width: 900px)');
   const bar = document.createElement('div');
   bar.className = 'result-tabs';
@@ -44,13 +45,17 @@ export function mountResultTabs(vector) {
     selected = name;
     for (const group of groups) {
       group.button.setAttribute('aria-pressed', String(group.name === name));
-      for (const panel of group.panels) panel.inert = mobile.matches && group.name !== name;
+      for (const panel of group.panels) panel.inert = mobile.matches && !tuning?.open && group.name !== name;
     }
     if (comparison) comparison.inert = mobile.matches && name === 'Results';
   }
   (comparison || root.querySelector('.geometry')).before(bar);
   mobile.addEventListener('change', () => select(selected));
-  switchers.set(vector, select);
+  if (tuning) tuning.addEventListener('toggle', () => select(selected));
+  switchers.set(vector, name => {
+    if (tuning && mobile.matches) tuning.open = false;
+    select(name);
+  });
   select(selected);
   return select;
 }

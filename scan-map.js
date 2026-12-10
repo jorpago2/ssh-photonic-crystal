@@ -89,7 +89,63 @@ export function zeroSegments(xs,ys,z){
   return lines;
 }
 
-export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,referenceY,onSelect}){
+// A line needs four resolved samples in both the colour map and its own
+// quantity. In particular, changing the colour scale never fills a hole.
+export function contourLines(xs,ys,rows,z,levels){
+  const seen=new Set();
+  return levels.flatMap(({key,value,label,report},index)=>{
+    const id=key+'='+value;
+    const skip=reason=>{report?.(reason);return [];};
+    if(!Number.isFinite(value))return skip('Enter a finite level.');
+    if(seen.has(id))return skip('This line is already listed.');
+    seen.add(id);
+    const values=rows.map((r,i)=>Number.isFinite(z[i])&&Number.isFinite(r[key])?r[key]:null);
+    const scale=colorScale(values,key);
+    if(!scale)return skip('No joint samples on this map.');
+    if(scale.flat)return skip('Too little variation to resolve a line.');
+    const segments=zeroSegments(xs,ys,values.map(v=>v==null?null:v-value));
+    if(!segments.length)return skip('No line crosses a fully sampled cell.');
+    report?.('');
+    const colors=['#17212b','#005da5','#a64200','#713681','#006964'];
+    const dashes=['none','9 5','2 4','9 4 2 4','4 3'];
+    const dash=dashes[(index+Math.floor(index/colors.length))%dashes.length];
+    return [{segments,label:label??key+' = '+value,color:colors[index%colors.length],dash}];
+  });
+}
+
+// Join adjacent segments so a dash continues across sample boundaries.
+// Round only the rendered positions, never the values used to find a level.
+export function contourPath(segments,X,Y){
+  const adjacent=new Map(),edges=[];
+  const point=([x,y])=>X(x).toFixed(5)+' '+Y(y).toFixed(5);
+  for(const segment of segments){
+    const [a,b]=segment.map(point);
+    if(a===b||adjacent.get(a)?.has(b))continue;
+    if(!adjacent.has(a))adjacent.set(a,new Set());
+    if(!adjacent.has(b))adjacent.set(b,new Set());
+    adjacent.get(a).add(b);
+    adjacent.get(b).add(a);
+    edges.push([a,b]);
+  }
+  const joints=new Set([...adjacent].filter(([,n])=>n.size!==2).map(([p])=>p));
+  let d='';
+  function trace(a,b){
+    d+='M'+a;
+    while(b){
+      d+='L'+b;
+      adjacent.get(a).delete(b);
+      adjacent.get(b).delete(a);
+      a=b;
+      b=joints.has(a)?null:adjacent.get(a).values().next().value;
+    }
+  }
+  for(const a of joints)for(const b of adjacent.get(a))trace(a,b);
+  for(const [a,b] of edges)if(adjacent.get(a).has(b))trace(a,b); // closed loops
+  return d;
+}
+
+export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,referenceY,onSelect,
+  contours=key==='D'?[{key:'D',value:0}]:[]}){
   const xs=[...new Set(rows.map(r=>r.value))],ys=[...new Set(rows.map(r=>r.valueY))];
   const z=rows.map(r=>Number.isFinite(r.neff)&&Number.isFinite(r[key])?r[key]:null);
   const scale=colorScale(z,key),missing=z.includes(null);
@@ -102,13 +158,21 @@ export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,
   const X=x=>left+(right-left)*(x-bx[0])/(bx.at(-1)-bx[0]);
   const Y=y=>bottom-(bottom-top)*(y-by[0])/(by.at(-1)-by[0]);
   const ref=reference>=xs[0]&&reference<=xs.at(-1)&&referenceY>=ys[0]&&referenceY<=ys.at(-1);
-  const lines=key==='D'&&scale&&!scale.flat&&scale.low<=0&&scale.high>=0?zeroSegments(xs,ys,z):[];
-  const legend=[...(ref?['Reference']:[]),'Selected',...(lines.length?['D = 0']:[]),...(missing?['No value']:[])];
+  const lines=contourLines(xs,ys,rows,z,contours);
+  const legend=[...(ref?['Reference']:[]),'Selected',...(missing?['No value']:[])];
   const columns=Math.min(legend.length,small?2:4),bar=bottom+80,legendY=bar+(scale?52:0);
-  const h=legendY+24*(Math.ceil(legend.length/columns)-1)+17;
+  const lineY=legendY+24*Math.ceil(legend.length/columns);
+  const lineRows=[];
+  for(const line of lines){
+    const space=Math.min(w-12,65+line.label.length*font*.57);
+    if(!lineRows.length||lineRows.at(-1).width+space>w-12)lineRows.push({width:0,items:[]});
+    lineRows.at(-1).items.push({...line,space});
+    lineRows.at(-1).width+=space;
+  }
+  const h=lineY+24*lineRows.length-7;
   const id='map'+(++serial),hatch='url(#'+id+'-hatch)';
   const svg=node('svg',{viewBox:`0 0 ${w} ${h}`,width:w,height:h,role:'img',
-    'aria-label':zlabel+' as a function of '+xlabel+' and '+ylabel,
+    'aria-label':zlabel+' as a function of '+xlabel+' and '+ylabel+(lines.length?'. Contours at '+lines.map(l=>l.label).join(', '):''),
     'font-family':'Arial, sans-serif','font-size':font,fill:ink,'text-anchor':'middle',
     style:'display:block;max-width:100%;height:auto;background:white;color-scheme:light'});
   const rect=(x,y,width,height,fill,stroke='none')=>node('rect',{x,y,width,height,fill,stroke});
@@ -132,10 +196,11 @@ export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,
     groups.set(fill,(groups.get(fill)||'')+`M${px[i]} ${py[j]}H${px[i+1]}V${py[j+1]}H${px[i]}Z`);
   });
   for(const [fill,d] of groups)svg.append(node('path',{d,fill,'shape-rendering':'crispEdges'}));
-  if(lines.length){
-    const d=lines.map(([a,b])=>`M${X(a[0])} ${Y(a[1])}L${X(b[0])} ${Y(b[1])}`).join('');
-    path(d,'white',3);path(d,'#15191e',1.7);
+  function strokeLine(d,{color,dash}){
+    for(const [stroke,size] of [['white',4],[color,2]])
+      svg.append(node('path',{d,stroke,fill:'none','stroke-width':size,'stroke-dasharray':dash,'stroke-linejoin':'round'}));
   }
+  for(const line of lines)strokeLine(contourPath(line.segments,X,Y),line);
   svg.append(rect(left,top,right-left,bottom-top,'none',ink));
   for(const v of xt){
     const x=X(v);
@@ -162,6 +227,24 @@ export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,
     return marker;
   };
   if(ref)cross(X(reference),Y(referenceY));
+  const region=node('g',{'data-region':'','pointer-events':'none'});
+  svg.append(region);
+  svg.showRegion=bounds=>{
+    region.replaceChildren();
+    if(!bounds)return;
+    const {x0,x1,y0,y1}=bounds;
+    const x=Math.min(X(x0),X(x1)),y=Math.min(Y(y0),Y(y1));
+    const dx=Math.abs(X(x1)-X(x0)),dy=Math.abs(Y(y1)-Y(y0));
+    const outline=(stroke,size)=>({'stroke-width':size,stroke,fill:'none'});
+    if(!dx&&!dy){
+      for(const [color,size] of [['white',4],[ink,2]])
+        region.append(node('rect',{x:x-10,y:y-10,width:20,height:20,...outline(color,size)}));
+      return;
+    }
+    region.append(node('rect',{x,y,width:dx,height:dy,fill:'#0072b2','fill-opacity':.14}));
+    const d=`M${x} ${y}h${dx}v${dy}h-${dx}Z`;
+    region.append(node('path',{d,...outline('white',4)}),node('path',{d,...outline(ink,2),'stroke-dasharray':'7 4'}));
+  };
   const cursor=ring(0,0);
   svg.selectCell=index=>{
     const row=rows[index];
@@ -190,17 +273,31 @@ export function scanMap({rows,key,xlabel,ylabel,zlabel,width,selected,reference,
     const x=w/2+(i%columns-(count-1)/2)*slot-29,y=legendY+24*Math.floor(i/columns);
     if(label==='Reference')cross(x,y);
     else if(label==='Selected')ring(x,y);
-    else if(label==='D = 0')path(`M${x-9} ${y}h18`,'#15191e',1.7);
     else svg.append(rect(x-8,y-6,16,12,hatch,ink));
     text(x+15,y+font*.34,label,{'text-anchor':'start'});
   });
+  lineRows.forEach(({width,items},i)=>{
+    let x=(w-width)/2+8;
+    const y=lineY+24*i;
+    for(const line of items){
+      strokeLine(`M${x} ${y}h32`,line);
+      text(x+40,y+font*.34,line.label,{'text-anchor':'start'},line.space-53);
+      x+=line.space;
+    }
+  });
+  svg.sampleAt=(clientX,clientY)=>{
+    const matrix=svg.getScreenCTM();
+    if(!matrix)return -1;
+    const {x,y}=new DOMPoint(clientX,clientY).matrixTransform(matrix.inverse());
+    if(x<left||x>right||y<top||y>bottom)return -1;
+    const i=px.slice(1).findIndex(v=>x<=v),j=py.slice(1).findIndex(v=>y>=v);
+    return i>=0&&j>=0?j*xs.length+i:-1;
+  };
   if(onSelect){
     svg.style.cursor='crosshair';
     svg.addEventListener('click',event=>{
-      const {x,y}=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      if(x<left||x>right||y<top||y>bottom)return;
-      const i=px.slice(1).findIndex(v=>x<=v),j=py.slice(1).findIndex(v=>y>=v);
-      if(i>=0&&j>=0)onSelect(j*xs.length+i);
+      const index=svg.sampleAt(event.clientX,event.clientY);
+      if(index>=0)onSelect(index);
     });
   }
   return svg;

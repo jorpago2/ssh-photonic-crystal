@@ -26,6 +26,12 @@ For measurements, paste or upload two CSV columns (wavelength and real index), c
 
 Custom materials are stored in this browser. Projects and shared model links include copies of assigned coefficients or measurements. Check the data before sharing a link, especially for proprietary measurements. Large tables can produce very long links.
 
+## Exploring the 1D models
+
+Open **Live tuning** to vary one parameter while viewing the structure, projected bands and field. The slider edits the active model, so export any sweep you want to keep first. When varying a layer thickness, check whether wavelength or normalized frequency is fixed.
+
+In the infinite crystal and semi-infinite waveguide, open [Topology and phase transitions](https://jorpago2.github.io/ssh-photonic-crystal/?v=67&phase=1#view=edge&hold=lambda). The diagram varies dimerization at fixed period and samples the wavelength. Select a point or play the transition to follow the bands and the symmetry of the fields. The Zak phase refers to the first band in the chosen inversion-symmetric cell. At a band touching the individual band phase is undefined. The semi-infinite edge solution is calculated separately for the termination and cladding. Exploring this diagram leaves the main design unchanged.
+
 ## Parameter sweeps
 
 Open **Parameter sweep** in any of the four models. Choose a starting solution and either **One parameter** for a curve or **Two parameters** for a colour map. Set the range and number of points for each axis. In 2D, solve the cross-section first. The sweep leaves the original design unchanged. Select a point to inspect it, switch the plotted quantity without recalculating, or export the plot as SVG and all samples as CSV. Export sweep data before editing the design manually or starting a new sweep. The CSV keeps full precision and gives reasons for missing samples.
@@ -46,7 +52,11 @@ Use **Back to map** or **Back to sweep** to try another point without repeating 
 
 ### Two-parameter maps
 
-Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=65&sweep=d2&against=d3#view=edge&hold=lambda). Open **Parameter sweep** and select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
+Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=67&sweep=d2&against=d3#view=edge&hold=lambda). Open **Parameter sweep** and select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. Select a hatched cell to inspect why the plotted quantity is unavailable.
+
+Open **Contour lines** to overlay several targets, such as zero dispersion and an effective index. The lines interpolate between neighbouring samples with valid values for both the background and the contour. An intersection gives a candidate geometry. Select a nearby point to inspect its calculated mode.
+
+With **Refine region**, select two opposite corners or enter the bounds and sample counts. **Calculate refined map** solves the waveguide again on the new grid. In 2D, tracking starts from a reproduced mode near the centre of the region. **Previous map** restores the preceding grid without recalculating it. Only **Apply point and show mode** changes the waveguide.
 
 The planar waveguides identify each point by the same mode labels used in the corresponding line sweep. They calculate dispersion from wavelength derivatives at fixed geometry, even when both map axes are dimensions. If you hold normalized frequency fixed instead, the operating wavelength changes across the map as the period changes.
 
