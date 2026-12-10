@@ -1,4 +1,4 @@
-import {runTask,modes} from './design-engine.js?v=4';
+import {runTask,modes} from './design-engine.js?v=5';
 import {classifyDesignModes} from './design-classify.js?v=3';
 import {projectedRows} from './projected.js?v=1';
 

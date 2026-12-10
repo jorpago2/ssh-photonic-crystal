@@ -1,14 +1,17 @@
+import {completedDesign,compatible,spacerInputs,matchMode} from './design-chain.js?v=1';
 import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
-import {fieldStack,overlapFields,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
-import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=4';
+import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
+import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=5';
 import {goalGraphic} from './design-icons.js?v=3';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=5';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=6';
 import {bandSvg} from './design-bands.js?v=2';
-import {formatResult as fmt,readParameter,readParameterList,setParameter} from './parameter-input.js?v=2';
+import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $=id=>document.getElementById(id);
 let state, worker;
+// Available while the page is open, including when switching between model tabs.
+const designs=[];
 const number=(id)=>$(id).type==='number'?readParameter($(id)):Number($(id).value);
 const tick=(x,span)=>Math.abs(x)<1e-10*span?'0':fmt(x);
 function scaleTicks(lo,hi,count){
@@ -22,15 +25,17 @@ const sub=s=>`<tspan baseline-shift="-0.28em" font-size="75%">${s}</tspan>`;
 const svgLabel=s=>escapeText(s).replace(/([nEH])_(eff|g|x)/g,(_,letter,index)=>letter+sub(index));
 const component=p=>p.pol==='TM'?'E_x':'H_x';
 function fieldKey(o){
- const marked=o.task==='interface' ? (o.interfaceKind==='domain'?' The dashed line marks the interface.':' The dashed line marks the centre of the modified gap.') : '';
+ const feature=o.feature||o;
+ const marked=feature.interfaceKind ? (feature.interfaceKind==='domain'?' The dashed line marks the interface.':' The dashed line marks the centre of the modified gap.') : '';
  return `<div class="field-key"><svg viewBox="-20 -32 60 50" aria-label="Cross-section axes" role="img">${axes(0,0)}</svg>
    <p class="hint">Light propagates along +<i>y</i>, out of the page. The field is uniform along <i>x</i> and normalized to its peak magnitude. The stack starts at <i>z</i> = 0. Blue shading marks the films.${marked}</p></div>`;
 }
 // The interface joins two different half-spacers. It need not bisect their sum.
 function featurePosition(stack,o){
- if(o.task!=='interface')return null;
- const domain=o.interfaceKind==='domain';
- const i=domain?4*o.cell:4*(o.cell-1)+2;
+ const feature=o.feature||o;
+ if(!feature.interfaceKind)return null;
+ const domain=feature.interfaceKind==='domain';
+ const i=domain?4*feature.cell:4*(feature.cell-1)+2;
  return stack.slice(0,i).reduce((z,a)=>z+a.thickness,0)+(domain?o.p.d1:stack[i].thickness)/2;
 }
 // Keep labels and axes aligned as the available panel width changes.
@@ -151,7 +156,7 @@ function cutoffResults(data,o){
     'The mode remains guided at every sampled wavelength.'}</p></div>
   <div><h3>Field near the edges</h3>${plot('Edge localization','Wavelength λ (nm)','Edge fraction',series('edge',o.threshold))}
   <p>The dashed line marks the chosen threshold of ${fmt(o.threshold)}. ${hits?'The fraction reaches this value at approximately '+hits+' nm.':'The tracked samples show no crossing.'} Crossing this threshold does not imply cutoff.</p></div></div>
-  <p class="hint">The edge fraction integrates the squared field in up to two periods at each end and divides by the integral over the plotted profile, including 1.5Λ of cladding on each side. ${o.n<=4?'Here the two edge regions cover the whole stack. ':''}The mode selector uses a separate comparison between the outer quarters and the centre.</p></section>`;
+  <p class="hint">The edge fraction integrates the squared field in up to two cells at each end and divides by the integral over the plotted profile, including 1.5Λ of cladding on each side. ${o.n<=4?'Here the two edge regions cover the whole stack. ':''}The mode selector uses a separate comparison between the outer quarters and the centre.</p></section>`;
 }
 function envelopeResults(result){
  const actual=[],spacers=[];
@@ -171,7 +176,7 @@ function envelopeResults(result){
   ${plot('Dimer field amplitude','Dimer number','Normalized amplitude',[{data:target,color:'#b95200',dash:true},{data:profile,color:'#0072b2',dots:true}])}
   <p>The largest amplitude difference is <strong>${fmt(worst)}</strong> at dimer ${errors.indexOf(worst)+1}. The blue points give the peak field magnitude in each dimer. The dashed curve shows the target. Each profile is normalized to its own maximum.</p>
   <p class="hint">The spacer design assumes a single edge in a semi-infinite crystal. In the finite waveguide, the two edges can couple. We show the guided mode with the largest field overlap with the original mode, so its envelope can differ from the target.</p>
-  <h3>Physical spacer thicknesses</h3><p>From left to right, the internal spacers measure ${spacers.slice(1,-1).map(fmt).join(', ')} nm. The two end layers each measure ${fmt(spacers[0])} nm.</p>
+  <h3>Physical spacer thicknesses</h3><p>From left to right, the internal spacers measure ${spacers.slice(1,-1).map(fmt).join(', ')} nm. The left and right end layers measure ${fmt(spacers[0])} and ${fmt(spacers.at(-1))} nm, respectively.</p>
   <p>${result.outside?`${result.outside} of the requested internal spacings fell outside the allowed range and were clipped.`:'All internal spacings fall within the specified limits.'}</p></section>`;
 }
 function optimizationResults(result,o){
@@ -203,7 +208,6 @@ function optimizationResults(result,o){
    <p class="hint">${limit?'At least one dimension lies at a search limit. ':''}${band?
      `We use ${b.searchSamples} wavelengths for the initial search and compare the closest designs at ${b.samples.length} wavelengths, including both ends of the band. The reported deviations apply to these samples.`:
      'We minimize the absolute deviation at the selected wavelength.'} Material indices remain fixed.</p>
-   <button id="labApply">Use these dimensions</button>
   </div>${curve}</div></section>`;
 }
 function disorderResults(result){
@@ -231,11 +235,57 @@ function draw(result,o){
   case 'disorder':html+=disorderResults(result);break;
  }
  showCharts(html);
- if ($('labApply')) $('labApply').onclick=()=>{
-   setParameter($('labD2'),result.best.d2);
-   setParameter($('labD3'),result.best.d3);
-   goTo(1);
- };
+ saveDesign(o,result);
+}
+
+function sourceLabel(source){
+ return `Design ${source.id} — ${goals[source.task].title}`;
+}
+function sourceDescription(source){
+ const label=source.feature?(source.feature.interfaceKind==='domain'?'two domains':'gap defect')
+   :source.uniform?'periodic stack':'custom spacers';
+ return `${source.n} cells, ${label}. ${source.p.pol} mode ${source.mode.level} at ${fmt(source.lambda)} nm, effective index ${fmt(source.mode.neff)}.`;
+}
+function updatePicker(){
+ const select=$('designSource');
+ select.replaceChildren(new Option('Original 1D waveguide','0'),...designs.map(d=>new Option(sourceLabel(d),d.id)));
+ select.value=String(state.sourceId);
+ $('sourcePicker').hidden=!designs.length;
+ const source=designs[state.sourceId-1];
+ $('sourceInfo').textContent=source?sourceDescription(source)+' Only tools compatible with this geometry are available.':'Start with the parameters from the 1D model.';
+ for(const button of $('goalPicker').querySelectorAll('[data-goal]')){
+  button.disabled=!compatible(source,button.dataset.goal);
+  button.title=button.disabled?'This tool requires a periodic starting structure or identical dimers.':'';
+ }
+}
+function saveDesign(o,result){
+ const source=completedDesign(o,result);
+ source.id=designs.push(source);
+ state.sourceId=source.id;
+ const select=$('nextTool');
+ select.replaceChildren();
+ for(const group of groups){
+  const options=document.createElement('optgroup');
+  options.label=group.title;
+  for(const task of group.tools){
+   if(compatible(source,task))options.append(new Option(goals[task].title,task));
+  }
+  if(options.children.length)select.append(options);
+ }
+ const suggested={optimize:'inverse',inverse:'disorder',apodization:'dispersion',interface:'disorder',dispersion:'disorder',cutoff:'disorder',disorder:'dispersion'};
+ select.value=source.n===1&&o.task==='optimize'?'dispersion':suggested[o.task];
+ $('continueInfo').textContent=o.task==='disorder'
+   ? 'Continue with the unperturbed waveguide and its selected mode.'
+   : ['inverse','apodization'].includes(o.task)
+     ? 'The next tool uses the new spacers. In a finite waveguide, changing them can shift the dispersion. You can check it with Calculate mode dispersion.'
+     : 'The next tool starts from this layer sequence and the selected mode at the operating wavelength.';
+ $('continueDesign').onclick=()=>chooseGoal(select.value,source);
+ updatePicker();
+}
+function layerSummary(stack){
+ const rows=stack.map((a,i)=>`<tr><td>${i+1}</td><td>${a.kind}</td><td>${fmt(a.thickness)}</td></tr>`).join('');
+ return `<details class="mode-criteria"><summary>Layer thicknesses from left to right</summary>
+   <div class="layer-list"><table><thead><tr><th>Layer</th><th>Type</th><th>Thickness (nm)</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 // Draw the same layer sequence that the selected calculation will solve.
 function renderDesignStructure(){
@@ -258,6 +308,15 @@ function renderDesignStructure(){
    if(kind==='defect'&&!(defect>0))throw Error('Enter a positive defect gap.');
    if(kind==='domain'){stack=interfaceStack(p,n,at);heading='Interface between domains';cell=at+1;marker={type:'interface',index:at};}
    else{stack=defectStack(p,n,at,defect);heading='Stack with gap defect';cell=at;marker={type:'defect',index:at};}
+  }else if(state.custom){
+   stack=state.source.stack.map(a=>({...a,index:a.kind==='film'?nh:nl}));
+   heading='Imported waveguide';
+   const feature=state.source.feature;
+   if(feature){
+    const domain=feature.interfaceKind==='domain';
+    marker={type:domain?'interface':'defect',index:feature.cell};
+    cell=domain?feature.cell+1:feature.cell;
+   }
   }else{stack=periodicStack(p,n);if(task==='inverse'||task==='optimize')heading='Reference stack before design';else if(task==='disorder')heading='Unperturbed reference stack';}
  }catch(error){host.innerHTML=`<p class="hint">${escapeText(error.message)}</p>`;return;}
  state.stack=stack;
@@ -310,7 +369,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=6',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=7',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -438,7 +497,7 @@ function selectMode() {
   if (state.task==='inverse') {
     try {
       // Check the same edge branch and spacer limits as the actual design.
-      inverse(p,n,lambda,ref,target,min,max);
+      inverse(p,n,lambda,ref,target,min,max,state.stack);
     } catch (e) {
       state.canRun=false;
       status(e.message,true);
@@ -459,6 +518,7 @@ function findModes() {
   $('labModeFilter').replaceChildren(new Option('All guided modes','all'));
   $('labMode').replaceChildren(new Option('Finding modes…',''));
   $('modeHelp').textContent='';
+  $('modeTransfer').textContent='';
   state.modeKey=null;
   showCharts('');
   state.loadingModes=true;
@@ -472,11 +532,14 @@ function findModes() {
       return;
     }
     state.modeKey=key;
-    const scores=list.map(m=>old ? overlapFields(old.field,m.field) : 0);
-    const tracked=Math.max(...scores)>=.5;
+    const match=matchMode(list,old);
+    const tracked=match>=0;
+    $('modeTransfer').textContent=!state.source.mode?'':tracked
+      ? `Mode ${match+1} is the suggested continuation. Check its field before calculating.`
+      : 'The previous mode could not be matched reliably. Choose a mode from the current structure.';
     const gap=state.task==='interface' ? list.findIndex(m=>m.kind==='gap mode') : -1;
     const edge=list.findIndex(m=>m.kind==='edge-localized');
-    const selected=tracked ? scores.indexOf(Math.max(...scores)) : gap>=0 ? gap : Math.max(0,edge);
+    const selected=tracked ? match : gap>=0 ? gap : Math.max(0,edge);
     setupModeFilter(selected,tracked);
   });
 }
@@ -500,14 +563,32 @@ function focusHeading(id) {
   $(id).focus({preventScroll:true});
   window.scrollTo(0,0);
 }
-function chooseGoal(task) {
-  if (task!==state.task) {
-    state.task=task;
-    state.reference=null;
-    state.modeKey=null;
-    state.modes=[];
-    $('designTool').innerHTML=fields[task];
+function chooseGoal(task,source=designs[state.sourceId-1]||state.original) {
+  if(!compatible(source,task))return;
+  state.source=source;
+  state.custom=!!source.stack&&!source.uniform;
+  state.base=state.p=source.p;
+  state.task=task;
+  state.reference=source.mode||null;
+  state.modeKey=null;
+  state.modes=[];
+  $('designTool').innerHTML=fields[task];
+  $('labPol').value=source.p.pol;
+  for(const k of ['Nh','Nl','Nc','D1','D2','D3'])setParameter($('lab'+k),source.p[k.toLowerCase()]);
+  $('labLinked').checked=!!source.p.linked;
+  $('labN').value=source.n;
+  $('labN').readOnly=state.custom;
+  setParameter($('labLambda'),source.lambda);
+  $('uniformLayers').hidden=state.custom;
+  $('savedLayers').hidden=!state.custom;
+  $('savedLayers').innerHTML=state.custom?layerSummary(source.stack):'';
+  if(state.custom&&task==='apodization'){
+   $('labKind').value='manual';
+   setParameterList($('labManual'),spacerInputs(source.stack));
+   $('labManual').dataset.edited='true';
   }
+  $('sourceBanner').hidden=!source.mode;
+  $('sourceBanner').textContent=source.mode?`Starting from ${sourceLabel(source)}. ${sourceDescription(source)}`:'';
   goTo(1);
 }
 function calculationSummary(o) {
@@ -545,6 +626,7 @@ function goTo(step) {
   $('goalPicker').hidden=step!==0;
   $('designFlow').hidden=step===0;
   if (!step) {
+    updatePicker();
     focusHeading('goalTitle');
     return;
   }
@@ -563,7 +645,11 @@ function goTo(step) {
     : state.task==='inverse'
       ? 'Start with identical dimers and match the cladding index to the spacer index. This lets us infer each spacing from the field envelope.'
       : 'Set the operating wavelength, polarization and layer dimensions for the reference waveguide.';
-  $('stepHint').textContent=[startHint,goal.hint,goal.mode,''][step-1];
+  const first=state.custom
+    ? 'We keep the saved layer thicknesses. You can change the wavelength, polarization or refractive indices below.'
+    : startHint;
+  $('stepHint').textContent=[first,goal.hint,goal.mode,''][step-1];
+  $('continuePanel').hidden=!finished;
   $('designMethod').hidden=step!==2;
   $('methodText').textContent=goal.method;
   $('guideFields').hidden=step!==1;
@@ -606,6 +692,8 @@ function nextStep() {
       state.options=readOptions(state.task,guide);
       renderDesignStructure();
       if (!state.stack) throw Error('Check the layer dimensions before selecting a mode.');
+      state.options.feature=state.source.feature;
+      state.options.stack=state.stack;
       goTo(3);
     } else if (step===3 && state.canRun) {
       const o={...state.options,mode:number('labMode')};
@@ -624,11 +712,15 @@ export function mountDesign(source) {
   if (state?.sourceKey===key) return;
   stopWorker();
   chartObserver.disconnect();
-  state={sourceKey:key,base:source.p,p:source.p,step:0};
+  state={sourceKey:key,original:source,sourceId:0,step:0};
   $('designView').innerHTML=`<main class="design-view">
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
       <p class="design-lead">Choose what you want to calculate or design in the finite waveguide.</p>
+      <div id="sourcePicker" class="chain-panel" hidden>
+        <label>Starting waveguide<select id="designSource"></select></label>
+        <div><p id="sourceInfo"></p><p class="hint">Previous designs are available while this page stays open.</p></div>
+      </div>
       ${groups.map(group=>`<div class="goal-group">
         <h2>${group.title}</h2>
         <div class="goal-grid">${group.tools.map(id=>`
@@ -643,7 +735,13 @@ export function mountDesign(source) {
       <div class="flow-heading"><h1 id="flowTitle" tabindex="-1"></h1>
         <button type="button" id="changeGoal" class="link">All objectives</button>
       </div>
+      <p class="hint" id="sourceBanner" hidden></p>
       <ol id="designProgress" aria-label="Design progress"></ol>
+      <div id="continuePanel" class="chain-panel" hidden>
+        <div><h2>Continue with this waveguide</h2><p class="hint" id="continueInfo"></p></div>
+        <label>Next tool<select id="nextTool"></select></label>
+        <button type="button" id="continueDesign">Continue</button>
+      </div>
       <div id="designBody">
         <section id="designInputs">
           <h2 id="stepTitle"></h2>
@@ -655,6 +753,7 @@ export function mountDesign(source) {
             <p id="modeSummary"></p>
             <label>Mode type<select id="labModeFilter"></select></label>
             <label><span>Guided mode (n<sub>eff</sub>)</span><select id="labMode"></select></label>
+            <p id="modeTransfer" class="hint"></p>
             <p id="modeHelp" class="hint"></p>
             <details class="mode-criteria">
               <summary>How are modes classified?</summary>
@@ -679,11 +778,8 @@ export function mountDesign(source) {
       </div>
     </div>
   </main>`;
-  $('labPol').value=source.p.pol;
-  for (const k of ['Nh','Nl','Nc','D1','D2','D3']) setParameter($('lab'+k),source.p[k.toLowerCase()]);
-  $('labLinked').checked=!!source.p.linked;
-  $('labN').value=source.n;
-  setParameter($('labLambda'),source.lambda);
+  $('designSource').onchange=()=>{state.sourceId=Number($('designSource').value);updatePicker();};
+  updatePicker();
   $('goalPicker').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>chooseGoal(b.dataset.goal));
   $('designProgress').onclick=e=>{
     const button=e.target.closest('button[data-step]');

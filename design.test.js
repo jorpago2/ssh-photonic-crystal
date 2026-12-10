@@ -103,3 +103,74 @@ test('the initial geometry competes even off grid, and the point derivative igno
  assert.equal(best.d3,p.d3);
  assert.equal(best.score,0);
 });
+
+test('an interface feeds its actual layers and chosen mode into the three analysis tools',()=>{
+ const base={p,n:7,lambda,mode:4,start:998,end:1002,points:5};
+ const source=runTask({...base,task:'interface',interfaceKind:'domain',cell:2});
+ const stack=structuredClone(source.stack);
+ // A supplied stack already includes any edits made before mode selection.
+ assert.deepEqual(runTask({...base,stack,task:'interface',cell:1,defect:10}).stack,source.stack);
+ for(const task of ['dispersion','cutoff','disorder']){
+  const result=runTask({...base,task,stack,amount:0,seed:1,realizations:5});
+  assert.deepEqual(result.stack,source.stack);
+  assert.deepEqual(result.selected,source.selected);
+  assert.equal(result.data[2].neff,source.selected.neff);
+ }
+});
+
+test('cutoff uses physical cell boundaries and includes the sampled cladding in the denominator',()=>{
+ // The joining spacer comprises 50 nm on the left and 100 nm on the right.
+ for(const [count,regions] of [[7,[[0,1000],[2500,3500]]],[4,[[0,2000]]]]){
+  const base={p,n:count,lambda,mode:4};
+  const {stack}=runTask({...base,task:'interface',interfaceKind:'domain',cell:2});
+  const {selected,data}=runTask({...base,stack,feature:{interfaceKind:'domain',cell:2},task:'cutoff',start:998,end:1002,points:5});
+  const field=selected.field;
+  const integral=(a,b)=>field.slice(1).reduce((sum,[x,y],i)=>{
+   const [u,v]=field[i];
+   const left=Math.max(a,u),right=Math.min(b,x);
+   if(right<=left)return sum;
+   const intensity=z=>v*v+(y*y-v*v)*(z-u)/(x-u);
+   return sum+(right-left)*(intensity(left)+intensity(right))/2;
+  },0);
+  const expected=regions.reduce((sum,[a,b])=>sum+integral(a,b),0)/integral(-Infinity,Infinity);
+  assert.ok(Math.abs(data[2].edge-expected)<1e-12);
+  assert.ok(data[2].edge<1);
+ }
+});
+
+test('dispersion design preserves asymmetric apodization throughout the search and in a new sweep',()=>{
+ const base={p,n,lambda,mode:9};
+ const source=runTask({...base,task:'apodization',kind:'linear',min:80,max:140});
+ const stack=structuredClone(source.stack);
+ assert.deepEqual(runTask({...base,stack,task:'apodization',kind:'manual',manual:''}).stack,source.stack);
+ const r=runTask({...base,stack,task:'optimize',objective:'point',d2min:80,d2max:120,d3min:170,d3max:250});
+ assert.deepEqual(stack,source.stack);
+ const q={...p,d2:r.best.d2,d3:r.best.d3};
+ assert.deepEqual(r.stack,stack.map(a=>a.kind==='spacer'?a:{...a,thickness:a.kind==='film'?q.d2:q.d3}));
+ assert.equal(r.selected.level,source.selected.level);
+ const normalize=(points,layers)=>{
+  const L=layers.reduce((sum,a)=>sum+a.thickness,0);
+  return points.map(([z,a])=>[z/L-.5,a]);
+ };
+ const expected=overlapFields(normalize(source.selected.field,stack),normalize(r.selected.field,r.stack));
+ assert.ok(Math.abs(r.selected.overlap-expected)<1e-10);
+ const sweep=runTask({...base,p:q,stack:r.stack,task:'dispersion',start:998,end:1002,points:5});
+ assert.ok(Math.abs(sweep.data[2].D-r.best.D)<1e-5);
+ assert.ok(Math.abs(sweep.selected.neff-r.best.neff)<1e-10);
+});
+
+test('inverse design changes only internal spacers and its selected mode can be used again',()=>{
+ const base={p,n,lambda,mode:9};
+ const source=runTask({...base,task:'apodization',kind:'linear',min:80,max:140});
+ const stack=structuredClone(source.stack);
+ const r=runTask({...base,stack,task:'inverse',target:'1 .9 .8 .7 .6 .5 .4 .3 .2',min:30,max:300});
+ assert.deepEqual(stack,source.stack);
+ assert.equal(r.spacers[0],80);
+ assert.equal(r.spacers.at(-1),140);
+ assert.deepEqual(r.stack,stackFromSpacers(p,r.spacers));
+ assert.notEqual(r.stack[4].thickness,stack[4].thickness);
+ const mode=r.modes.indexOf(r.selected.neff)+1;
+ const next=runTask({...base,mode,stack:r.stack,task:'dispersion',start:998,end:1002,points:5});
+ assert.equal(next.data[2].neff,r.selected.neff);
+ assert.ok(Number.isFinite(next.data[2].D));
+});

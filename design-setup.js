@@ -1,4 +1,4 @@
-import {apodized} from './design-engine.js?v=4';
+import {apodized} from './design-engine.js?v=5';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -80,12 +80,12 @@ export const waveguideFields = `
     ${input('labNc','Cladding n<sub>c</sub>',1,4.2)}
   </div>
   <label class="design-check"><input id="labLinked" type="checkbox">Match cladding to spacer</label>
-  <h3>Layer thicknesses (nm)</h3>
+  <div id="uniformLayers"><h3>Layer thicknesses (nm)</h3>
   <div class="design-controls">
     ${input('labD1','Intercell spacer d<sub>1</sub>',10,800)}
     ${input('labD2','Film d<sub>2</sub>',10,600)}
     ${input('labD3','Intracell gap d<sub>3</sub>',10,800)}
-  </div>`;
+  </div></div><div id="savedLayers" hidden></div>`;
 
 const sweep = input('labStart','Start wavelength (nm)',1) + input('labEnd','End wavelength (nm)',1)
   + input('labPoints','Wavelength samples',9,201,1,41);
@@ -93,7 +93,7 @@ const limits = input('labMin','Minimum spacer d<sub>1</sub> (nm)',0) + input('la
 export const fields = {
   dispersion: sweep,
   cutoff: sweep + input('labThreshold','Edge fraction threshold (0–1)',0,1,'any',0.5)
-    + '<p class="wide hint">The edge fraction compares the integrated field intensity in the first and last two periods with the total over the plotted profile, including the cladding. For four cells or fewer, the edge regions cover the whole stack.</p>',
+    + '<p class="wide hint">The edge fraction compares the integrated field intensity in the first and last two cells with the total over the plotted profile, including the cladding. For four cells or fewer, the edge regions cover the whole stack.</p>',
   apodization: `<label class="wide">Spacer profile<select id="labKind">
     <option value="linear">Linear</option><option value="gaussian">Gaussian</option>
     <option value="uniform">Uniform</option><option value="manual">Custom values</option>
@@ -101,7 +101,7 @@ export const fields = {
     <label class="wide" hidden>Spacer thicknesses (nm)<textarea required id="labManual" rows="3"></textarea></label>
     <p class="wide hint" id="profileHelp"></p>`,
   inverse: `<label class="wide"><span id="targetLabel"></span><textarea required id="labTarget" rows="3"></textarea></label>
-    ${limits}<p class="wide hint">These limits apply to the internal spacers. Each end layer keeps half the original spacer thickness, d<sub>1</sub>/2.</p>`,
+    ${limits}<p class="wide hint">These limits apply to the internal spacers. Both end layers retain their original thicknesses.</p>`,
   interface: `<label class="wide">Structure<select id="labInterface">
     <option value="domain">Reverse the dimerization</option><option value="defect">Change one intracell gap</option>
     </select></label>
