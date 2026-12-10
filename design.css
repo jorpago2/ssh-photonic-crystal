@@ -1,101 +1,150 @@
 .design-view {
-  max-width: 1680px;
-  padding: 20px;
+  max-width: 1360px;
+  padding: 26px 22px 24px;
 }
-.design-view .intro p {
-  margin: 5px 0 16px;
-  color: var(--muted);
-}
-.design-layout {
+.design-view h1:focus { outline: none; }
+.design-lead { margin: 6px 0 22px; color: var(--muted); }
+.goal-grid {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
-.design-view h2 { margin: 0 0 12px; }
-.design-view h3 {
-  margin: 0 0 8px;
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
   padding: 0;
-  border: 0;
-  font-size: 14px;
+  border-radius: 6px;
+  overflow: hidden;
 }
-.design-step + .design-step {
-  border-top: 1px solid var(--line);
-  margin-top: 16px;
-  padding-top: 16px;
+.goal-card:hover, .goal-card:focus-visible { border-color: var(--accent); }
+.goal-card svg { box-sizing: content-box; padding: 19px 0; border-bottom: 1px solid var(--line); }
+.goal-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 16px 6px;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
 }
-.design-step h3 {
+.goal-name span { color: var(--accent); }
+.goal-description { margin: 0 16px 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+#designFlow { max-width: 1160px; margin: auto; }
+.flow-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.flow-heading .link { white-space: nowrap; font-size: 14px; }
+#designProgress {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 18px 0;
+  padding: 0;
+  gap: 4px;
+}
+#designProgress li {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 8px 0 11px;
+  border-bottom: 3px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
 }
-.design-step h3 span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+#designProgress span {
   flex: none;
   width: 23px;
   height: 23px;
+  line-height: 21px;
+  text-align: center;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: var(--soft);
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
 }
-.design-step > .hint { margin: 0 0 10px; }
+#designProgress li.complete { border-color: var(--accent); }
+#designProgress button {
+  display: flex;
+  flex-direction: inherit;
+  align-items: center;
+  gap: inherit;
+  padding: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  min-height: 0;
+  color: var(--accent);
+}
+#designProgress button:hover { text-decoration: underline; }
+#designProgress [aria-current] { color: var(--accent); font-weight: 600; border-color: var(--accent); }
+#designProgress [aria-current] span { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+#designBody { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
+#designBody.choosing-mode { grid-template-columns: minmax(290px, .7fr) minmax(0, 1.5fr); }
+#designBody.show-results { display: block; }
+#designBody section { padding: 20px 22px; }
+#designBody .hint { font-size: 14px; }
+#designBody #stepHint { margin: 6px 0 16px; }
+#guideFields h3 { margin: 10px 0 8px; padding-top: 10px; }
 .design-controls, .design-tool {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
-  gap: 10px;
+  gap: 12px 16px;
 }
-.design-tool, .design-geometry { margin-top: 12px; }
-.design-geometry summary { cursor: pointer; font-size: 13px; font-weight: 600; }
-.design-geometry[open] summary { margin-bottom: 10px; }
-.design-controls label, .design-tool label {
+.design-controls { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#designInputs label {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
 }
-.design-controls input, .design-controls select, .design-tool input,
-.design-tool select, .design-tool textarea, #labTask {
+#designInputs :is(input:not([type=checkbox]),select,textarea) {
   width: 100%;
   min-width: 0;
+  padding: 7px 9px;
+  text-align: left;
   color: var(--fg);
+  font-size: 15px;
 }
-.design-controls label.design-check {
+#designInputs label.design-check {
   flex-direction: row;
   align-items: center;
   gap: 7px;
+  margin: 8px 0 0;
   color: var(--fg);
 }
-.design-controls label.design-check input { width: auto; margin: 0; flex: none; }
-.design-controls .wide, .design-tool .wide { grid-column: 1 / -1; }
+.design-check input { flex: none; margin: 0; }
+.design-tool .wide { grid-column: 1 / -1; }
+.design-tool .hint { margin: 0; }
 .design-tool textarea {
   font: inherit;
-  padding: 8px;
   resize: vertical;
   background: var(--paper);
   border: 1px solid var(--line);
+  border-radius: 3px;
 }
-.design-view .primary {
-  width: 100%;
-  margin-top: 16px;
-  background: #1b639a;
-  color: white;
+#labSource { text-align: center; }
+.design-structure { max-width: 380px; margin: 10px auto 0; }
+.design-structure p { color: var(--muted); }
+.design-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
 }
-.design-mobile { display: none; }
-#labSource { margin: 12px 0 0; }
-#labSource:empty { display: none; }
-.design-structure {
-  margin: 8px 0 2px;
-  border: 1px solid var(--line);
-  background: white;
-}
-.design-structure p { padding: 10px; margin: 0; color: #526276; }
-.design-output, .design-results, .design-chart { min-width: 0; }
+.design-actions button { min-width: 108px; padding: 9px 16px; }
+.design-actions .primary { background: var(--accent); border-color: var(--accent); color: var(--paper); font-weight: 600; }
+.design-actions .primary:hover:not(:disabled) { filter: brightness(.91); }
+#designStatus { flex: 1; margin: 0; color: var(--muted); font-size: 14px; }
+#designStatus.problem { color: #a63c17; }
+body.dark #designStatus.problem { color: #ffc480; }
+.design-results, .design-chart { min-width: 0; }
+.design-results h2 { margin: 0 0 12px; }
+.design-results h3 { margin: 0 0 8px; padding: 0; border: 0; }
 .design-results { container-type: inline-size; }
 .design-results svg, .design-structure svg {
   display: block;
@@ -142,25 +191,38 @@
 }
 .design-mode-list dt { color: var(--muted); }
 .design-mode-list dd { margin: 0; }
-#designStatus { white-space: pre-line; }
-.design-notice {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-left: 3px solid #ba6f25;
-  background: var(--soft);
-  color: var(--fg);
-  font-size: 13px;
+
+@media (max-width: 1110px) {
+  .goal-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
-@media (max-width: 900px) {
-  .design-view { padding: 12px; }
-  .design-layout { display: block; }
-  .design-layout #designParameters { display: none; }
-  .design-mobile { display: block; margin-bottom: 12px; }
-  .design-mobile button { width: 100%; padding: 10px; background: var(--accent); color: var(--paper); }
-  body.editingDesign #designParameters { display: block; }
-  body.editingDesign .design-view .intro,
-  body.editingDesign .design-view .design-mobile,
-  body.editingDesign .design-output { display: none; }
-  body.editingDesign #labView { display: block; }
-  .design-structure { max-width: 360px; }
+@media (max-width: 850px) {
+  .goal-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #designBody, #designBody.choosing-mode { display: block; }
+  .design-structure { max-width: 370px; }
+}
+@media (min-width: 851px) and (max-height: 800px) {
+  .design-view { padding-top: 15px; }
+  #designProgress { margin: 8px 0 12px; }
+  #designBody section { padding-block: 14px; }
+  .design-structure { max-width: 350px; }
+}
+@media (max-width: 600px) {
+  .design-view { padding: 16px 12px; }
+  .design-lead { margin-bottom: 14px; }
+  .goal-grid { grid-template-columns: 1fr; gap: 10px; }
+  .goal-card { display: grid; grid-template-columns: 31% minmax(0,1fr); align-items: center; }
+  .goal-card svg { grid-row: span 2; align-self: stretch; height: 100% !important; padding: 0; border: 0; }
+  .goal-name { margin: 11px 12px 4px; font-size: 15px; }
+  .goal-description { margin: 0 12px 12px; font-size: 13px; }
+  #designProgress { margin: 14px 0; }
+  #designProgress li { flex-direction: column; font-size: 12px; line-height: 1.25; text-align: center; gap: 5px; }
+  #designBody section { padding: 15px 13px; }
+  #designInputs :is(input:not([type=checkbox]),select,textarea) { font-size: 16px; }
+  .design-controls, .design-tool { gap: 12px 9px; }
+  .design-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .design-controls label:last-child { grid-column: 1 / -1; }
+  .design-actions { flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-bottom: max(10px,env(safe-area-inset-bottom)); }
+  .design-actions button { min-width: 90px; padding: 9px 12px; }
+  #designStatus { order: -1; flex-basis: 100%; }
+  #designStatus:empty { display: none; }
 }
