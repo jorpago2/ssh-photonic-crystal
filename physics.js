@@ -234,3 +234,28 @@ export function finiteProfile(p,f,N,mode) {
   const norm=Math.max(...out.map(v=>Math.abs(v[1]))), sign=mode.parity==='even'?1:-1;
   return [...out.slice(1).reverse().map(([z,y])=>[-z,sign*y/norm]),...out.map(([z,y])=>[z,y/norm])];
 }
+// Compare the mean squared scalar-field amplitude in the outer quarters
+// of the finite crystal with that in its central half.
+export function classifyFiniteMode(p, f, N, mode, spec) {
+  const gap = spec.gaps.find(g => g.l.parity && g.h.parity &&
+    mode.x > g.l.x && mode.x < g.h.x);
+  if (!gap) {
+    const inBand = spec.bands.some(b => mode.x >= b.l.x && mode.x <= b.h.x);
+    return { ...mode, kind: inBand ? "bulk-like" : "unclassified" };
+  }
+  const points = finiteProfile(p, f, N, mode);
+  let outer = 0, middle = 0;
+  for(let i=1;i<points.length;i++){
+    const [z0,a] = points[i-1], [z1,b] = points[i];
+    const lo=Math.max(z0,-N/2), hi=Math.min(z1,N/2);
+    if(hi<=lo) continue;
+    for (const [low,high,isOuter] of [[-N/2,-N/4,true],[-N/4,N/4,false],[N/4,N/2,true]]) {
+      const u=Math.max(lo,low), v=Math.min(hi,high);
+      if(v<=u) continue;
+      const interp=z=>a+(b-a)*(z-z0)/(z1-z0), au=interp(u), av=interp(v);
+      const integral=(v-u)*(au*au+au*av+av*av)/3;
+      if(isOuter) outer+=integral; else middle+=integral;
+    }
+  }
+  return { ...mode, kind: outer > middle ? "edge-localized" : "gap mode", outer, middle };
+}

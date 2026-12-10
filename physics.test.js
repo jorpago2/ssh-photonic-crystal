@@ -73,3 +73,13 @@ test('finite even and odd edge modes approach the semi-infinite solution', async
     for(let i=0;i<field.length;i++)near(field[i][1],s*field[field.length-1-i][1]);
   }
 });
+
+test('finite edge selector separates gap-localized and bulk-like modes', async () => {
+  const {finiteModes, classifyFiniteMode} = await import('./physics.js');
+  const classify=q=>finiteModes(q,.5,5).map(m=>classifyFiniteMode(q,.5,5,m,spectrum(q,.5)));
+  const modes=classify(p), edge=modes.filter(m=>m.kind==='edge-localized');
+  assert.equal(edge.length,2);
+  assert.deepEqual(edge.map(m=>m.parity),['even','odd']);
+  assert.ok(modes.some(m=>m.kind==='bulk-like'));
+  assert.equal(classify({...p,d1:150,d3:150}).filter(m=>m.kind==='edge-localized').length,0);
+});

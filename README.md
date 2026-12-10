@@ -10,6 +10,8 @@ We follow the geometry and polarization convention of [H. da Silva et al., Excep
 * **Semi-infinite guide.** Start with the reference geometry, hold the vacuum wavelength at 1000 nm and vary d₁ alone. With matched cladding the guided branch retains its effective index while the penetration changes, as long as it remains localized. Uncheck the cladding match and repeat with index 1.8. The exterior boundary condition now shifts the mode.
 * **Finite guide.** Set N between 1 and 12 complete cells, each running from d₁/2 to d₁/2. Identical claddings surround the finite stack. At the selected frequency, find all guided modes by matching the field and its weighted derivative to the decaying cladding field. Even and odd symmetry is measured about the centre. The grey regions show infinite-crystal bands for comparison. Finite modes are plotted at the selected frequency, without a finite dispersion sweep.
 
+The finite-mode selector shows edge-localized modes only. The table also lists other guided modes. A mode is called edge-localized when it lies inside a bounded gap of the reference infinite crystal and its mean squared scalar field in the outer quarters of the finite structure exceeds that in its central half. Modes inside an infinite-crystal band are labelled bulk-like. This is a practical, size-dependent classification, not a proof of topology. Modes that do not meet either category remain separately identified.
+
 Use Copy link to share parameters. Export individual vector plots as SVG or download the numerical results as CSV.
 
 ## Model and limits

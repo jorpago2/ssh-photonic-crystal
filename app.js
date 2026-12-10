@@ -11,7 +11,8 @@ import {
   finiteModes,
   finiteResidual,
   finiteProfile,
-} from "./physics.js?v=3";
+  classifyFiniteMode,
+} from "./physics.js?v=6";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#00846d",
@@ -45,6 +46,7 @@ let p = { ...defaults },
   hold = "f",
   pick = 0,
   modeData = [],
+  finiteAll = [],
   field = [],
   sp,
   ms,
@@ -613,7 +615,7 @@ function projected() {
       }
       s += line(l, Y(p.f), r, Y(p.f), K, 1.35, "5 4");
       if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
-      else if (isFiniteGuide()) for (const m of modeData) s += dot(X(m.x),Y(p.f),m.parity==="even"?G:V,4);
+      else if (isFiniteGuide()) for (const m of finiteAll) s += dot(X(m.x),Y(p.f),m.kind==="edge-localized"?R:m.kind==="bulk-like"?K:"#b67d1e",4);
       else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
       return s;
     },
@@ -637,7 +639,7 @@ function projected() {
     (isEdge()
       ? sw(R, "Guided edge modes") +
         (p.nc !== p.nl ? sw(V, "Cladding light line") : "")
-      : isFiniteGuide() ? sw(G,"Finite even modes") + sw(V,"Finite odd modes") : "");
+      : isFiniteGuide() ? sw(R,"Edge-localized") + sw(K,"Bulk-like") + sw("#b67d1e","Other or unclassified") : "");
 }
 function requestSweep() {
   const next = [p.d1, p.d2, p.d3, p.nl, p.nh, p.nc, p.pol].join("/");
@@ -649,7 +651,7 @@ function requestSweep() {
     clearTimeout(timer);
     job?.terminate();
     timer = setTimeout(() => {
-      job = new Worker("./sweep.js?v=3", { type: "module" });
+      job = new Worker("./sweep.js?v=6", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;
@@ -954,30 +956,30 @@ function finiteView() {
   $("edgeExplanation").hidden = true;
   $("rightTitle").textContent = "Field matching at the interface";
   const m=modeData[pick];
-  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Guided modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
+  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",modeData.length)+metric("Selected nₑff",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
   const lo=p.nc+1e-8, hi=p.nh-1e-8;
-  if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";return;}
+  if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";$("results").textContent="No guided modes found at this frequency.";return;}
   chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Normalized field mismatch",(X,Y,l,r)=>{
     let s=line(l,Y(0),r,Y(0),"#adb6be");
     for(const [parity,c] of [["even",G],["odd",V]]) {
       const points=Array.from({length:501},(_,i)=>{const n=lo+(hi-lo)*i/500; return [X(n),Y(finiteResidual(p,p.f,n*p.f,cells,parity))]});
       s+=path(points,c,2);
     }
-    for(const v of modeData)s+=dot(X(v.x/p.f),Y(0),v.parity==="even"?G:V,4);
+    for(const v of finiteAll)s+=dot(X(v.x/p.f),Y(0),v.kind==="edge-localized"?R:v.kind==="bulk-like"?K:"#b67d1e",4);
     return s;
   });
-  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. The left interface is satisfied by symmetry. Select a mode below to inspect its field.<br><br>The normalized mismatch at the right interface is" +
+  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Red markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
     '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
     "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
-  $("results").innerHTML=modeData.length?table(["Mode","nₑff","Symmetry"],modeData.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity])):"No guided modes found at this frequency.";
+  $("results").innerHTML=finiteAll.length?table(["Mode","nₑff","Symmetry","Classification"],finiteAll.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
   const m=modeData[pick], name=p.pol==="TE"?"Hₓ":"Eₓ", L=period(p), a=p.d1/(2*L),b=p.d2/L;
-  $("fieldTitle").textContent="Finite guided-mode field";
+  $("fieldTitle").textContent="Finite edge-localized mode";
   $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+(i+1)+' · '+v.parity+' · nₑff '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
   field=m?finiteProfile(p,p.f,cells,m):[];
-  if(!m){$("field").innerHTML='<div class="empty">No guided field at the selected frequency.</div>';$("fieldText").textContent="";return;}
+  if(!m){$("field").innerHTML='<div class="empty">No edge-localized mode found at this frequency. Guided bulk-like modes, if present, remain in the table.</div>';$("fieldText").textContent="The edge criterion requires an internal bandgap and a larger mean squared field in the outer quarters than in the central half of the finite crystal. It does not establish a topological origin.";return;}
   const left=-cells/2, right=cells/2;
   chart("field",left-1.5,right+1.5,-1.15,1.15,"Transverse position z / Λ","Normalized "+name,(X,Y,l,r,t,h)=>{
     let s=rect(l,t,X(left)-l,h-t,"#f1edf6")+rect(X(right),t,r-X(right),h-t,"#f1edf6");
@@ -989,13 +991,14 @@ function drawFiniteField() {
     s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
     return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
   },{h:265});
-  $("fieldText").textContent="The coloured layers show all "+cells+" cells. The field decays into the cladding at both ends. Parity is measured about the centre z = 0.";
+  $("fieldText").textContent="Edge-localized means the effective index lies in an internal bandgap of the infinite crystal and the mean squared field in the outer quarters exceeds that in the central half of the finite crystal. This practical criterion depends on N and does not establish a topological origin. Parity is measured about z = 0.";
 }
 function render() {
   $("error").textContent = "";
   sp = spectrum(p, p.f);
   ms = edges(p, p.f, sp);
-  modeData = isFiniteGuide() ? finiteModes(p,p.f,cells) : isEdge()
+  finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map(m=>classifyFiniteMode(p,p.f,cells,m,sp)) : [];
+  modeData = isFiniteGuide() ? finiteAll.filter(m=>m.kind==="edge-localized") : isEdge()
     ? ms
     : sp.bands.flatMap((b, i) =>
         [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
@@ -1051,7 +1054,7 @@ $("csv").onclick = () => {
       ["gap", "neff", "cell_factor", "depth_periods"],
       ...ms.map((m) => [m.order, m.x / p.f, m.factor, m.depth]),
     );
-  if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity"],...modeData.map((m,i)=>[i+1,m.x/p.f,m.parity]),["cells",cells]);
+  if (isFiniteGuide()) rows.push([],["finite_mode","neff","parity","classification"],...finiteAll.map((m,i)=>[i+1,m.x/p.f,m.parity,m.kind]),["cells",cells]);
   rows.push(
     [],
     ["z_over_period", "normalized_field"],
