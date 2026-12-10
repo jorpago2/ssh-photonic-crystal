@@ -42,5 +42,20 @@ test('finite 2D vector modes satisfy the eigenproblem', { timeout: 60000 }, asyn
  assert.equal(longGuide.result.nx,220);
  assert.equal(longGuide.result.ny,12);
  assert.ok(longGuide.result.modes.length>0);
+ const oneRegions=regions.slice(0,2).map((region,i)=>({
+  ...region,
+  vertices:region.vertices.map(vertex=>({...vertex,xUm:vertex.xUm+L}))
+ }));
+ const wideDomain=2.5;
+ const boundaryCase=new Promise(resolve=>resolveReply=resolve);
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:.5,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:24,meshStepXUm:wideDomain/2048,meshStepYUm:.24,modeCount:1,polygonRegions:oneRegions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ const largest=await boundaryCase;
+ assert.equal(largest.error,undefined);
+ assert.equal(largest.result.nx,2048);
+ assert.equal(largest.result.ny,12);
+ const oversizedCase=new Promise(resolve=>resolveReply=resolve);
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:.5,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:24,meshStepXUm:wideDomain/2049,meshStepYUm:.24,modeCount:1,polygonRegions:oneRegions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ const oversized=await oversizedCase;
+ assert.match(oversized.error,/2048/);
  delete globalThis.self;
 });

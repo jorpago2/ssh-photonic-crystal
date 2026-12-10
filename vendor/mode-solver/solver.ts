@@ -488,8 +488,8 @@ export function validateWaveguide(config: WaveguideConfig): string[] {
     && config.meshStepXUm > 0 && config.meshStepYUm > 0) {
     const width = lateralCoreSpan(config) + 2 * config.paddingUm;
     const height = config.heightUm + 2 * config.paddingUm;
-    if (Math.ceil(width / config.meshStepXUm - 1e-10) > 256 || Math.ceil(height / config.meshStepYUm - 1e-10) > 256)
-      errors.push("The requested mesh exceeds 256 cells along at least one axis.");
+    if (Math.ceil(width / config.meshStepXUm - 1e-10) > 2048 || Math.ceil(height / config.meshStepYUm - 1e-10) > 2048)
+      errors.push("The requested mesh exceeds 2048 cells along at least one axis.");
   }
   if (!Number.isInteger(config.modeCount) || config.modeCount < 1 || config.modeCount > PARAMETER_MAXIMUMS.modeCount) {
     errors.push(`Requested modes must be an integer between 1 and ${PARAMETER_MAXIMUMS.modeCount}.`);
@@ -2955,7 +2955,7 @@ function finalizeMode(
     absorbedPowerPerM,
     materialAbsorption,
     modalPowerW,
-    peakPoyntingWPerM2: Math.max(...physicalPoynting),
+    peakPoyntingWPerM2: physicalPoynting.reduce((peak, value) => Math.max(peak, value), -Infinity),
     guidanceMargin,
     nearCutoff: plasmonic
       ? guidanceMargin < 1e-4
@@ -2987,7 +2987,7 @@ function classifyField(field: number[][]): { horizontalOrder: number; verticalOr
 }
 
 function countNodes(values: number[]): number {
-  const threshold = Math.max(...values.map(Math.abs)) * 0.08;
+  const threshold = values.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) * 0.08;
   const significant = values.filter((value) => Math.abs(value) >= threshold);
   let nodes = 0;
   for (let index = 1; index < significant.length; index += 1) if (significant[index] * significant[index - 1] < 0) nodes += 1;
