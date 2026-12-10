@@ -137,8 +137,10 @@ function sync() {
     for (const t of ["n", "r"])
       $(t + k).disabled = k === "nc" && (p.linked || !hasCladding());
   }
-  $("rlambda").min = period(p) / 0.85;
-  $("rlambda").max = period(p) / 0.08;
+  for (const id of ["nlambda", "rlambda"]) {
+    $(id).min = period(p) / 0.85;
+    $(id).max = period(p) / 0.08;
+  }
   $("rlambda").step = "any";
   $("linked").checked = p.linked;
   $("linked").disabled = !hasCladding();
@@ -151,7 +153,9 @@ function sync() {
       ? "Uncheck to set an independent cladding index."
       : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
   $("range").textContent =
-    "Frequency range 0.08–0.85. Changing either value updates the other.";
+    "Normalized frequency: 0.08–0.85. For this period, wavelength: " +
+    fmt(period(p) / 0.85) + "–" + fmt(period(p) / 0.08) +
+    " nm. Changing either value updates the other.";
   $("period").textContent = fmt(period(p)) + " nm";
   $("delta").textContent = fmt(p.d2 / period(p));
   const sum = p.d1 + p.d3,
@@ -207,9 +211,11 @@ $("zoom").onclick = () => {
 function change(k, v) {
   const q = { ...p },
     w = wave();
-  if (!Number.isFinite(v) || v < ranges[k][1] || v > ranges[k][2])
+  const min = k === "lambda" ? period(q) / 0.85 : ranges[k][1];
+  const max = k === "lambda" ? period(q) / 0.08 : ranges[k][2];
+  if (!Number.isFinite(v) || v < min - 1e-9 || v > max + 1e-9)
     return (
-      "Enter a value between " + ranges[k][1] + " and " + ranges[k][2] + "."
+      "Enter a value between " + fmt(min) + " and " + fmt(max) + (k === "lambda" ? " nm." : ".")
     );
   if (k === "lambda") q.f = period(q) / v;
   else q[k] = v;

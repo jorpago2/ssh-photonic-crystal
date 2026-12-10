@@ -14,11 +14,18 @@ $('oneDReference').textContent=edges.length
 if(get('cells',5)>6) $('oneDReference').textContent+=' The cell count was reduced to 6 for the 2D solver.';
 $('back').href='index.html'+(location.hash||'#view=finite');
 const fields=['n','height','lambda','padding','d1','d2','d3','nh','nl','nc','grid','count','target'];
-for (const id of fields) if (!['n','grid','count'].includes(id)) $(id).step='any';
+for (const id of fields) {
+  $(id).required = true;
+  if (!['n','grid','count'].includes(id)) $(id).step='any';
+}
 let worker=null, solved=null, result=null;
 const vals=()=>Object.fromEntries(fields.map(k=>[k,Number($(k).value)]));
 function makeConfig(v){
- for(const k of fields){const el=$(k);if(!el.checkValidity()||!Number.isFinite(v[k]))throw Error('Check '+k+' and its allowed range.');}
+ for(const k of fields){
+   const el=$(k), label=el.closest('label')?.textContent.trim() || k;
+   if(el.value.trim()==='' || !Number.isFinite(v[k])) throw Error(label+' requires a number.');
+   if(!el.checkValidity()) throw Error(label+' must be between '+el.min+' and '+el.max+(el.step==='1'?' and must be an integer.':'.'));
+ }
  if(!Number.isInteger(v.n)||!Number.isInteger(v.grid)||!Number.isInteger(v.count))throw Error('Cell count, resolution and mode count must be integers.');
  if(v.nh<=v.nl)throw Error('Film index must exceed spacer index.');
  if(v.nc>=v.nh)throw Error('The cladding index must be below the film index for this guided-mode search.');
