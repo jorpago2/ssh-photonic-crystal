@@ -11,7 +11,7 @@ export const defaults = {
   nh: 3.5,
   nc: 1.6,
   linked: true,
-  pol: "TE",
+  pol: "TM",
   f: 0.5,
 };
 export function layer(p, n, t, f, x) {

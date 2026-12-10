@@ -12,7 +12,7 @@ import {
   finiteResidual,
   finiteProfile,
   classifyFiniteMode,
-} from "./physics.js?v=6";
+} from "./physics.js?v=7";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#00846d",
@@ -659,7 +659,7 @@ function requestSweep() {
     clearTimeout(timer);
     job?.terminate();
     timer = setTimeout(() => {
-      job = new Worker("./sweep.js?v=6", { type: "module" });
+      job = new Worker("./sweep.js?v=7", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;

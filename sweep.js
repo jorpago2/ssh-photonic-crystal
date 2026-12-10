@@ -1,4 +1,4 @@
-import { spectrum, edges } from "./physics.js?v=6";
+import { spectrum, edges } from "./physics.js?v=7";
 onmessage = ({ data: { p, max, id } }) => {
   const rows = [];
   for (let i = 0; i < 320; i++) {

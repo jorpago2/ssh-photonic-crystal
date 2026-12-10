@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  defaults as p,
+  defaults,
   period,
   cell,
   act,
@@ -9,6 +9,7 @@ import {
   edges,
   profile,
 } from "./physics.js";
+const p = { ...defaults, pol: "TE" };
 function near(a, b) {
   assert.ok(Math.abs(a - b) < 1e-8, a + " vs " + b);
 }
