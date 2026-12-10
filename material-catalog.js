@@ -1,4 +1,4 @@
-import {perovskites,perovskiteInfo} from './perovskite-catalog.js?v=56';
+import {perovskites,perovskiteInfo} from './perovskite-catalog.js?v=57';
 import {dielectrics,dielectricInfo} from './dielectric-catalog.js?v=55';
 import {semiconductors,semiconductorInfo} from './semiconductor-catalog.js?v=55';
 

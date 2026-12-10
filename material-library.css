@@ -19,15 +19,6 @@
 #materialDialog textarea { font-family:monospace; }
 #materialDialog input:disabled,#materialDialog select:disabled { opacity:1; color:var(--muted); background:var(--bg); }
 .ml-layer { display:grid; grid-template-columns:minmax(0,1fr) 78px; align-items:end; gap:8px; }
-.ml-help,.ml-loss { font-size:14px; line-height:1.45; margin:7px 0 12px; }
-.ml-help { color:var(--muted); }
-.ml-help summary,.ml-loss summary { color:var(--accent); cursor:pointer; }
-.ml-loss summary span { color:var(--muted); margin-left:6px; }
-.ml-setting { display:grid; grid-template-columns:minmax(0,1fr) minmax(100px,.65fr); align-items:end; gap:8px; }
-.ml-setting label:only-child,.ml-setting label:first-child:has(+label[hidden]) { grid-column:1/-1; }
-#materialDialog [hidden] { display:none!important; }
-#materialDialog .ml-loss label { margin-top:5px; }
-#materialDialog .ml-loss p { margin:5px 0; }
 #materialDialog .ml-check { display:flex; align-items:center; gap:6px; margin:14px 0; }
 .ml-hint,#mlDescription,#mlNotice { font-size:14px; color:var(--muted); overflow-wrap:anywhere; }
 #mlContext { padding:8px 0; }
@@ -40,10 +31,10 @@
 .ml-range { display:flex; gap:10px; }
 .ml-range label,.ml-term label { flex:1; min-width:0; }
 .ml-term { align-items:end; margin-bottom:8px; }
-.ml-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); margin:15px 0 8px; }
+.ml-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:15px 0 8px; }
 .ml-metrics button { border-radius:0; border:0; border-bottom:2px solid var(--line); padding:8px 2px; }
 .ml-metrics button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); background:var(--soft); }
-.ml-metrics b { display:block; font-size:17px; font-weight:600; overflow-wrap:anywhere; }
+.ml-metrics b { display:block; font-size:19px; font-weight:600; }
 #mlPlot svg { width:100%; height:auto; display:block; cursor:crosshair; border-radius:4px; }
 #materialDialog form { float:none; max-width:620px; margin:20px auto; }
 #materialDialog:has(#mlEditor:not([hidden])) { width:min(710px,96vw); }
@@ -64,9 +55,6 @@
   .ml-metrics b { font-size:16px; }
 }
 @media(max-width:570px){
-  .ml-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
-  .ml-metrics button { grid-column:span 2; }
-  .ml-metrics button:nth-child(n+4) { grid-column:span 3; }
   header { height:auto; min-height:54px; flex-wrap:wrap; padding-block:8px; }
   header .brand b { font-size:15px; }
   header:has(#share:not([hidden])) .tools { width:100%; justify-content:flex-start; }

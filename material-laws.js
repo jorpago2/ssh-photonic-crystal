@@ -1,17 +1,17 @@
 // All external wavelengths are in nm. The coefficients of the optical laws
 // use µm. Models contain only plain data so a saved project is self-contained.
-export {builtins} from './material-catalog.js?v=56';
+export {builtins} from './material-catalog.js?v=57';
 
 const positive=x=>Number.isFinite(x)&&x>0;
 const label=m=>m.name||'Material';
 const splines=new WeakMap();
 
-function checkPoints(points,signed=false){
+function checkPoints(points){
   if(!Array.isArray(points)||points.length<2)throw Error('Provide at least two wavelength and index pairs.');
   for(let i=0;i<points.length;i++){
     const row=points[i];
-    if(!Array.isArray(row)||row.length!==2||!positive(row[0])||!(signed?Number.isFinite(row[1]):positive(row[1])))
-      throw Error('Each row needs a positive wavelength and '+(signed?'a finite signed extinction coefficient.':'a positive real refractive index.'));
+    if(!Array.isArray(row)||row.length!==2||!row.every(positive))
+      throw Error('Each row needs a positive wavelength and a positive real refractive index.');
     if(i&&row[0]<=points[i-1][0])throw Error('Wavelengths must be distinct and in ascending order.');
   }
 }
@@ -57,18 +57,14 @@ function spline(points){
   return segments;
 }
 
-function segmentIndex(points,lambda){
+function tabulated(points,lambda){
+  const segments=spline(points);
   let lo=0,hi=points.length-1;
   while(hi-lo>1){
     const mid=Math.floor((lo+hi)/2);
     if(points[mid][0]<=lambda)lo=mid;
     else hi=mid;
   }
-  return lo;
-}
-
-function tabulated(points,lambda){
-  const segments=spline(points),lo=segmentIndex(points,lambda),hi=lo+1;
   const [a,b,c,d]=segments[lo],t=lambda-points[lo][0];
   const n=lambda===points[hi][0]?points[hi][1]:a+t*(b+t*(c+t*d));
   return [n,1e3*(b+t*(2*c+3*t*d)),1e6*(2*c+6*t*d)];
@@ -92,18 +88,14 @@ export function rangeOf(materials,linked=false){
   return [min,max];
 }
 
-function boundedWavelength(m,lambda){
+// Return n, dn/dλ and d²n/dλ² with derivatives in µm⁻¹ and µm⁻².
+function evaluate(m,lambda){
   if(!positive(lambda))throw Error('Use a positive vacuum wavelength in nm.');
   const [lo,hi]=interval(m);
   // Converting f = Λ/λ back to λ can move a boundary sample by a few ulps.
   const eps=16*Number.EPSILON*lambda;
   if(!(lambda>=lo-eps&&lambda<=hi+eps))throw Error(label(m)+' requires wavelengths from '+lo+' to '+hi+' nm.');
-  return Math.max(lo,Math.min(hi,lambda));
-}
-
-// Return n, dn/dλ and d²n/dλ² with derivatives in µm⁻¹ and µm⁻².
-function evaluate(m,lambda){
-  lambda=boundedWavelength(m,lambda);
+  lambda=Math.max(lo,Math.min(hi,lambda));
   const x=lambda/1000,X=x*x;
   let n,d=0,dd=0;
   switch(m.kind){
@@ -158,43 +150,6 @@ export function indicesAt(p,lambdaNm){
   return q;
 }
 
-// With exp(iβy − iωt), power scales as exp(−αy). Both α (cm⁻¹)
-// and κ are positive for absorption and negative for small-signal gain.
-export const alphaFromKappa=(kappa,lambdaNm)=>4*Math.PI*1e7*kappa/lambdaNm;
-export const kappaFromAlpha=(alpha,lambdaNm)=>alpha*lambdaNm/(4*Math.PI*1e7);
-
-export function materialKappa(m,lambdaNm){
-  const law=m?.extinction;
-  if(!law)return 0;
-  const wavelength=boundedWavelength(m,lambdaNm);
-  if(law.kind==='constant')return law.kappa;
-  if(law.kind==='alpha')return kappaFromAlpha(law.alpha,wavelength);
-  if(law.kind!=='table')throw Error('Unknown extinction model.');
-  const points=law.points;
-  if(wavelength<points[0][0]||wavelength>points.at(-1)[0])throw Error('Wavelength outside the extinction table.');
-  // Linear interpolation preserves the sign of a passive spectrum and
-  // allows an intentional crossing through transparency in pumped data.
-  const i=segmentIndex(points,wavelength),[a,ka]=points[i],[b,kb]=points[i+1];
-  if(wavelength===b)return kb;
-  return ka+(kb-ka)*((wavelength-a)/(b-a));
-}
-
-export function extinctionAt(p,lambdaNm){
-  const m=p.materials,nh=materialKappa(m?.nh,lambdaNm),nl=materialKappa(m?.nl,lambdaNm);
-  return {nh,nl,nc:p.linked?nl:materialKappa(m?.nc,lambdaNm)};
-}
-
-export function hasExtinction(p){
-  // Select the complex solver even at a local transparency wavelength.
-  return (p.linked?['nh','nl']:['nh','nl','nc']).some(key=>{
-    const law=p.materials?.[key]?.extinction;
-    if(!law)return false;
-    if(law.kind==='constant')return law.kappa!==0;
-    if(law.kind==='alpha')return law.alpha!==0;
-    return law.points.some(([,k])=>k!==0);
-  });
-}
-
 export function validateMaterial(m){
   if(!m||typeof m!=='object')throw Error('Supply a material model.');
   if(m.kind==='table')checkPoints(m.points);
@@ -202,19 +157,6 @@ export function validateMaterial(m){
   if(!positive(lo)||!positive(hi)||hi<=lo)throw Error('Use a positive wavelength range with an increasing upper limit.');
   if(m.kind==='table'&&(m.min<lo||m.max>hi))
     throw Error('Keep the material range within the measured wavelengths.');
-  const loss=m.extinction;
-  if(loss!=null){
-    if(loss.kind==='table'){
-      checkPoints(loss.points,true);
-      if(loss.points[0][0]>lo||loss.points.at(-1)[0]<hi)
-        throw Error('The extinction table must cover the entire material wavelength range.');
-    }else if(loss.kind==='constant'){
-      if(!Number.isFinite(loss.kappa))throw Error('Enter a finite signed extinction coefficient.');
-    }else if(loss.kind==='alpha'){
-      if(!Number.isFinite(loss.alpha)||!Number.isFinite(kappaFromAlpha(loss.alpha,hi)))
-        throw Error('Enter a finite signed power coefficient in cm⁻¹.');
-    }else throw Error('Unknown extinction model.');
-  }
   if(m.kind==='cauchy'&&![m.A,m.B,m.C].every(Number.isFinite))
     throw Error('Enter finite Cauchy coefficients A, B and C.');
   if(m.kind==='sellmeier'){
@@ -233,11 +175,11 @@ export function validateMaterial(m){
   return m;
 }
 
-function parseIndexRows(text,unit,allowKappa){
+export function parseMaterialCSV(text,unit='nm'){
   const scale={nm:1,um:1000,'µm':1000,'μm':1000}[unit];
   if(!Number.isFinite(scale))throw Error('Select nm or µm as the wavelength unit.');
   const points=[];
-  let first=true,width,nativeExport=false;
+  let first=true;
   for(const [i,raw] of String(text).split(/\r\n?|\n/).entries()){
     const line=raw.trim();
     if(!line||/^(#|%|\/\/)/.test(line))continue;
@@ -246,41 +188,19 @@ function parseIndexRows(text,unit,allowKappa){
     const parts=line.split(decimalComma?/[;\t]/:line.includes(',')?',':/\s+/)
       .map(s=>s.trim().replace(/^"(.*)"$/,'$1').trim());
     if(first&&/^(lambda|wavelength|wave[\s_-]*length|λ|wl\b)/i.test(parts[0])){
-      nativeExport=allowKappa&&parts.join(',')==='wavelength_nm,n,kappa,alpha_cm_inv,group_index,D_fs_per_nm_cm';
-      if(nativeExport&&scale!==1)throw Error('Choose nm to import a spectrum exported by Materials.');
-      if(allowKappa&&parts.length===3&&/alpha|gain|loss|absorp|atten|dB|cm|α/i.test(parts[2]))
-        throw Error('Column 3 must give dimensionless signed κ. Convert power attenuation or gain to κ before importing.');
-      width=parts.length;
       first=false;
       continue;
     }
     first=false;
-    // The exported spectrum carries three derived columns. Recompute these
-    // from n and κ on import rather than treating them as independent inputs.
-    const values=(nativeExport?parts.slice(0,3):parts).map(s=>{
+    const values=parts.map(s=>{
       const value=decimalComma?s.replace(',','.'):s;
       return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)?Number(value):NaN;
     });
-    width??=values.length;
-    if(parts.length!==width||!(width===2||allowKappa&&width===3||nativeExport)
-      ||!positive(values[0])||!positive(values[1])||!values.every(Number.isFinite))
-      throw Error('CSV line '+(i+1)+' needs the same columns as the other rows. Supply a positive wavelength, a positive real index'+(allowKappa?' and optionally a signed κ.':'.'));
-    points.push([values[0]*scale,...values.slice(1)]);
+    if(values.length!==2||!values.every(positive))
+      throw Error('CSV line '+(i+1)+' must contain a positive wavelength and a positive real index.');
+    points.push([values[0]*scale,values[1]]);
   }
   points.sort((a,b)=>a[0]-b[0]);
-  checkPoints(points.map(([w,n])=>[w,n]));
+  checkPoints(points);
   return points;
-}
-
-export function parseMaterialCSV(text,unit='nm'){
-  return parseIndexRows(text,unit,false);
-}
-
-export function parseComplexMaterialCSV(text,unit='nm'){
-  const rows=parseIndexRows(text,unit,true);
-  if(rows[0].length===2)return {points:rows};
-  return {
-    points:rows.map(([w,n])=>[w,n]),
-    extinction:{kind:'table',points:rows.map(([w,,k])=>[w,k])}
-  };
 }

@@ -270,15 +270,6 @@ section,
 .geometry .live { order: 1; }
 #edgeCriterion { margin-top: 9px; color: var(--muted); font-size: 13px; }
 #edgeCriterion summary { cursor: pointer; color: var(--accent); }
-#complexNote { border-top:1px solid var(--line); padding:7px 0 10px; font-size:14px; line-height:1.45; }
-#complexNote .hint { margin:0 0 3px; }
-#complexNote summary { color:var(--accent); cursor:pointer; }
-#complexNote details p { max-width:80ch; }
-#realOnly { max-width:1440px; margin:10px auto; padding:8px 18px; border-left:3px solid var(--accent); }
-#powerControl { max-width:230px; margin:8px 0; }
-#powerLength { width:100%; }
-.plots .field .tools:has(#complexQuantity:not([hidden])) { flex-wrap:wrap; gap:6px; }
-#complexQuantity, .plots .field .tools #mode { max-width:100%; min-width:0; }
 #edgeCriterion p { margin: 6px 0 0; }
 .live {
   font-size: 12px;
