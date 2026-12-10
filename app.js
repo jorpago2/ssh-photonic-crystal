@@ -57,6 +57,8 @@ let p = { ...defaults },
   timer;
 const url = new URLSearchParams(location.hash.slice(1));
 const initial2DSource = url.get("view") === "2d" ? location.hash : null;
+const initialDesignSource = url.get("view") === "design";
+let designModule;
 let twoDModule, twoDSourceKey = "";
 async function show2d(sourceHash = location.hash) {
   const button = $("open2d");
@@ -73,7 +75,8 @@ async function show2d(sourceHash = location.hash) {
       if (!panel) throw new Error("The 2D panel is unavailable.");
       const nav = document.createElement("nav");
       nav.setAttribute("aria-label", "Crystal model");
-      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite guide</button><button aria-pressed="true" type="button">Finite 2D</button>';
+      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite guide</button><button aria-pressed="true" type="button">Finite 2D</button><button data-design type="button">Design tools</button>';
+      nav.querySelector("[data-design]").onclick = () => showDesign();
       nav.querySelectorAll("[data-return]").forEach(b => {
         b.onclick = () => {
           $("twodView").hidden = true;
@@ -99,7 +102,8 @@ async function show2d(sourceHash = location.hash) {
       twoDModule.setSource(sourceHash);
       twoDSourceKey = key;
     }
-    document.body.classList.remove("editing");
+    document.body.classList.remove("editing", "editingDesign");
+    $("designView").hidden = true;
     document.querySelector(".layout").hidden = true;
     $("twodView").hidden = false;
     $("help").hidden = true;
@@ -115,6 +119,29 @@ async function show2d(sourceHash = location.hash) {
   }
 }
 $("open2d").onclick = () => show2d();
+async function showDesign() {
+  try {
+    if (!designModule) designModule = await import("./design.js?v=2");
+    const source = {p: {...p}, n: cells, lambda: wave()};
+    designModule.mountDesign(source);
+    $("designView").querySelectorAll("[data-return]").forEach(button => {
+      button.onclick = () => {
+        $("designView").hidden = true;
+        document.body.classList.remove("editingDesign");
+        document.querySelector(".layout").hidden = false;
+        $("help").hidden = false; $("share").hidden = false;
+        tab = button.dataset.return; pick = 0; render(); window.scrollTo(0, 0);
+      };
+    });
+    $("designView").querySelector("[data-open2d]").onclick = () => show2d();
+    document.body.classList.remove("editing", "editing2d");
+    $("twodView").hidden = true; document.querySelector(".layout").hidden = true;
+    $("designView").hidden = false; $("help").hidden = true; $("share").hidden = true;
+    const sourceHash = new URLSearchParams(location.hash.slice(1)); sourceHash.set("view", "design");
+    history.replaceState(null, "", "#" + sourceHash); window.scrollTo(0, 0);
+  } catch (error) { $("error").textContent = error.message || "Unable to open the design tools."; }
+}
+$("openDesign").onclick = () => showDesign();
 for (const k in defaults)
   if (url.has(k)) {
     const v = url.get(k);
@@ -1149,3 +1176,4 @@ new ResizeObserver(() => {
 }).observe($("stack"));
 render();
 if (initial2DSource) show2d(initial2DSource);
+if (initialDesignSource) showDesign();

@@ -1,0 +1,94 @@
+import {period,edges} from './physics.js';
+import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields} from './design-physics.js';
+const C=299792458;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function modeField(p,stack,lambda,m){return {...m,field:fieldStack(p,stack,lambda,m.neff,{samples:4}).points};}
+export function modes(p,stack,lambda){return solveStack(p,stack,lambda).map(m=>modeField(p,stack,lambda,m));}
+function pick(p,stack,lambda,reference){
+ const all=solveStack(p,stack,lambda);if(!all.length)return null;
+ const candidates=all.sort((a,b)=>Math.abs(a.neff-reference.neff)-Math.abs(b.neff-reference.neff)).slice(0,8);
+ let best=null;for(const m of candidates){const item=modeField(p,stack,lambda,m),overlap=overlapFields(reference.field,item.field);if(!best||overlap>best.overlap)best={...item,overlap};}
+ return best&&best.overlap>=0.5?best:null;
+}
+function sample(p,stack,start,end,count,ref){
+ const mid=clamp(Math.round((ref.lambda-start)/(end-start)*(count-1)),0,count-1),data=Array(count).fill(null), step=(end-start)/(count-1);
+ let initial=pick(p,stack,start+mid*step,ref);if(!initial)throw Error('The selected mode could not be tracked at the starting wavelength.');
+ data[mid]={...initial,lambda:start+mid*step};
+ for(const direction of [-1,1]){let prev=initial;for(let i=mid+direction;i>=0&&i<count;i+=direction){const lambda=start+i*step,next=pick(p,stack,lambda,prev);if(!next)break;data[i]={...next,lambda};prev=next;}}
+ return data;
+}
+export function dispersion(p,stack,start,end,count,ref){
+ if(!(start>0&&end>start&&count>=5))throw Error('Use a positive wavelength range with at least five points.');
+ const data=sample(p,stack,start,end,count,ref),h=(end-start)/(count-1);
+ return data.map((m,i)=>{if(!m)return {lambda:start+i*h,neff:null,ng:null,D:null};let ng=null,D=null;
+  if(i>=2&&i<count-2&&data[i-2]&&data[i-1]&&data[i+1]&&data[i+2]){
+   const n=j=>data[i+j].neff,first=(n(-2)-8*n(-1)+8*n(1)-n(2))/(12*h),second=(-n(2)+16*n(1)-30*n(0)+16*n(-1)-n(-2))/(12*h*h);
+   ng=m.neff-m.lambda*first;D=-m.lambda*1e13/C*second;
+  }return {lambda:m.lambda,neff:m.neff,ng,D};
+ });
+}
+export function apodized(p,n,kind,min,max,manual){
+ if((kind==='linear'||kind==='gaussian')&&!(min>0&&max>=min))throw Error('Spacer limits must be positive and ordered.');
+ if(kind==='manual') {const a=manual.split(/[\s,;]+/).filter(Boolean).map(Number);if(a.length!==n+1||a.some(x=>!Number.isFinite(x)||x<=0))throw Error(`Enter exactly ${n+1} positive spacer values, including the two boundary spacers.`);return a;}
+ return Array.from({length:n+1},(_,i)=>{const x=i/n;if(kind==='linear')return min+(max-min)*x;if(kind==='gaussian')return min+(max-min)*Math.exp(-(((x-.5)/.25)**2));return p.d1;});
+}
+export function inverse(p,n,lambda,ref,target,min,max){
+ if(Math.abs(p.nc-p.nl)>1e-8)throw Error('This analytical construction requires the cladding and spacer indices to match.');
+ const A=target.split(/[\s,;]+/).filter(Boolean).map(Number);
+ if(A.length!==n||A.some(x=>!Number.isFinite(x)||x<=0))throw Error(`Enter exactly ${n} positive target amplitudes, one per dimer.`);
+ if(!(min>0&&max>=min))throw Error('Spacer limits must be positive and ordered.');
+ const f=period(p)/lambda,solutions=edges(p,f).sort((a,b)=>Math.abs(a.x/f-ref.neff)-Math.abs(b.x/f-ref.neff));
+ if(!solutions.length)throw Error('No semi-infinite edge solution is available for this dimer and wavelength.');
+ const edge=solutions[0],edgeIndex=edge.x/f;
+ if(Math.abs(edgeIndex-ref.neff)>.03)throw Error('Choose a finite mode close to a semi-infinite edge solution before designing its envelope.');
+ const gamma=2*Math.PI/lambda*Math.sqrt(edgeIndex**2-p.nl**2),factor=Math.abs(edge.factor);
+ if(!(gamma>0&&factor>0))throw Error('The reference edge solution must decay in the spacer.');
+ // The eigenvector of an identical symmetric dimer is unchanged when only d1 varies.
+ // Its signed cell multiplier changes by exp(gamma * delta_d1).
+ const ratios=A.slice(1).map((a,i)=>a/A[i]);
+ const requested=ratios.map(r=>p.d1+Math.log(r/factor)/gamma),spacers=[p.d1,...requested.map(x=>clamp(x,min,max)),p.d1];
+ const outside=requested.filter(x=>x<min||x>max).length, growing=ratios.filter(r=>r>=1).length;
+ return {stack:stackFromSpacers(p,spacers),spacers,requested,outside,growing,target:A,edgeIndex};
+}
+export function interfaceStack(p,n,cut){
+ const stack=[];const add=(thickness,index,kind)=>stack.push({thickness,index,kind});
+ // The two periodic domains exchange intracell and intercell gaps.
+ add(p.d1/2,p.nl,'spacer');
+ for(let i=0;i<n;i++){const right=i>=cut;add(p.d2,p.nh,'film');add(right?p.d1:p.d3,p.nl,'dimer gap');add(p.d2,p.nh,'film');add(i===n-1?p.d3/2:(i===cut-1?(p.d1+p.d3)/2:(right?p.d3:p.d1)),p.nl,'spacer');}
+ return stack;
+}
+export function defectStack(p,n,index,thickness){const a=periodicStack(p,n).map(x=>({...x})),g=a.filter(x=>x.kind==='dimer gap');if(!(thickness>0))throw Error('Defect gap must be positive.');g[clamp(index-1,0,n-1)].thickness=thickness;return a;}
+export function randomStack(stack,percent,seed,indices){
+ let state=seed>>>0;const rand=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296;};
+ return stack.map(a=>({...a,...(indices?{index:a.index*(1+(2*rand()-1)*percent/100)}:{thickness:a.thickness*(1+(2*rand()-1)*percent/100)})}));
+}
+function edgeFraction(field,total,width){let whole=0,edge=0;for(let i=1;i<field.length;i++){const [x0,y0]=field[i-1],[x1,y1]=field[i],x=(x0+x1)/2,value=(y0*y0+y1*y1)/2*(x1-x0);whole+=value;if((x>=0&&x<=width)||(x>=total-width&&x<=total))edge+=value;}return whole?edge/whole:0;}
+export function cutoff(p,stack,start,end,count,ref){const data=sample(p,stack,start,end,count,ref),total=stack.reduce((x,a)=>x+a.thickness,0),width=Math.min(2*period(p),total/2);return data.map((m,i)=>({lambda:start+i*(end-start)/(count-1),neff:m?.neff??null,edge:m?edgeFraction(m.field,total,width):null}));}
+export function optimize(p,n,lambda,range2,range3,objective,band,ref){
+ let best=null;const evaluate=(d2,d3)=>{const q={...p,d2,d3},stack=periodicStack(q,n);let base=pick(q,stack,lambda,ref);if(!base)return;
+  const h=Math.max(1,band/10),points=objective==='flat'?[-2,-1,0,1,2]:[0],values=[];
+  for(const z of points){const l=lambda+z*band/4;if(l-h<=0)return;const b=pick(q,stack,l,base);if(!b)return;const a=pick(q,stack,l-h,b),c=pick(q,stack,l+h,b);if(!a||!c)return;values.push(-l*1e13/C*(a.neff-2*b.neff+c.neff)/(h*h));}
+  const score=Math.sqrt(values.reduce((s,x)=>s+x*x,0)/values.length);if(!best||score<best.score)best={d2,d3,score,D:values[Math.floor(values.length/2)],neff:base.neff};};
+ let bounds2=[...range2],bounds3=[...range3];for(let round=0;round<3;round++){
+  const step2=(bounds2[1]-bounds2[0])/4,step3=(bounds3[1]-bounds3[0])/4;
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++)evaluate(bounds2[0]+step2*i,bounds3[0]+step3*j);
+  if(!best)break;bounds2=[Math.max(range2[0],best.d2-step2),Math.min(range2[1],best.d2+step2)];bounds3=[Math.max(range3[0],best.d3-step3),Math.min(range3[1],best.d3+step3)];
+ }
+ if(!best)throw Error('No trackable mode found in the chosen design range.');return best;
+}
+export function runTask(o){
+ const {p,n,lambda,task}=o;let stack=periodicStack(p,n);
+ if(task==='apodization')stack=stackFromSpacers(p,apodized(p,n,o.kind,o.min,o.max,o.manual));
+ if(task==='interface')stack=o.interfaceKind==='domain'?interfaceStack(p,n,o.cell):defectStack(p,n,o.cell,o.defect);
+ const initial=modes(p,stack,lambda);if(!initial.length)throw Error('No guided modes found for this structure and wavelength.');
+ if(!Number.isInteger(o.mode)||o.mode<1||o.mode>initial.length)throw Error('The selected mode is unavailable. Find the modes again for this structure.');
+ const selected=initial[o.mode-1];selected.lambda=lambda;
+ if(task==='dispersion')return {data:dispersion(p,stack,o.start,o.end,o.points,selected),selected,stack};
+ if(task==='cutoff')return {data:cutoff(p,stack,o.start,o.end,o.points,selected),selected,stack};
+ if(task==='apodization'||task==='interface')return {modes:initial.map(({neff})=>neff),selected,stack};
+ if(task==='inverse'){const inv=inverse(p,n,lambda,selected,o.target,o.min,o.max),all=modes(p,inv.stack,lambda);if(!all.length)throw Error('The designed structure has no guided mode at this wavelength.');let mode=all.map(m=>({...m,overlap:overlapFields(selected.field,m.field)})).sort((a,b)=>b.overlap-a.overlap)[0];return {...inv,selected:mode,modes:all.map(m=>m.neff)};}
+ if(task==='optimize'){const best=optimize(p,n,lambda,[o.d2min,o.d2max],[o.d3min,o.d3max],o.objective,o.band,selected),q={...p,d2:best.d2,d3:best.d3},designed=periodicStack(q,n),mode=pick(q,designed,lambda,selected);return {best,selected:mode,stack:designed};}
+ if(task==='disorder'){const data=[];for(let i=0;i<o.realizations;i++){const perturbed=randomStack(stack,o.amount,o.seed+i,o.disorderKind==='index'),m=pick(p,perturbed,lambda,selected);data.push({sample:i+1,neff:m?.neff??null});}return {data,selected,stack};}
+ throw Error('Unknown design tool.');
+}
+
