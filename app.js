@@ -232,6 +232,14 @@ function sync() {
   $("finiteControls").hidden = !isFiniteGuide();
   $("cells").value = cells;
   $("hold").value = hold;
+  $("holdHint").textContent = hold === "f"
+    ? "Λ/λ stays fixed. If the period Λ changes, the vacuum wavelength λ changes in the same proportion."
+    : "The vacuum wavelength λ stays fixed. If the period Λ changes, the normalized frequency Λ/λ changes.";
+  const showEdgeHoldHint = isEdge() && Math.abs(p.nc - p.nl) < 1e-10;
+  $("edgeHoldHint").hidden = !showEdgeHoldHint;
+  $("edgeHoldHint").textContent = showEdgeHoldHint
+    ? "With matched cladding, varying d₁ at fixed λ, d₂ and d₃ changes the field penetration while the effective index of an existing edge mode remains unchanged."
+    : "";
   $("cladHint").textContent = !hasCladding()
     ? "The infinite crystal has no cladding. Switch to the semi-infinite guide to set it."
     : p.linked
