@@ -14,6 +14,7 @@ import {
   classifyFiniteMode,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
+import {mountScan} from "./scan-view.js?v=58";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
 import {installProjects,views as viewNames} from "./projects.js?v=54";
@@ -51,6 +52,7 @@ const ranges = {
   f: ["ωΛ / (2πc)", 0.08, 0.85, 0.001],
   lambda: ["Wavelength  λ (nm)", 100, 40000, 1],
 };
+const updateScan=mountScan($("planarScan"));
 let zoom = false;
 let p = { ...defaults },
   tab = "bulk",
@@ -122,13 +124,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=54");
+  const response = await fetch("finite2d.html?panel=58");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=54");
+  const module = await import("./finite2d.js?v=58");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -1249,6 +1251,8 @@ function render() {
         [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
       );
   pick = Math.min(pick, Math.max(0, modeData.length - 1));
+  const modes=isFiniteGuide()?finiteAll:modeData;
+  updateScan({view:tab,p,n:cells,hold,modes,index:modes.indexOf(modeData[pick])});
   sync();
   stack();
   requestSweep();

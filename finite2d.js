@@ -4,7 +4,9 @@ import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
+import {mountScan} from './scan-view.js?v=58';
 const $=id=>document.getElementById(id);
+const updateScan=mountScan($('vectorScan'));
 let worker=null, solved=null, result=null;
 let method=new URLSearchParams(location.search).get('solver')==='eim'?'eim':'vector';
 let sourcePol=defaults.pol,sourceLinked=defaults.linked;
@@ -12,6 +14,7 @@ let materials=null,lastIndices=null;
 const cache=new Map();
 const isEIM=()=>method==='eim';
 function emptyField(message){
+ updateScan(null);
  $('fieldTitle2d').textContent=isEIM()?'Estimated mode field':'Mode field';
  $('localization2d').hidden=true;
  $('dispersion2d').hidden=true;
@@ -224,7 +227,8 @@ function geometry(){
 }
 function show(){
  if(!result?.modes.length || $('mode2d').value==='')return;
- const m=result.modes[Number($('mode2d').value)];
+ const index=Number($('mode2d').value),m=result.modes[index];
+ updateScan({view:'2d',v:solved,method,result,index,linked:sourceLinked&&solved.nl===solved.nc});
  const c=isEIM()?dominantComponent(m):$('component').value;
  $('fieldTitle2d').innerHTML=isEIM()?'Estimated E<sub>'+c[1]+'</sub> field':'Mode field';
  cache.get(method).selected=$('mode2d').value;

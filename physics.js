@@ -250,9 +250,14 @@ export function classifyBandAndField(spec, x, left, right, getProfile) {
     const inBand = spec.bands.some(b => x >= b.l.x && x <= b.h.x);
     return { kind: inBand ? "bulk-like" : "unclassified" };
   }
+  const {outer,middle}=quarterIntegrals(getProfile(),left,right);
+  return { kind: outer > middle ? "edge-localized" : "gap mode", outer, middle };
+}
+
+export function quarterIntegrals(points,left,right){
   // The two outer quarters together have the same length as the central
   // half, so comparing integrals is equivalent to comparing mean |field|².
-  const points = getProfile(), quarter = (right-left)/4;
+  const quarter = (right-left)/4;
   const regions = [
     [left,left+quarter,true],
     [left+quarter,right-quarter,false],
@@ -269,5 +274,5 @@ export function classifyBandAndField(spec, x, left, right, getProfile) {
       if(isOuter) outer+=integral; else middle+=integral;
     }
   }
-  return { kind: outer > middle ? "edge-localized" : "gap mode", outer, middle };
+  return {outer,middle};
 }

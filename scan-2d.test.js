@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {run2D} from './scan-2d.js';
+import {solveEIM} from './finite2d-eim.js';
+import {vectorConfig} from './finite2d-common.js';
+
+const v={n:9,lambda:1,height:.8,padding:1,d1:.1,d2:.1,d3:.2,
+  nh:3.5,nl:1.6,nc:1.6,count:2,target:2.619,dx:.1,dz:.07,family:'both'};
+const options={view:'2d',method:'eim',v,result:solveEIM(v),index:0,linked:true};
+
+function install(t,solve){
+  const saved=globalThis.Worker,calls=[];
+  t.after(()=>{globalThis.Worker=saved;});
+  globalThis.Worker=class{
+    async postMessage(input){
+      calls.push(input);
+      try{this.onmessage({data:{result:await solve(input)}});}
+      catch(error){this.onmessage({data:{error:error.message}});}
+    }
+    terminate(){calls.stopped=true;}
+  };
+  return calls;
+}
+
+test('2D cell-count sweep aligns both ends and tracks parity through odd and even stacks',async t=>{
+  const calls=install(t,solveEIM),progress=[];
+  const values=[7,8,9,10,11];
+  const rows=await run2D({...options,key:'n',values},n=>progress.push(n));
+  assert.deepEqual(calls.map(c=>c.n),[8,7,10,11]);
+  assert.deepEqual(progress,[1,2,3,4,5]);
+  assert.equal(calls.stopped,true);
+  for(const [i,r] of rows.entries()){
+    assert.equal(r.n,values[i]);
+    assert.equal(r.parity,'even',r.reason);
+    assert.ok(r.overlap>.95);
+    assert.equal(r.kind,'edge-localized');
+    assert.ok(r.fraction>.8);
+    assert.ok(Math.abs(r.beta-2*Math.PI*r.neff)<1e-12);
+  }
+});
+
+test('2D wavelength scans update linked indices and return dispersion only on a resolved grid',async t=>{
+  install(t,solveEIM);
+  const nl={kind:'table',min:995,max:1005,points:[[995,1.601],[1005,1.599]]};
+  const rows=await run2D({...options,v:{...v,materials:{nl}},key:'lambda',values:[997,999,1001,1003,1005]});
+  for(const r of rows){
+    assert.equal(r.lambda,r.value);
+    assert.equal(r.nl,r.nc);
+    assert.ok(Number.isFinite(r.D)&&Number.isFinite(r.ng),r.reason);
+    assert.ok(Math.abs(r.beta-2000*Math.PI*r.neff/r.lambda)<1e-12);
+  }
+  assert.ok(rows[0].nl>rows.at(-1).nl);
+});
+
+test('ambiguous matches stop only the affected direction',async t=>{
+  const calls=install(t,input=>{
+    const r=solveEIM(input);
+    if(input.d1<v.d1)r.modes.push(...r.modes);
+    return r;
+  });
+  const rows=await run2D({...options,key:'d1',values:[98,99,100,101]});
+  assert.deepEqual(calls.map(c=>c.d1),[.099,.101]);
+  assert.match(rows[1].reason,/ambiguous/);
+  assert.match(rows[0].reason,/Not sampled/);
+  assert.equal(rows[1].neff,null);
+  assert.equal(rows[2].neff,options.result.modes[0].neff);
+  assert.ok(Number.isFinite(rows[3].neff));
+});
+
+test('abort terminates the active worker and rejects the sweep',async t=>{
+  const controller=new AbortController();
+  const calls=install(t,()=>{controller.abort();return new Promise(()=>{});});
+  await assert.rejects(run2D({...options,key:'height',values:[790,810]},null,controller.signal),{name:'AbortError'});
+  assert.equal(calls.length,1);
+  assert.equal(calls.stopped,true);
+});
+
+test('full-vector scan follows a real WASM solution across a height and mesh change',async t=>{
+  const saved=globalThis.self;
+  t.after(()=>{globalThis.self=saved;});
+  globalThis.self={};
+  await import('./finite2d-worker.js');
+  function solve(data){
+    return new Promise((resolve,reject)=>{
+      self.postMessage=r=>r.error?reject(Error(r.error)):resolve(r.result);
+      self.onmessage({data});
+    });
+  }
+  const guide={...v,n:3,target:1.84,count:4};
+  const result=await solve(vectorConfig(guide));
+  const calls=install(t,solve);
+  const rows=await run2D({...options,method:'vector',v:guide,result,key:'height',values:[800,801]});
+  assert.equal(calls[0].heightUm,.801);
+  assert.equal(rows[1].height,801);
+  assert.ok(rows[1].overlap>.75,rows[1].reason);
+  assert.ok(rows[1].residual<1e-6);
+});

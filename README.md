@@ -20,6 +20,16 @@ For measurements, paste or upload two CSV columns (wavelength and real index), c
 
 Custom materials are stored in this browser. Projects and shared model links include copies of assigned coefficients or measurements. Check the data before sharing a link, especially for proprietary measurements. Large tables can produce very long links.
 
+## Parameter sweeps
+
+Open **Parameter sweep** in any of the four models. Choose a starting solution, one parameter, the interval and the number of points. In 2D, solve the cross-section first. The sweep leaves the original design unchanged. Select a point to inspect it, switch the plotted quantity without recalculating, or export the curve as SVG and all samples as CSV. Export sweep data before changing the starting design. The CSV keeps full precision and gives reasons for missing samples.
+
+Try [varying the intercell spacer at fixed wavelength](https://jorpago2.github.io/ssh-photonic-crystal/?v=58&sweep=d1#view=edge&hold=lambda). With matched cladding, the semi-infinite edge index stays fixed while the penetration depth changes. Holding Λ/λ fixed instead also changes the wavelength. Sweeping an index replaces that material law by a constant for each sample. Sweeping the cladding index temporarily releases the match.
+
+In the infinite crystal we follow a band edge by symmetry and order. The semi-infinite solver follows the selected gap. The finite 1D solver follows the mode order at fixed N. When N varies, it requires a starting mode in an internal gap and matches parity within that gap. Both 1D waveguides estimate group index and dispersion at each sample using a local five-point wavelength derivative at fixed geometry.
+
+In 2D we compare electric fields after aligning the cells and scaling the height. When N changes, we align the two ends separately. The overlap measures how reliably we can follow a branch. It depends on the sampled candidates and is unsuitable for estimating coupling efficiency. A failed match stops that side of the sweep. For a wavelength scan, five consecutive matched samples enable dispersion estimates. Inspect the fields near degeneracies and use smaller steps if mode identification is uncertain.
+
 ## Projects and exports
 
 Open **Projects** in the header to save a named copy of the active calculation. **Saved projects** lets you inspect archived figures and tables, reopen the model, or delete a copy. Projects live in IndexedDB for this browser, device and site. Clearing site data removes them. No project data is uploaded or synced.
