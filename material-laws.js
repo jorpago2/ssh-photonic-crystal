@@ -1,12 +1,6 @@
 // All external wavelengths are in nm. The coefficients of the optical laws
 // use µm. Models contain only plain data so a saved project is self-contained.
-export const builtins=[
-  {id:'air',name:'Air (n = 1)',kind:'constant',n:1,min:1,max:1e6},
-  {id:'silica',name:'SiO₂ (fused silica)',kind:'sellmeier',min:310,max:3700,
-    terms:[[.6961663,.0684043**2],[.4079426,.1162414**2],[.8974794,9.896161**2]]},
-  {id:'nitride',name:'Si₃N₄',kind:'sellmeier',min:310,max:3700,
-    terms:[[3.0249,.1353406**2],[40314,1239.842**2]]}
-];
+export {builtins} from './material-catalog.js?v=55';
 
 const positive=x=>Number.isFinite(x)&&x>0;
 const label=m=>m.name||'Material';

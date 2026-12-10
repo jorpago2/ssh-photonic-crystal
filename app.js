@@ -15,7 +15,7 @@ import {
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
 import {indicesAt,rangeOf} from "./material-laws.js?v=54";
-import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=54";
+import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=55";
 import {installProjects,views as viewNames} from "./projects.js?v=54";
 import {captureFigures,captureTables,downloadFile} from "./workspace-export.js?v=53";
 import {formatResult as fmt, setParameter, readParameter} from "./parameter-input.js?v=2";

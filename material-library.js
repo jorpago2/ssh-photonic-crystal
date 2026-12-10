@@ -1,17 +1,13 @@
-import {builtins,validateMaterial,materialIndex,materialProperties,parseMaterialCSV,indicesAt} from './material-laws.js?v=54';
+import {builtins,materialGroups,materialInfo} from './material-catalog.js?v=55';
+import {validateMaterial,materialIndex,materialProperties,parseMaterialCSV,indicesAt} from './material-laws.js?v=54';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {downloadFile} from './workspace-export.js?v=53';
 
 const $=id=>document.getElementById('ml'+id);
 const layers={nh:'Film',nl:'Spacer',nc:'Cladding'};
-const names={constant:'Constant index',cauchy:'Cauchy',sellmeier:'Sellmeier',table:'Measured data'};
+const names={constant:'Constant index',cauchy:'Cauchy',sellmeier:'Sellmeier',table:'Tabulated index'};
 const storageKey='ssh.custom-materials.v1';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const modelName=m=>m.name+' ('+names[m.kind]+')';
-const sources={
-  silica:['Malitson, fused silica','https://refractiveindex.info/?shelf=main&book=SiO2&page=Malitson'],
-  nitride:['Luke et al., silicon nitride','https://refractiveindex.info/?shelf=main&book=Si3N4&page=Luke']
-};
 function text(tag,value){
   const node=document.createElement(tag);
   node.textContent=value;
@@ -35,9 +31,9 @@ export function assignmentText(p){
 }
 function formula(m){
   if(m.kind==='constant')return 'n = '+m.n;
-  if(m.kind==='table')return m.points.length+' measured samples. We interpolate n with a cubic spline (linear or quadratic for fewer than four points). Noise can strongly affect D, especially near the endpoints.';
+  if(m.kind==='table')return m.points.length+' tabulated points. We interpolate n with a cubic spline (linear or quadratic for fewer than four points). Noise can strongly affect D, especially near the endpoints.';
   if(m.kind==='cauchy')return 'n = A + B/λ² + C/λ⁴, with λ in µm. A = '+m.A+', B = '+m.B+' µm² and C = '+m.C+' µm⁴.';
-  return 'n² = 1 + Σ Bⱼ λ²/(λ² − Cⱼ), with λ in µm. The pairs (Bⱼ, Cⱼ in µm²) are '+m.terms.map(pair=>'('+pair.join(', ')+')').join(', ')+'.';
+  return 'n² = 1 + Σ Bⱼ λ²/(λ² − Cⱼ), with λ in µm. A term with Cⱼ = 0 adds a constant to n². The pairs (Bⱼ, Cⱼ in µm²) are '+m.terms.map(pair=>'('+pair.join(', ')+')').join(', ')+'.';
 }
 
 const quantities={n:'Refractive index, n',ng:'Group index',D:'D [fs/(nm cm)]'};
@@ -79,7 +75,17 @@ export function installMaterials(api){
   function options(focus){
     catalog=[...builtins,...custom];
     for(const m of Object.values(assigned))if(m&&!catalog.some(c=>same(c,m)))catalog.push(m);
-    const choices=()=>catalog.map((m,i)=>new Option(modelName(m)+(i>=builtins.length+custom.length?' — project copy':''),i));
+    const groups=[...materialGroups,['My materials',custom],['Project copies',catalog.slice(builtins.length+custom.length)]];
+    const choices=()=>groups.filter(([,models])=>models.length).map(([label,models])=>{
+      const group=document.createElement('optgroup');
+      group.label=label;
+      for(const m of models){
+        const option=new Option(m.name,catalog.indexOf(m));
+        option.title=names[m.kind]+' · '+m.min+'–'+m.max+' nm';
+        group.append(option);
+      }
+      return group;
+    });
     $('Selected').replaceChildren(...choices());
     $('Selected').value=Math.max(0,catalog.findIndex(c=>same(c,focus)));
     for(const k of Object.keys(layers)){
@@ -148,12 +154,14 @@ export function installMaterials(api){
     const m=selected(),desc=$('Description');
     $('Confirm').hidden=true;
     $('Edit').hidden=$('Delete').hidden=!custom.includes(m);
-    desc.replaceChildren(text('span',m.min+'–'+m.max+' nm. '));
-    if(builtins.includes(m)&&sources[m.id]){
-      const [name,url]=sources[m.id],link=text('a',name);
-      link.href=url;link.target='_blank';link.rel='noopener';
-      desc.append(link);
+    const info=builtins.includes(m)?materialInfo[m.id]:null;
+    desc.replaceChildren(text('strong',names[m.kind]+', '+m.min+'–'+m.max+' nm.'));
+    if(info?.url){
+      const link=text('a',info.citation);
+      link.href=info.url;link.target='_blank';link.rel='noopener';
+      desc.append(' ',link);
     }
+    if(info?.note)desc.append(text('p',info.note));
     const detail=document.createElement('details');
     detail.append(text('summary','Model and units'),text('p',formula(m)),
       text('p','We use the real material index. The group index is n − λ dn/dλ and the material dispersion is −(λ/c) d²n/dλ², converted to fs/(nm cm). These quantities exclude waveguide dispersion.'));
@@ -220,6 +228,7 @@ export function installMaterials(api){
   $('Assign').onclick=()=>{dialog.scrollTop=0;$('Picknh').focus({preventScroll:true});};
   $('Layers').oninput=e=>{if(e.target.type==='number')preview();};
   $('Lambda').oninput=preview;
+  $('Lambda').onchange=inspect;
   $('Apply').onclick=async()=>{
     try{await api.apply(values());dialog.close();}
     catch(e){$('Error').textContent=e.message;}
@@ -258,7 +267,7 @@ export function installMaterials(api){
     $('Lo').disabled=$('Hi').disabled=kind==='table';
     $('EditorError').textContent='';
     if(kind==='sellmeier'){
-      host.innerHTML='<p>n² = 1 + Σ Bⱼ λ²/(λ² − Cⱼ). Enter each resonance wavelength squared in µm².</p><div id="mlTerms"></div><button type="button" id="mlTerm">Add term</button>';
+      host.innerHTML='<p>n² = 1 + Σ Bⱼ λ²/(λ² − Cⱼ). Enter Cⱼ in µm². Set Cⱼ to zero for a constant contribution to n².</p><div id="mlTerms"></div><button type="button" id="mlTerm">Add term</button>';
       for(const term of m.terms||[undefined])termRow(term);
       $('Term').onclick=()=>termRow();
     }else if(kind==='table'){

@@ -239,6 +239,7 @@
           <div class="ml-actions"><h3>Waveguide materials</h3><button class="ml-mobile" id="mlBrowse">Library ↓</button></div>
           <label>Wavelength (nm)<input id="mlLambda" type="number" step="any" min="0"></label>
           <div id="mlLayers"></div>
+          <p class="ml-hint">Each layer uses one real index. For a birefringent crystal, choose the principal index for your orientation. The solver neglects absorption.</p>
           <p id="mlContext" class="ml-hint"></p>
           <p class="ml-hint">Shared model links include the assigned coefficients or CSV data.</p>
           <p id="mlError" role="alert"></p>
@@ -271,7 +272,7 @@
         <h3 id="mlEditorTitle">Add material</h3>
         <p class="ml-hint">Custom materials stay in this browser. Each saved project keeps its own copy of the material laws.</p>
         <label>Material name<input id="mlName" maxlength="80" required></label>
-        <label>Index model<select id="mlKind"><option value="constant">Constant index</option><option value="sellmeier">Sellmeier</option><option value="cauchy">Cauchy</option><option value="table">Measured data (CSV)</option></select></label>
+        <label>Index model<select id="mlKind"><option value="constant">Constant index</option><option value="sellmeier">Sellmeier</option><option value="cauchy">Cauchy</option><option value="table">Tabulated index (CSV)</option></select></label>
         <div id="mlBounds" class="ml-range"><label>Minimum wavelength (nm)<input type="number" step="any" id="mlLo"></label><label>Maximum wavelength (nm)<input type="number" step="any" id="mlHi"></label></div>
         <div id="mlCoefficients"></div>
         <p id="mlEditorError" role="alert"></p>
@@ -347,7 +348,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=54"></script>
+    <script type="module" src="app.js?v=55"></script>
   </body>
 </html>
 
