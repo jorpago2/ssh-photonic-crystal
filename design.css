@@ -490,4 +490,22 @@ body.dark #designStatus.problem { color: #ffc480; }
 .wind-guide .wind-value { color: var(--fg); border-left: 3px solid var(--accent); padding-left: 12px; }
 .wind-cases { display: flex; flex-wrap: wrap; gap: 8px; }
 .wind-cases button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb,var(--accent) 9%,var(--paper)); }
-#windExplain { font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+#windExplain, #windCut { font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.loop-demo { margin: 20px 0; border-top: 1px solid var(--line); scroll-margin-top: 18px; }
+.loop-demo > summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 16px 0 0; }
+.loop-demo > p, .loop-demo .plot-grid p { max-width: 82ch; font-size: 15px; line-height: 1.5; }
+.loop-demo .loop-state { color: var(--fg); margin-bottom: 0; }
+.loop-demo .loop-state + p { margin-top: 5px; }
+.loop-demo svg { width: 100%; max-width: 440px; display: block; margin: auto; }
+.loop-demo h3 { text-align: center; }
+.loop-buttons, .loop-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.loop-buttons { margin: 18px 0 12px; }
+.loop-buttons [aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb,var(--accent) 9%,var(--paper)); }
+.loop-key span:nth-child(2) b { color: #0072b2; }
+.loop-key span:nth-child(3) b { color: #ba4e00; }
+#loopLesson { border-left: 3px solid var(--accent); padding-left: 12px; color: var(--fg); }
+@container (max-width: 699px) {
+  .loop-demo .plot-grid > div:last-child { order: -1; }
+  .loop-buttons { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .loop-buttons button { white-space: normal; height: 100%; }
+}

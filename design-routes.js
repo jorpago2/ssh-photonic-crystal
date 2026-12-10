@@ -27,7 +27,7 @@ const spectralSearch=target=>[
   singleMode()
 ];
 
-import {topologyRoutes} from './design-topology.js?v=41';
+import {topologyRoutes} from './design-topology.js?v=42';
 
 export const routes={
   ...topologyRoutes,

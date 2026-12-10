@@ -1,3 +1,4 @@
+import {loopDemo,bindLoop} from './design-topology-loop.js?v=42';
 import {derivation,bindDerivation} from './design-topology-derivation.js?v=41';
 import {fmt,table} from './design-toolkit.js?v=34';
 
@@ -71,7 +72,7 @@ function relation(s,matched){
 export function windingPanel(r){
   const s=r.rows[r.selected],multi=r.rows.length>1;
   return `<section class="origin-winding"><h2>How the winding number relates to the Zak phase</h2>
-    <p>The blue radius rotates about the centre of the circle. The winding number counts how many times the orange line rotates about zero. The two rotations can differ. <button type="button" class="link" id="windExplain">Derive the circle and the Zak phase step by step</button></p>
+    <p>The blue radius rotates about the centre of the circle. The winding number counts how many times the orange line rotates about zero. The two rotations can differ. <button type="button" class="link" id="windExplain">Derive the circle and the Zak phase step by step</button> or <button type="button" class="link" id="windCut">see what happens when we cut the loop</button>.</p>
     ${multi?`<div class="origin-controls wind-spacing"><label for="windSpacing">Dimerization Δ/Λ</label>
       <input id="windSpacing" type="range" min="0" max="${r.rows.length-1}" step="1" value="${r.selected}">
       <output for="windSpacing" id="windDelta">${fmt(s.delta_over_period)}</output></div>`:''}
@@ -82,6 +83,7 @@ export function windingPanel(r){
         <output for="windK" id="windAngle">2</output></div>
       <p class="hint">The cross marks the centre ρ. The dot traces q = ρ + exp(iθ), where θ = k<sub>z</sub>Λ. At θ = π the dot reaches the leftmost point, q = ρ − 1.</p>
     </div><div id="windRelation">${relation(s,r.p.nc===r.p.nl)}</div></div>
+    ${loopDemo()}
     ${derivation(r)}
     <details class="mode-criteria"><summary>How does reflection reveal the parity exchange?</summary>
       <p>Imagine probing the crystal from the left with a plane wave. We choose a probe medium that supports propagation at the same longitudinal wavevector. The actual guided mode has an evanescent cladding field, so the signs in the table refer to this auxiliary measurement.</p>
@@ -92,6 +94,13 @@ export function windingPanel(r){
 
 export function bindWinding(host,r,onSpacing){
   const get=id=>host.querySelector('#'+id),k=get('windK'),spacing=get('windSpacing');
+  bindLoop(host);
+  get('windCut').onclick=()=>{
+    const panel=host.querySelector('.loop-demo');
+    panel.open=true;
+    panel.querySelector('summary').focus({preventScroll:true});
+    panel.scrollIntoView({block:'start'});
+  };
   const explain=bindDerivation(host,onSpacing);
   get('windExplain').onclick=()=>{
     const heading=host.querySelector('.wind-guide h3');

@@ -1,7 +1,7 @@
 import {period} from './physics.js?v=9';
 import {axes} from './diagram.js?v=1';
 import {$,value,fmt} from './design-toolkit.js?v=34';
-import {topology,bulkOnly} from './design-topology.js?v=41';
+import {topology,bulkOnly} from './design-topology.js?v=42';
 
 export function configureTopology(task){
   const tool=topology[task];

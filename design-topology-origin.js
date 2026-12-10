@@ -1,4 +1,4 @@
-import {windingPanel,bindWinding} from './design-topology-winding.js?v=41';
+import {windingPanel,bindWinding} from './design-topology-winding.js?v=42';
 import {layers,profile} from './physics.js?v=9';
 import {axes} from './diagram.js?v=1';
 import {fmt,input,table,value} from './design-toolkit.js?v=34';

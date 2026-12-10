@@ -1,4 +1,4 @@
-import {routes,matchedDispersion} from './design-routes.js?v=41';
+import {routes,matchedDispersion} from './design-routes.js?v=42';
 
 export const spectralTasks=['optimize','indexDesign','groupIndex','zeros','bandwidth'];
 export const envelopes=['inverse','profile','algebraic','apodization','family'];
