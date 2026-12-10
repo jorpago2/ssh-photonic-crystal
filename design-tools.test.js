@@ -4,6 +4,7 @@ import {recoverSpectrum} from './design-joint.js';
 import {groups,goals} from './design-setup.js';
 import {tools} from './design-tools.js';
 import {goalGraphic} from './design-icons.js';
+import {startingMethod,startLabels} from './design-start.js';
 import {completedDesign,compatible} from './design-chain.js';
 import {periodicStack} from './design-physics.js';
 import {defaults as p} from './physics.js';
@@ -13,6 +14,32 @@ import {referenceFor,sameGap} from './design-reference.js';
 const lambda=1000,n=9,stack=periodicStack(p,n);
 const selected=modes(p,stack,lambda)[8],reference=referenceFor({p,lambda,stack});
 const base={p,n,lambda,stack,selected,reference,estimate:sameGap(reference,selected)};
+
+test('every design card and its first step identify the starting calculation',()=>{
+ for(const task of groups.flatMap(g=>g.tools)){
+  const [kind]=startingMethod(task);
+  assert.ok(startLabels[kind],task);
+  for(const single of [true,false]){
+   const [active,detail]=startingMethod(task,{single,limit:'guidance'});
+   assert.ok(startLabels[active]&&detail,task);
+  }
+ }
+});
+
+test('the starting method follows the available geometry and selected model',()=>{
+ for(const task of ['optimize','indexDesign','groupIndex','zeros','bandwidth','apodization']){
+  assert.equal(startingMethod(task)[0],'either');
+  assert.equal(startingMethod(task,{single:true})[0],'analytical');
+  assert.equal(startingMethod(task,{single:false})[0],'numerical');
+  assert.equal(startingMethod(task,{custom:true})[0],'numerical');
+ }
+ assert.equal(startingMethod('dispersion',{single:true})[0],'numerical');
+ assert.equal(startingMethod('inverse')[0],'analytical');
+ assert.equal(startingMethod('origin')[0],'numerical');
+ assert.equal(startingMethod('cutoffDesign',{limit:'guidance'})[0],'numerical');
+ assert.equal(startingMethod('cutoffDesign',{limit:'localization',matchedCladding:true})[0],'either');
+ assert.equal(startingMethod('cutoffDesign',{limit:'localization',matchedCladding:false})[0],'numerical');
+});
 
 test('every design objective is reachable once, illustrated and has a complete strategy',()=>{
  const ids=groups.flatMap(g=>g.tools);

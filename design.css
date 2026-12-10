@@ -51,7 +51,24 @@
   line-height: 1.35;
 }
 .goal-name span { color: var(--accent); }
-.goal-description { margin: 0 14px 15px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.goal-description { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 0 14px 15px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.design-view [data-start] {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--soft);
+}
+.goal-description [data-start] { margin-top: auto; }
+.design-view [data-start="numerical"] { color: #384b5c; background: #e9eef2; }
+.design-view [data-start="either"] { color: #814008; background: #ffecd5; }
+.dark .design-view [data-start="numerical"] { color: #d3e0eb; background: #34434e; }
+.dark .design-view [data-start="either"] { color: #ffcc92; background: #513521; }
+#startNote { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+#startNote [data-start] { margin-right: 6px; }
 .design-method { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 14px; }
 .design-method h3, .design-tool h3 { margin: 0; padding: 0; border: 0; }
 .design-method p { margin: 5px 0 0; }

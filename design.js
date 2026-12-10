@@ -19,6 +19,7 @@ import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
 import {goalGraphic} from './design-icons.js?v=43';
+import {startingMethod,startLabels} from './design-start.js?v=44';
 import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=43';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
@@ -290,6 +291,22 @@ function sourceDescription(source){
    :source.stack[0].kind==='coating'?'coated stack':source.uniform?'periodic stack':'custom spacers';
  return `${source.n} cells, ${label}. ${source.p.pol} mode ${source.mode.level} at ${fmt(source.lambda)} nm, effective index ${fmt(source.mode.neff)}.`;
 }
+function showStart(label,kind){
+ label.dataset.start=kind;
+ label.textContent=startLabels[kind];
+}
+function describeStart(){
+ const note=$('startNote');
+ note.hidden=state.step!==1&&!(state.task==='cutoffDesign'&&stage()?.kind==='settings');
+ if(note.hidden)return;
+ const {p}=readGuide(state.base);
+ const [kind,detail]=startingMethod(state.task,{
+  custom:state.custom,single:state.matched||state.staged,limit:$('specLimit')?.value,
+  matchedCladding:Math.abs(p.nc-p.nl)<1e-8
+ });
+ showStart(note.querySelector('[data-start]'),kind);
+ $('startDetail').textContent=detail;
+}
 function updatePicker(){
  updateSpectra();
  updatePredictions();
@@ -301,6 +318,8 @@ function updatePicker(){
  $('sourceInfo').textContent=source?sourceDescription(source)+' Only tools compatible with this geometry are available.':'Start with the parameters from the 1D model.';
  for(const button of $('goalPicker').querySelectorAll('[data-goal]')){
   button.disabled=!compatible(source,button.dataset.goal);
+  const [kind]=startingMethod(button.dataset.goal,{custom:!!source?.stack&&!source.uniform});
+  showStart(button.querySelector('[data-start]'),kind);
   button.title=button.disabled?'This tool cannot retain the saved layer sequence. Choose the original waveguide or another compatible design.':'';
  }
 }
@@ -673,6 +692,7 @@ function toolDefaults(tool){
 function stage(){return state.steps?.[state.step-1];}
 function previewStructure(defaults=false) {
   syncCladding();
+  if(state.task==='cutoffDesign')describeStart();
   const guide=readGuide(state.base);
   const tool=tools[state.task];
   if(topology[state.task]){
@@ -1310,6 +1330,7 @@ function goTo(step,options=null) {
   const mode=current.kind==='mode',edge=current.kind==='edge';
   const report=['spectrum','localization','preliminary'].includes(current.kind);
   $('flowTitle').textContent=goal.title;
+  describeStart();
   const visibleSteps=state.matched&&step<5?Math.max(step,3):state.staged&&step<=state.firstStep?state.firstStep:state.steps.length;
   $('designProgress').innerHTML=state.steps.map(({title,panel},i)=>{
     if(i>=visibleSteps){if(panel)panel.hidden=true;return '';}
@@ -1480,7 +1501,7 @@ export function mountDesign(source,initialTool) {
   $('designView').innerHTML=`<main class="design-view">
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
-      <p class="design-lead">Start with a design goal. Where a semi-infinite model applies, we use it to predict the response before solving the finite waveguide.</p>
+      <p class="design-lead">Each label shows how we obtain the first prediction. An analytical start uses a specific relation, such as the dimer resonance or the spacer law. We may still solve that equation numerically or refine the design later.</p>
       <section id="savedPredictions" hidden>
         <h2>Saved predictions</h2>
         <div class="chain-panel"><label>Saved calculation<select id="predictionList"></select></label>
@@ -1519,7 +1540,7 @@ export function mountDesign(source,initialTool) {
           <button type="button" class="goal-card" data-goal="${id}">
             ${goalGraphic(id)}
             <span class="goal-name">${goals[id].title}<span aria-hidden="true">→</span></span>
-            <span class="goal-description">${goals[id].description}</span>
+            <span class="goal-description"><span>${goals[id].description}</span><strong data-start></strong></span>
           </button>`).join('')}
         </div></div>`).join('')}
     </div>
@@ -1528,6 +1549,7 @@ export function mountDesign(source,initialTool) {
         <button type="button" id="changeGoal" class="link">All objectives</button>
       </div>
       <p class="hint" id="sourceBanner" hidden></p>
+      <p id="startNote"><strong data-start></strong> <span id="startDetail"></span></p>
       <ol id="designProgress" aria-label="Design progress"></ol>
       <button type="button" id="refineResult" hidden>Return to the finite mode for refinement</button>
       <div id="continuePanel" class="chain-panel" hidden>
