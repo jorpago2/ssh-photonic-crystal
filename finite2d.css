@@ -3,3 +3,8 @@ header a{color:white;text-decoration:none}.two-d{max-width:1450px;margin:auto;pa
 .parameter-help summary{cursor:pointer;color:#1b639a;font-weight:600}
 .parameter-help ul{padding-left:18px}
 .parameter-help li{margin:6px 0}
+.table-scroll{max-width:100%;overflow-x:auto}
+.table-scroll table{min-width:560px}
+.two-results section{min-width:0}
+.field-controls{flex-wrap:wrap}
+#mode2d{max-width:60%;min-width:0}

@@ -1,4 +1,5 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
+import {classifyLocalization} from './finite2d-classify.js?v=1';
 const $=id=>document.getElementById(id), q=new URLSearchParams(location.hash.slice(1));
 $('reset2d').onclick=()=>{location.href='finite2d.html';};
 const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
@@ -62,7 +63,7 @@ function frame(v) {
  return {svg,config:c,w,h,s:scale,H};
 }
 function geometry(){try{const v=vals(), {svg,config}=frame(v), nz=Math.max(12,Math.ceil((config.widthUm+2*v.padding)/v.dz-1e-10)), nx=Math.max(12,Math.ceil((config.heightUm+2*v.padding)/v.dx-1e-10));$('geometry2d').replaceChildren(svg);$('limits').textContent=(nz>2048||nx>2048)?'The requested mesh exceeds 2048 cells per direction. Increase Δz or Δx before solving.':(nz*nx>65536?'Large mesh: the calculation can require substantial memory and time, and may exceed this device’s capacity.':'');$('meshPreview').textContent='Mesh: '+nz+' × '+nx+' cells. Actual Δz = '+((config.widthUm+2*v.padding)/nz).toPrecision(5)+' µm; actual Δx = '+((config.heightUm+2*v.padding)/nx).toPrecision(5)+' µm.';}catch(e){$('geometry2d').textContent='Check the parameters to display the cross-section.';$('limits').textContent=e.message;$('meshPreview').textContent='';}}
-function show(){if(!result?.modes.length)return;const m=result.modes[Number($('mode2d').value)],c=$('component').value;const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'},field=m.fields[map[c]].real, x=result.xEdgesUm,y=result.yEdgesUm;let max=0;
+function show(){if(!result?.modes.length || $('mode2d').value==='')return;const m=result.modes[Number($('mode2d').value)],c=$('component').value;const map={Ex:'Ey',Ey:'Ez',Ez:'Ex',Hx:'Hy',Hy:'Hz',Hz:'Hx'},field=m.fields[map[c]].real, x=result.xEdgesUm,y=result.yEdgesUm;let max=0;
  for(const row of field)for(const value of row)max=Math.max(max,Math.abs(value));max=max||1;
  const v=solved, f=frame(v), svg=f.svg;
  // A raster image avoids creating one DOM element for each mesh cell.
@@ -80,14 +81,36 @@ function show(){if(!result?.modes.length)return;const m=result.modes[Number($('m
  for(const r of f.config.polygonRegions){const a=r.vertices[0],b=r.vertices[2];svg.append(el('rect',{x:(a.xUm+f.w/2)*f.s,y:(f.h/2-b.yUm)*f.s,width:(b.xUm-a.xUm)*f.s,height:(b.yUm-a.yUm)*f.s,fill:'none',stroke:'#273e51','stroke-width':.8}));}
  $('map2d').className='';$('map2d').replaceChildren(svg);$('mapNote').textContent=`Real ${c}, normalized to its maximum absolute value. Red and blue have opposite signs. Physical aspect ratio is preserved. The solver coordinates are mapped to the 1D convention: solver x → z, solver y → x, propagation z → y.`;
 }
-function showResults(){let modes=result.modes;$('mode2d').innerHTML='';for(let i=0;i<modes.length;i++){const m=modes[i],opt=document.createElement('option');opt.value=i;opt.textContent=`Mode ${i+1} · nₑff ${m.neff.toFixed(5)}`;$('mode2d').append(opt)}$('mode2d').disabled=!modes.length;
- const table=document.createElement('table'),head=document.createElement('tr');for(const t of ['Mode','nₑff','Polarization*','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
- modes.forEach((m,i)=>{let tr=document.createElement('tr');for(let t of [i+1,m.neff.toFixed(6),m.polarization,m.residual.toExponential(2)]){let td=document.createElement('td');td.textContent=t;tr.append(td)}table.append(tr)});$('results2d').replaceChildren(table);let note=document.createElement('p');note.className='hint';note.textContent='* Polarization labels follow the original solver axes and describe the dominant transverse electric component. Results are modes near the target; localization and topology are not classified automatically.';$('results2d').append(note);const warnings=[...result.warnings];const cellsAcross=Math.min(solved.d1,solved.d2,solved.d3)/result.dxUm;if(cellsAcross<4)warnings.push('The narrowest layer spans fewer than 4 horizontal grid cells. Treat the field and effective indices as qualitative.');$('warnings2d').textContent=warnings.length?warnings.join('\n'):'No eigenpair warnings. Mesh and boundary accuracy have not been verified by this calculation.';if(modes.length)show();else{$('map2d').className='map-placeholder';$('map2d').textContent='No modes returned. Review the warnings and search target.';}}
+function updateModeOptions(){
+ if(!result)return;
+ const filter=$('modeFilter').value, modes=result.modes;
+ $('mode2d').innerHTML='';
+ for(let i=0;i<modes.length;i++){
+  const m=modes[i];if(filter!=='all'&&m.localization.kind!==filter)continue;
+  const opt=document.createElement('option');opt.value=i;opt.textContent=`Mode ${i+1} · ${m.localization.kind} · nₑff ${m.neff.toFixed(5)}`;$('mode2d').append(opt);
+ }
+ $('mode2d').disabled=!$('mode2d').options.length;
+ if($('mode2d').disabled){$('map2d').className='map-placeholder';$('map2d').textContent=filter==='edge-localized'?'No edge-localized mode among the calculated modes. Select All calculated modes to inspect the others.':'No calculated modes in this category.';return;}
+ show();
+}
+function showResults(){
+ const modes=result.modes,width=solved.n*(solved.d1+2*solved.d2+solved.d3);
+ for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height);
+ const table=document.createElement('table'),head=document.createElement('tr');
+ for(const t of ['Mode','nₑff','Polarization*','Localization','Edge / centre','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
+ modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';for(const value of [i+1,m.neff.toFixed(6),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
+ const scroller=document.createElement('div');scroller.className='table-scroll';scroller.append(table);$('results2d').replaceChildren(scroller);
+ const note=document.createElement('p');note.className='hint';note.textContent='Localization is a field-profile diagnostic: we compare the mean |E|² in the two outer quarters of the finite structure with the central half, within the layer height. A ratio above 1 is labelled edge-localized; otherwise it is bulk-like. These labels do not establish an infinite 2D bandgap or a topological origin. * Polarization labels follow the original solver axes and indicate the dominant transverse electric component. The solver searches for both polarizations near the target; it does not filter TE or TM. A limited search can therefore return mainly one polarization.';$('results2d').append(note);
+ const warnings=[...result.warnings],cellsAcross=Math.min(solved.d1,solved.d2,solved.d3)/result.dxUm;
+ if(cellsAcross<4)warnings.push('The narrowest layer spans fewer than 4 horizontal grid cells. Treat the field and effective indices as qualitative.');
+ $('warnings2d').textContent=warnings.length?warnings.join('\n'):'No eigenpair warnings. Mesh and boundary accuracy have not been verified by this calculation.';
+ if(modes.length)updateModeOptions();else{$('mode2d').innerHTML='';$('mode2d').disabled=true;$('map2d').className='map-placeholder';$('map2d').textContent='No modes returned. Review the warnings and search target.';}
+}
  $('solve2d').onclick=()=>{try{const v=vals(),config=makeConfig(v);if(worker)worker.terminate();worker=new Worker('finite2d-worker.js?v=7',{type:'module'});solved=v;result=null;$('solve2d').disabled=true;$('cancel2d').disabled=false;$('status2d').className='';$('status2d').textContent='Solving in this browser…';$('warnings2d').textContent='';$('results2d').textContent='Calculating…';$('mode2d').disabled=true;$('map2d').className='map-placeholder';$('map2d').textContent='Calculating the field…';
  worker.onmessage=({data})=>{worker.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;if(data.error){$('status2d').textContent='Calculation failed.';$('warnings2d').textContent=data.error;$('results2d').textContent='No result.';$('map2d').textContent='No field available.';return;}result=data.result;$('status2d').textContent=`Completed with ${result.backend} · ${result.nx} × ${result.ny} cells · actual Δz = ${result.dxUm.toPrecision(5)} µm, actual Δx = ${result.dyUm.toPrecision(5)} µm`;showResults();if(JSON.stringify(vals())!==JSON.stringify(solved)){$('status2d').textContent+=' · Parameters changed; solve again.';$('status2d').className='stale';}};worker.onerror=e=>{$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Worker failed: '+e.message;worker?.terminate();worker=null;};worker.postMessage(config);
  }catch(e){$('limits').textContent=e.message;}};
 $('cancel2d').onclick=()=>{worker?.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Calculation cancelled.';$('results2d').textContent='No result.';$('map2d').textContent='No field available.';};
 for(const id of fields)$(id).addEventListener('change',()=>{geometry();if(result){$('status2d').textContent='Parameters changed. Solve again to update the results.';$('status2d').className='stale';}});
-$('mode2d').onchange=show;$('component').onchange=show;geometry();
+$('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('component').onchange=show;geometry();
 
 
