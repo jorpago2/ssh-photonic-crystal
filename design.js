@@ -17,7 +17,7 @@ import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
 import {goalGraphic} from './design-icons.js?v=34';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=37';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=38';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
@@ -1419,6 +1419,7 @@ export function mountDesign(source) {
       </nav>
       ${groups.map((group,i)=>`<div class="goal-group" data-group="${i}">
         <h2>${group.title}</h2>
+        ${group.description?`<p class="goal-intro">${group.description}</p>`:''}
         <div class="goal-grid">${group.tools.map(id=>`
           <button type="button" class="goal-card" data-goal="${id}">
             ${goalGraphic(id)}

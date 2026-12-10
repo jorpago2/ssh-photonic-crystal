@@ -9,7 +9,9 @@ export const groups = [
   {title:'Spectral response', tools:['dispersion','indexDesign','groupIndex','optimize','zeros','bandwidth','cutoff','cutoffDesign']},
   {title:'Field profile', tools:['penetration','profile','inverse','apodization','overlap','isolation']},
   {title:'Edge coupling and size', tools:['minimum','coupling','couplingBand']},
-  {title:'Interfaces and coatings', tools:['interface','topoInterface','coating','broadCoating','confinement']},
+  {title:'Topology and interfaces', tools:['topoInterface','interface'],
+    description:'A local defect can also support a mode in a bandgap. To understand the origin of an interface mode, we compare the band symmetries and Zak phases of the two domains and check how the field decays on each side.'},
+  {title:'Coatings and confinement', tools:['coating','broadCoating','confinement']},
   {title:'Combined objectives and tolerances', tools:['family','algebraic','disorder','robust']}
 ];
 
@@ -71,7 +73,7 @@ export const goals = {
   },
   interface: {
     title:'Introduce an interface or defect', step:'Interface or defect',
-    description:'Look for modes localized inside the waveguide.',
+    description:'Join two domains or change a single gap. Find the localized modes and inspect their fields in the finite waveguide.',
     hint:'Cells are numbered from the left. The drawing marks the change.',
     method:[
       "For a domain wall we join two semi-infinite crystals. For a defect we place the modified cell between two periodic half-spaces.",
