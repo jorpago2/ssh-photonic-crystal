@@ -1,5 +1,6 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
 import {classifyLocalization} from './finite2d-classify.js?v=1';
+import {readParameter,setParameter} from './parameter-input.js?v=1';
 const $=id=>document.getElementById(id);
 let worker=null, solved=null, result=null;
 const materialColors={film:'#2e608d',spacer:'#b5d3e6',cladding:'#e8e2f2'};
@@ -26,11 +27,12 @@ export function setSource(hash, resetExtras=false){
  let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);
  one.pol=q.get('pol')==='TE'?'TE':'TM';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
  const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
- for(const k of ['nh','nl','nc'])$(k).value=one[k];for(const k of ['d1','d2','d3'])$(k).value=one[k]/1000;
- $('n').value=initialN;$('lambda').value=+(period(one)/one.f/1000).toFixed(4);
+ for(const k of ['nh','nl','nc'])setParameter($(k),one[k]);
+ for(const k of ['d1','d2','d3'])setParameter($(k),one[k]/1000);
+ $('n').value=initialN;setParameter($('lambda'),period(one)/one.f/1000);
  const spec=spectrum(one,one.f), edges=finiteModes(one,one.f,initialN).map(m=>classifyFiniteMode(one,one.f,initialN,m,spec)).filter(m=>m.kind==='edge-localized');
  const modeIndex=Math.min(edges.length-1,Math.max(0,parseInt(q.get('mode'))||0));
- $('target').value=+(edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2).toFixed(4);
+ setParameter($('target'),edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2);
  $('oneDReference').textContent=edges.length
   ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>(m.x/one.f).toFixed(4)+' ('+m.parity+')').join(', ')+'. The 2D search starts near the selected 1D index. The resulting mode can have a different field profile.'
   : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
@@ -50,7 +52,7 @@ for (const id of fields) {
   $(id).required = true;
   if (!['n','count'].includes(id)) $(id).step='any';
 }
-const vals=()=>Object.fromEntries(fields.map(k=>[k,Number($(k).value)]));
+const vals=()=>Object.fromEntries(fields.map(k=>[k,readParameter($(k))]));
 function makeConfig(v, allowOversizedMesh=false){
  for(const k of fields){
    const el=$(k), label=el.closest('label')?.textContent.trim() || k;

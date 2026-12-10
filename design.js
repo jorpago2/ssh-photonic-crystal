@@ -1,11 +1,13 @@
 import {overlapFields,periodicStack,stackFromSpacers} from './design-physics.js';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=2';
 import {goalGraphic} from './design-icons.js?v=1';
-import {goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=2';
+import {goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=3';
+import {bandSvg} from './design-bands.js?v=1';
+import {readParameter,readParameterList,setParameter} from './parameter-input.js?v=1';
 
 const $=id=>document.getElementById(id);
 let state, worker;
-const number=(id)=>Number($(id).value), fmt=x=>Number.isFinite(x)?Number(x.toFixed(3)).toString():'—';
+const number=(id)=>$(id).type==='number'?readParameter($(id)):Number($(id).value), fmt=x=>Number.isFinite(x)?Number(x.toFixed(3)).toString():'—';
 const modeIndex=x=>Number.isFinite(x)?x.toFixed(8):'—';
 const tick=(x,span)=>!Number.isFinite(x)?'—':span<.001?(x===0?'0':x.toExponential(3)):fmt(x);
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,10 +16,14 @@ const svgLabel=s=>escapeText(s).replace('n_eff','n<tspan baseline-shift="sub" fo
 let charts=[];
 const chartObserver=new ResizeObserver(entries=>{
  for(const {target,contentRect} of entries){
-  const width=Math.floor(contentRect.width);
-  if(!width||!target.isConnected||Number(target.dataset.width)===width)continue;
-  target.dataset.width=width;
-  target.innerHTML=chartSvg(charts[Number(target.dataset.chart)],width);
+  const width=contentRect.width;
+  const height=target.closest('.mode-plots') ? contentRect.height : 0;
+  const size=width+'x'+height;
+  if(!width||!target.isConnected||target.dataset.size===size)continue;
+  target.dataset.size=size;
+  target.innerHTML=target.id==='designBands'
+    ? bandSvg(state.bands,width,height)
+    : chartSvg(charts[Number(target.dataset.chart)],width,height);
  }
 });
 function showCharts(html){
@@ -29,7 +35,7 @@ function plot(title,xlabel,ylabel,series,stack){
  const index=charts.push({title,xlabel,ylabel,series,stack})-1;
  return `<div class="design-chart" data-chart="${index}"></div>`;
 }
-function chartSvg({title,xlabel,ylabel,series,stack},W){
+function chartSvg({title,xlabel,ylabel,series,stack},W,pairedHeight){
  const pts=series.flatMap(s=>s.data.filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)));
  if(!pts.length)return '<p>No data to plot.</p>';
  let xmin=Math.min(...pts.map(p=>p[0])),xmax=Math.max(...pts.map(p=>p[0]));
@@ -41,7 +47,7 @@ function chartSvg({title,xlabel,ylabel,series,stack},W){
  if(stack){ymin=-1.12;ymax=1.12;}
  const yValues=stack?[1,.5,0,-.5,-1]:Array.from({length:5},(_,i)=>ymax-i*(ymax-ymin)/4);
  const labels=yValues.map(y=>tick(y,ymax-ymin));
- const H=stack?Math.min(340,Math.max(235,W*.32)):270,L=Math.max(59,38+8*Math.max(...labels.map(t=>t.length))),R=16,T=14,B=54;
+ const H=pairedHeight||(stack?Math.min(340,Math.max(235,W*.32)):270),L=Math.max(59,38+8*Math.max(...labels.map(t=>t.length))),R=16,T=14,B=54;
  const X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R),Y=y=>H-B-(y-ymin)/(ymax-ymin)*(H-T-B);
  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeText(title)}" fill="#263a4b" font-size="13">`;
  if(stack){
@@ -93,8 +99,8 @@ function draw(result,o){
  if(o.task==='disorder')html+=`<section><h2>Mode shifts</h2>${plot('Selected mode across realizations','Realization','Δn_eff',[{data:result.data.map(d=>[d.sample,d.neff===null?null:d.neff-result.selected.neff]),color:'#0072b2'},{data:result.data.map(d=>[d.sample,0]),color:'#b95200',dash:true}])}<p class="hint">The dashed line marks the unperturbed effective index. Each layer varies independently within the specified range, with a uniform distribution. Gaps indicate that the solver lost track of the mode.</p></section>`;
  showCharts(html);
  if ($('labApply')) $('labApply').onclick=()=>{
-   $('labD2').value=fmt(result.best.d2);
-   $('labD3').value=fmt(result.best.d3);
+   setParameter($('labD2'),result.best.d2);
+   setParameter($('labD3'),result.best.d3);
    goTo(1);
  };
 }
@@ -102,7 +108,7 @@ function draw(result,o){
 function renderDesignStructure(){
  const host=$('labStructure');state.stack=null;
  const ids=['labD1','labD2','labD3','labNh','labNl','labNc','labN'];
- const values=ids.map(id=>{const el=$(id);return el.value.trim()===''?NaN:Number(el.value);});
+ const values=ids.map(number);
  const [d1,d2,d3,nh,nl,nc,n]=values;
  if(values.some(x=>!Number.isFinite(x))||!Number.isInteger(n)||n<1||n>40||d1<10||d1>800||d2<10||d2>600||d3<10||d3>800||[nh,nl,nc].some(v=>v<1||v>4.2)||nh<=Math.max(nl,nc)){host.innerHTML='<p class="hint">Enter valid layer dimensions, material indices and 1–40 cells to view the structure.</p>';return;}
  const p={...state.p,d1,d2,d3,nh,nl,nc},task=state.step===1?'reference':state.task;
@@ -110,7 +116,7 @@ function renderDesignStructure(){
  try{
   if(task==='apodization'){
    const kind=$('labKind')?.value;if(!kind)throw Error('Choose a spacer profile to view the structure.');
-   stack=stackFromSpacers(p,apodized(p,n,kind,number('labMin'),number('labMax'),$('labManual').value));
+   stack=stackFromSpacers(p,apodized(p,n,kind,number('labMin'),number('labMax'),readParameterList($('labManual'))));
    heading=kind==='uniform'?'Uniform stack':'Apodized stack';
   }else if(task==='interface'){
    const kind=$('labInterface')?.value,at=number('labCell'),defect=number('labDefect');
@@ -166,7 +172,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=3',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=4',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -246,6 +252,33 @@ function setupModeFilter(selected,tracked) {
     'No guided mode meets the edge-localization criterion at this wavelength.';
   filterModes(selected+1);
 }
+function modePreview(ref) {
+  const {p,lambda}=state.options;
+  const {f,zoom}=state.bands;
+  const component=p.pol==='TM'?'Eₓ':'Hₓ';
+  const hasOther=state.modes.some(m=>!['edge-localized','bulk-like'].includes(m.kind));
+  return `<section class="mode-plots">
+    <div class="band-preview">
+      <div class="design-field-heading">
+        <h2>${state.usesReference?'Reference bands':'Projected bands'}</h2>
+        <button type="button" class="link" id="bandZoom" aria-pressed="${zoom}">${zoom?'Full map':'Zoom in'}</button>
+      </div>
+      <div class="design-chart" id="designBands" data-chart="bands"></div>
+      <p class="hint">Λ/λ = ${fmt(f)}, &nbsp;k<sub>y</sub>Λ/(2π) = ${fmt(ref.neff*f)}</p>
+    </div>
+    <div class="field-preview">
+      <div class="design-field-heading"><h2>${modeTitles[ref.kind]}</h2></div>
+      ${plot('Mode field and layers','Transverse position z (nm)','Normalized '+component,[{data:ref.field,color:'#0072b2'}],state.stack)}
+      <p class="hint">n<sub>eff</sub> = ${modeIndex(ref.neff)} at ${fmt(lambda)} nm. Shading marks the high-index films.</p>
+    </div>
+    <div class="band-key">
+      <span class="selected-point">Selected mode</span><span class="band-fill">Bulk bands</span>
+      <span class="light-line">Material light lines</span><span class="frequency-line">Operating frequency</span>
+      <span class="edge-point">Edge-localized</span><span class="bulk-point">Bulk-like</span>
+      ${hasOther?'<span class="other-point">Other modes</span>':''}
+    </div>
+  </section>`;
+}
 function selectMode() {
   const ref = state.modes[Number($('labMode').value)-1];
   if (!ref) return;
@@ -253,7 +286,16 @@ function selectMode() {
   state.canRun=true;
   charts=[];
   const {p,n,lambda,min,max,target}=state.options;
-  showCharts(fieldPanel(ref,state.stack,p,lambda,ref.kind));
+  state.bands.selected=Number($('labMode').value)-1;
+  showCharts(modePreview(ref));
+  $('bandZoom').onclick=()=>{
+    const bands=state.bands, chart=$('designBands');
+    bands.zoom=!bands.zoom;
+    $('bandZoom').textContent=bands.zoom?'Full map':'Zoom in';
+    $('bandZoom').setAttribute('aria-pressed',String(bands.zoom));
+    const {width,height}=chart.getBoundingClientRect();
+    chart.innerHTML=bandSvg(bands,width,height);
+  };
   status('');
   if (state.task==='inverse') {
     try {
@@ -281,8 +323,9 @@ function findModes() {
   $('modeHelp').textContent='';
   showCharts('');
   state.loadingModes=true;
-  solve({p:o.p,lambda:o.lambda,stack:state.stack,task:'list'},({list,reference})=>{
+  solve({p:o.p,lambda:o.lambda,stack:state.stack,task:'list'},({list,reference,cell,f,rows,max})=>{
     state.modes=list;
+    state.bands={cell,f,rows,max,modes:list,zoom:false};
     state.usesReference=reference==='reference';
     if (!list.length) {
       $('labMode').replaceChildren(new Option('No guided modes',''));
@@ -301,7 +344,7 @@ function findModes() {
 
 function syncCladding() {
   $('labNc').disabled=$('labLinked').checked;
-  if ($('labLinked').checked) $('labNc').value=$('labNl').value;
+  if ($('labLinked').checked) setParameter($('labNc'),number('labNl'));
 }
 function previewStructure() {
   syncCladding();
@@ -493,10 +536,11 @@ export function mountDesign(source) {
       </div>
     </div>
   </main>`;
-  for (const k of ['Pol','Nh','Nl','Nc','D1','D2','D3']) $('lab'+k).value=source.p[k.toLowerCase()];
+  $('labPol').value=source.p.pol;
+  for (const k of ['Nh','Nl','Nc','D1','D2','D3']) setParameter($('lab'+k),source.p[k.toLowerCase()]);
   $('labLinked').checked=!!source.p.linked;
   $('labN').value=source.n;
-  $('labLambda').value=Number(source.lambda.toPrecision(10));
+  setParameter($('labLambda'),source.lambda);
   $('goalPicker').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>chooseGoal(b.dataset.goal));
   $('designProgress').onclick=e=>{
     const button=e.target.closest('button[data-step]');

@@ -12,6 +12,8 @@ function compareWithFiniteGuide(base, actual, stack) {
   const expected = finiteModes(actual, f, n).map(m => classifyFiniteMode(actual, f, n, m, spec));
   const result = classifyDesignModes(base, stack, lambda, modes(base, stack, lambda));
   assert.equal(result.reference, 'periodic');
+  assert.equal(result.f, f);
+  assert.equal(period(result.cell), period(actual));
   assert.equal(result.list.length, expected.length);
   result.list.forEach((mode, i) => {
     assert.ok(Math.abs(mode.neff - expected[i].x / f) < 1e-8);
@@ -40,6 +42,8 @@ test('modified guides use reference bands and keep interior gap modes separate f
   for (const stack of [domain, defectStack(p, n, 4, 270), stackFromSpacers(p, apodized(p,n,'linear',70,160,''))]) {
     const result = classifyDesignModes(p, stack, lambda, modes(p, stack, lambda));
     assert.equal(result.reference, 'reference');
+    assert.equal(result.f, period(p)/lambda);
+    assert.deepEqual(result.cell, p);
     assert.ok(result.list.some(m => m.kind === 'bulk-like'));
     if (stack === domain) {
       assert.ok(result.list.some(m => m.kind === 'gap mode' && m.middle > m.outer));

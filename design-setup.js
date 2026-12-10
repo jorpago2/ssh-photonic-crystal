@@ -1,7 +1,8 @@
 import {apodized} from './design-engine.js?v=2';
+import {readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=1';
 
 const $ = id => document.getElementById(id);
-const value = id => $(id).valueAsNumber;
+const value = id => readParameter($(id));
 const round = x => Number(x.toPrecision(8));
 
 export const goals = {
@@ -112,12 +113,14 @@ export function updateDefaults(task, {p,n,lambda}) {
     labD3min:round(p.d3*.7), labD3max:round(p.d3*1.3),
     labCell:Math.max(1,Math.floor(n/2)), labDefect:round(p.d3*1.25),
     labMin:task==='inverse'?10:round(p.d1*.7), labMax:task==='inverse'?800:round(p.d1*1.6),
-    labManual:Array(n+1).fill(p.d1).join(', '),
-    labTarget:Array.from({length:n},(_,i)=>Math.max(.001,Math.exp(-.06*i*i)).toFixed(3)).join(', ')
+    labManual:Array(n+1).fill(p.d1),
+    labTarget:Array.from({length:n},(_,i)=>Number(Math.max(.001,Math.exp(-.06*i*i)).toFixed(3)))
   };
   for (const [id,v] of Object.entries(defaults)) {
     const el = $(id);
-    if (el && !el.dataset.edited) el.value = v;
+    if (!el || el.dataset.edited) continue;
+    if (Array.isArray(v)) setParameterList(el,v);
+    else setParameter(el,v);
   }
 }
 
@@ -170,11 +173,11 @@ export function readOptions(task,guide) {
   }
   if (task==='apodization'||task==='inverse') Object.assign(o,{min:value('labMin'),max:value('labMax')});
   if (task==='apodization') {
-    Object.assign(o,{kind:$('labKind').value,manual:$('labManual').value});
+    Object.assign(o,{kind:$('labKind').value,manual:readParameterList($('labManual'))});
     apodized(p,n,o.kind,o.min,o.max,o.manual);
   }
   if (task==='inverse') {
-    o.target=$('labTarget').value;
+    o.target=readParameterList($('labTarget'));
     const a=o.target.split(/[\s,;]+/).filter(Boolean).map(Number);
     if (a.length!==n||a.some(x=>!Number.isFinite(x)||x<=0)) throw Error(`Enter ${n} positive amplitudes, one per dimer.`);
     if (!(o.min>0 && o.max>=o.min)) throw Error('Use positive spacer limits with the maximum at least as large as the minimum.');

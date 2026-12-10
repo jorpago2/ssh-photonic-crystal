@@ -24,6 +24,8 @@ export function classifyDesignModes(p, stack, lambda, list) {
   const length = stack.reduce((sum, layer) => sum + layer.thickness, 0);
   return {
     reference: cell ? 'periodic' : 'reference',
+    cell: reference,
+    f,
     list: list.map(mode => ({
       ...mode,
       ...classifyBandAndField(spec, mode.neff * f, 0, length, () => mode.field),

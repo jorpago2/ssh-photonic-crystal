@@ -13,6 +13,7 @@ import {
   finiteProfile,
   classifyFiniteMode,
 } from "./physics.js?v=8";
+import {setParameter, readParameter} from "./parameter-input.js?v=1";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
   G = "#D55E00",
@@ -22,8 +23,7 @@ const $ = (id) => document.getElementById(id),
   grey = "#c7d4df",
   film = "#2e608d",
   silica = "#e4eff7";
-const fmt = (x) => (Number.isFinite(x) ? Number(x.toFixed(3)).toString() : "—"),
-  num = (x) => Number(x.toPrecision(10));
+const fmt = (x) => (Number.isFinite(x) ? Number(x.toFixed(3)).toString() : "—");
 const presets = {
   paper: {},
   sin: { d1: 150, d2: 160, d3: 200, nl: 1.45, nh: 2.014, nc: 1.45, f: 0.67 },
@@ -78,14 +78,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=18");
+      const response = await fetch("finite2d.html?panel=19");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=18");
+      twoDModule = await import("./finite2d.js?v=19");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -107,7 +107,7 @@ async function show2d(sourceHash = location.hash) {
 }
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=12");
+    if (!designModule) designModule = await import("./design.js?v=13");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     showPanel("design");
@@ -187,19 +187,33 @@ $("materials").innerHTML = control("nh") + control("nl");
 $("external").innerHTML = control("nc");
 $("dims").innerHTML = ["d1", "d2", "d3"].map(control).join("");
 $("freq").innerHTML = control("f") + control("lambda");
-function sync() {
-  for (const k in ranges) {
-    const v = k === "lambda" ? wave() : p[k];
-    $("n" + k).value = num(v);
-    $("r" + k).value = v;
-    for (const t of ["n", "r"])
-      $(t + k).disabled = k === "nc" && (p.linked || !hasCladding());
+// Preserve typed precision while the parameter still has that value. A
+// wavelength or dimerization reconstructed from the geometry can differ
+// from the typed number by floating-point roundoff.
+const entered = new Map();
+function syncNumber(input, key, value) {
+  const typed = entered.get(key);
+  if (typed !== undefined &&
+      Math.abs(value-typed) <= 8*Number.EPSILON*Math.max(1,Math.abs(value))) {
+    setParameter(input, typed, true);
+  } else {
+    entered.delete(key);
+    setParameter(input, value);
   }
+}
+function sync() {
   for (const id of ["nlambda", "rlambda"]) {
     $(id).min = period(p) / 0.85;
     $(id).max = period(p) / 0.08;
   }
   $("rlambda").step = "any";
+  for (const k in ranges) {
+    const v = k === "lambda" ? wave() : p[k];
+    syncNumber($("n" + k), k === "nc" && p.linked ? "nl" : k, v);
+    $("r" + k).value = v;
+    for (const t of ["n", "r"])
+      $(t + k).disabled = k === "nc" && (p.linked || !hasCladding());
+  }
   $("linked").checked = p.linked;
   $("linked").disabled = !hasCladding();
   $("finiteControls").hidden = !isFiniteGuide();
@@ -220,10 +234,10 @@ function sync() {
       : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
   $("range").textContent =
     "For this period, Λ/λ from 0.08 to 0.85 covers " +
-    fmt(period(p) / 0.85) + "–" + fmt(period(p) / 0.08) +
+    Math.ceil(100 * period(p) / 0.85) / 100 + "–" + Math.floor(100 * period(p) / 0.08) / 100 +
     " nm.";
-  $("period").textContent = fmt(period(p)) + " nm";
-  $("delta").textContent = fmt(p.d2 / period(p));
+  $("period").textContent = Number(period(p).toFixed(2)) + " nm";
+  $("delta").textContent = Number((p.d2 / period(p)).toFixed(2));
   const sum = p.d1 + p.d3,
     limit = Math.min(sum / 2 - 10, 800 - sum / 2) / (2 * period(p));
   for (const id of ["dimer", "slideDelta"]) {
@@ -231,8 +245,10 @@ function sync() {
     el.min = -limit;
     el.max = limit;
     el.disabled = limit <= 0;
-    el.value = num((p.d3 - p.d1) / (4 * period(p)));
   }
+  const delta = (p.d3 - p.d1) / (4 * period(p));
+  syncNumber($("dimer"), "dimer", delta);
+  $("slideDelta").value = delta;
   document
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
@@ -244,7 +260,7 @@ $("cells").onchange = (e) => {
   if (!Number.isInteger(n) || n < 1 || n > 40) { e.target.value = cells; return; }
   cells = n; pick = 0; $("preset").value = "custom"; render();
 };
-function dimer(v) {
+function dimer(v, manual) {
   const L = period(p),
     mid = (p.d1 + p.d3) / 2,
     a = mid - 2 * L * v,
@@ -259,19 +275,21 @@ function dimer(v) {
     sync();
     return;
   }
-  p.d1 = Math.max(10, Math.min(800, num(a)));
-  p.d3 = Math.max(10, Math.min(800, num(b)));
+  if (manual) entered.set("dimer", v);
+  else entered.delete("dimer");
+  p.d1 = Math.max(10, Math.min(800, a));
+  p.d3 = Math.max(10, Math.min(800, b));
   $("preset").value = "custom";
   render();
 }
-$("dimer").onchange = (e) => dimer(e.target.valueAsNumber);
+$("dimer").onchange = (e) => dimer(readParameter(e.target), true);
 $("slideDelta").oninput = (e) => dimer(e.target.valueAsNumber);
 $("zoom").onclick = () => {
   zoom = !zoom;
   $("zoom").textContent = zoom ? "Full map" : "Zoom in";
   projected();
 };
-function change(k, v) {
+function change(k, v, manual = false) {
   const q = { ...p },
     w = wave();
   const min = k === "lambda" ? period(q) / 0.85 : ranges[k][1];
@@ -288,6 +306,8 @@ function change(k, v) {
   if (q.f < 0.08 - 1e-10 || q.f > 0.85 + 1e-10)
     return "This change puts the normalized frequency outside 0.08–0.85. Adjust the wavelength or hold frequency fixed.";
   q.f = Math.min(0.85, Math.max(0.08, q.f));
+  if (manual) entered.set(k, v);
+  else entered.delete(k);
   p = q;
   $("preset").value = "custom";
   render();
@@ -295,7 +315,7 @@ function change(k, v) {
 }
 document.querySelectorAll("[data-k]").forEach((el) => {
   el.addEventListener(el.type === "range" ? "input" : "change", () => {
-    const err = change(el.dataset.k, el.valueAsNumber);
+    const err = change(el.dataset.k, readParameter(el), el.type === "number");
     $("error").textContent = err;
     if (err) sync();
   });
@@ -305,6 +325,7 @@ document.querySelectorAll("[data-k]").forEach((el) => {
 });
 $("linked").onchange = (e) => {
   p.linked = e.target.checked;
+  entered.delete("nc");
   if (p.linked) p.nc = p.nl;
   $("preset").value = "custom";
   render();
@@ -314,6 +335,7 @@ $("hold").onchange = (e) => {
   sync();
 };
 function preset(k) {
+  entered.clear();
   p = { ...defaults, ...presets[k] };
   if (k === "paper") cells = 9;
   hold = "f";
@@ -724,7 +746,7 @@ function requestSweep() {
     clearTimeout(timer);
     job?.terminate();
     timer = setTimeout(() => {
-      job = new Worker("./sweep.js?v=7", { type: "module" });
+      job = new Worker("./sweep.js?v=8", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;
