@@ -1,4 +1,4 @@
-import {mountDispersion2D} from './dispersion2d-view.js?v=48';
+import {mountDispersion2D} from './dispersion2d-view.js?v=49';
 import {topology,bulkOnly} from './design-topology.js?v=43';
 import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
 import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=46';
@@ -14,14 +14,14 @@ import {sameGap} from './design-reference.js?v=1';
 import {modelReport,suggestedMode,sensitivityReport} from './design-model-report.js?v=1';
 import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=36';
 import {envelopeResults} from './design-envelope-report.js?v=37';
-import {completedDesign,compatible as canUse,spacerInputs,matchMode} from './design-chain.js?v=34';
+import {completedDesign,compatible as canUse,spacerInputs,matchMode,dispersionSeed2D} from './design-chain.js?v=49';
 import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
 import {goalGraphic} from './design-icons.js?v=45';
 import {startingMethod,startLabels,matchesMethod} from './design-start.js?v=46';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=48';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=49';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
@@ -396,6 +396,17 @@ function saveDesign(o,result){
  };
  select.onchange();
  $('continueDesign').onclick=()=>chooseGoal(select.value,source);
+ const seed=dispersionSeed2D(source);
+ if(seed){
+  const panel=document.createElement('div');
+  panel.className='chain-panel';
+  panel.innerHTML=`<div><h2>Include the waveguide height</h2>
+    <p class="hint">We keep the finite layer sequence and the dispersion target. The 1D effective index helps us find the corresponding mode in 2D.
+    ${Number.isFinite(o.targetIndex)?'The 2D fit optimizes dispersion only.':''}</p></div>
+    <button type="button">Continue in 2D with EIM</button>`;
+  panel.querySelector('button').onclick=()=>openDispersion2D(null,seed,true);
+  $('designResults').prepend(panel);
+ }
  updatePicker();
 }
 function layerSummary(stack){
@@ -1132,10 +1143,10 @@ function renderFitStep(current){
   $('dispersionPath').hidden=!optional||state.step!==1||!!(state.source.stack&&!state.source.uniform);
   $('dispersionModel').options[0].textContent=spectral||state.task==='apodization'?'Semi-infinite, matched cladding':'Semi-infinite edge';
   const models=$('dispersionModel');
-  const isSweep=state.task==='dispersion';
+  const isSweep=['dispersion','optimize'].includes(state.task);
   models.options[1].textContent=isSweep?'1D finite waveguide':'Existing finite waveguide';
   if(isSweep){
-    models.options[0].textContent='1D semi-infinite edge';
+    models.options[0].textContent=state.task==='optimize'?'1D semi-infinite edge, matched cladding':'1D semi-infinite edge';
     if(!models.options[2])models.add(new Option('2D finite waveguide','2d'));
   }else if(models.options[2])models.remove(2);
   $('pathHint').textContent=state.matched
@@ -1160,7 +1171,18 @@ function renderFitStep(current){
 }
 function bindFitControls(){
   $('dispersionModel').onchange=()=>{
-    if($('dispersionModel').value==='2d')openDispersion2D(null,designGuide());
+    if($('dispersionModel').value==='2d'){
+      const guide=designGuide(),design=state.task==='optimize';
+      if(design){
+        guide.goal={target:number('labTargetD'),band:$('labObjective').value==='band'?number('labBand'):0};
+        if(state.matched){
+          // The 1D fit imposes matching. Keep the user's exterior for a direct 2D start.
+          guide.p.linked=!!state.source.p.linked;
+          guide.p.nc=guide.p.linked?guide.p.nl:state.source.p.nc;
+        }
+      }
+      openDispersion2D(null,guide,design);
+    }
     else switchModel($('dispersionModel').value==='matched');
   };
   $('predictionGap').onchange=()=>predict(number('predictionGap'));
@@ -1561,7 +1583,7 @@ function nextStep() {
   navigate(state.step+1);
 }
 let disposeSweep=null;
-export function openDispersion2D(transfer=null,guide=state.original){
+export function openDispersion2D(transfer=null,guide=state.original,design=false){
   disposeSweep?.();
   stopWorker();
   chartObserver.disconnect();
@@ -1576,9 +1598,10 @@ export function openDispersion2D(transfer=null,guide=state.original){
     for(const k of ['model','solver','tool'])url.searchParams.delete(k);
     history.replaceState(null,'',url);
   };
-  disposeSweep=mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,
+  disposeSweep=mountDispersion2D(host,{guide,transfer,design,chartSvg,downloadRows,
+    continue2D:(next,fit)=>openDispersion2D(next,guide,fit),
     onExit:()=>{leave();goTo(0);},
-    on1D:(source,first)=>{leave();chooseGoal('dispersion',source,first,false);}
+    on1D:(source,first)=>{leave();chooseGoal(design?'optimize':'dispersion',source,first,false);}
   });
 }
 
@@ -1774,6 +1797,6 @@ export function mountDesign(source,initialTool) {
     status('');
     previewStructure(e.target.id==='studyMaterial'||!!e.target.closest('[data-part]'));
   };
-  if(initialTool==='dispersion'&&query.get('model')==='2d')openDispersion2D();
+  if(['dispersion','optimize'].includes(initialTool)&&query.get('model')==='2d')openDispersion2D(null,source,initialTool==='optimize');
   else if(groups.some(g=>g.tools.includes(initialTool)))chooseGoal(initialTool);
 }

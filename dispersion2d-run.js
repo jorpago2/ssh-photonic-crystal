@@ -28,15 +28,38 @@ export function makeSession(method){
     if(data.error)request.reject(Error(data.error));
     else request.resolve(data.result);
   };
+  function request(input){
+    if(closed)throw closed;
+    if(pending)throw Error('A mode calculation is already running.');
+    return new Promise((resolve,reject)=>{
+      pending={resolve,reject};
+      try{worker.postMessage(input);}catch(e){pending=null;reject(e);}
+    });
+  }
   return {
     async solve(v){
-      if(closed)throw closed;
-      if(pending)throw Error('A mode calculation is already running.');
-      const input=method==='eim'?v:vectorConfig(v);
-      return new Promise((resolve,reject)=>{
-        pending={resolve,reject};
-        try{worker.postMessage(input);}catch(e){pending=null;reject(e);}
-      });
+      if(method==='eim')return request(v);
+      const config=vectorConfig(v);
+      // A predicted shift very close to an eigenvalue can make the
+      // shift-invert solve fail. Move only the search shift. Keep the same
+      // mesh, materials, wavelength and all field/residual acceptance tests.
+      const delta=Math.min(.001,(v.nh-v.nc)/4);
+      let failure;
+      for(const offset of [0,delta,-delta]){
+        const target=v.target+offset;
+        if(offset&&(target<=v.nc||target>=v.nh))continue;
+        try{
+          const result=await request({...config,targetEffectiveIndex:target});
+          result.searchTarget=target;
+          if(offset)result.warnings=[...(result.warnings||[]),
+            'The vector solver retried with a nearby search index. The CSV records the index used at each wavelength.'];
+          return result;
+        }catch(error){
+          if(!error.message?.includes('failed to solve eigenpairs (status 37)'))throw error;
+          failure=error;
+        }
+      }
+      throw failure;
     },
     stop:()=>close(cancelled())
   };
@@ -72,6 +95,7 @@ export async function sweep({session,method,v,material='constant',linked=false,c
   const progress=row=>onProgress?.({done:++done,total:points,lambda:row.lambda});
   function record(row,result){
     row.candidates=result.modes.length;
+    row.target=result.searchTarget??row.target;
     row.warnings=(result.warnings??[]).join(' ');
     for(const text of result.warnings??[])warnings.add(text);
   }

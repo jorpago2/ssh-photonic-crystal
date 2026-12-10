@@ -30,7 +30,7 @@ export const goals = {
   },
   optimize: {
     title:'Design for a target dispersion', step:'Dispersion target',
-    description:'Fit the dimer at one wavelength or across a band. Keep the semi-infinite design or continue to a finite waveguide.',
+    description:'Set D at one wavelength or across a band. Start in 1D or fit a finite 2D waveguide with EIM and refine it with the full-vector solver.',
     hint:'Choose the target and the dimensions you can fabricate.',
     method:[
       "With matched cladding, the dimer sets the isolated edge index wherever the mode remains localized. We vary the film thickness and the gap to approach the spectral target.",

@@ -1,8 +1,10 @@
+import {fit2D} from './design2d-fit.js?v=49';
+import {designControls,designReport} from './design2d-view.js?v=49';
 import {period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=9';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {structureSvg,fieldSvg,meshSize,vectorConfig,dominantComponent} from './finite2d-common.js?v=48';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
-import {makeSession,atLambda,sweep} from './dispersion2d-run.js?v=48';
+import {makeSession,atLambda,sweep} from './dispersion2d-run.js?v=49';
 import {minOverlap,minMargin,maxResidual} from './dispersion2d-physics.js?v=48';
 
 const names={eim:'Effective index method (EIM)',vector:'Full-vector calculation'};
@@ -26,6 +28,7 @@ const layout=`
   <button id="sw-exit" class="sw-link">All design tools</button>
   <h1 id="sw-title" tabindex="-1">Calculate mode dispersion</h1>
   <ol class="sw-steps"><li>1. Waveguide</li><li>2. Mode and sweep</li><li>3. Dispersion</li></ol>
+  <p id="sw-origin" hidden></p>
   <fieldset id="sw-inputs">
     <div id="sw-setup" class="sw-split">
       <section>
@@ -72,28 +75,48 @@ const layout=`
       <section>
         <h2 id="sw-reference"></h2>
         <label>Reference mode<select id="sw-mode"></select></label>
-        <p id="sw-local"></p>
-        <h2>Wavelength sweep</h2>
+        <p id="sw-local"></p><p id="sw-match"></p>
+        <div id="sw-targetControls"></div>
+        <div id="sw-sweepControls"><h2>Wavelength sweep</h2>
         <div class="sw-grid">${number('span','Full span (nm)',.000001,1e6)}${number('points','Samples (odd)',5,201,2)}</div>
         <p id="sw-range"></p>
         <p>We start at the centre and follow the field towards shorter and longer wavelengths. If the overlap becomes too small or two modes are hard to distinguish, we stop in that direction.</p>
+        </div>
         <details><summary>How we track the mode</summary><p>We search near the predicted effective index and compare each candidate with the previous field. We require a squared normalized overlap of at least ${minOverlap} and a lead of at least ${minMargin} over the next candidate.</p><p>EIM keeps the polarization and lateral parity fixed. The vector solver compares all three complex electric field components. A close crossing can still be missed if the wavelength step is too large or a nearby mode is absent.</p></details>
       </section>
-      <section><h2 id="sw-mapTitle"></h2><div id="sw-field" class="sw-map"></div><p class="sw-scale">Blue −1 &nbsp; White 0 &nbsp; Red +1</p><p id="sw-conditions"></p><p id="sw-warnings"></p></section>
+      <section><h2 id="sw-mapTitle"></h2><div id="sw-field" class="sw-map"></div><p class="sw-scale">Blue −1 &nbsp; White 0 &nbsp; Red +1</p><p id="sw-conditions"></p><p id="sw-warnings"></p>
+        <div id="sw-previous" hidden><h2>Field from the preceding design</h2>
+          <div class="sw-map" id="sw-previousField"></div><p id="sw-previousSummary"></p></div>
+      </section>
+      <section id="sw-boundsControls" class="sw-split" hidden></section>
     </div>
   </fieldset>
   <div id="sw-results" hidden></div>
   <div class="design-actions"><button id="sw-back">Back</button><div class="sw-status"><span id="sw-status" role="status"></span><progress id="sw-progress" hidden></progress></div><button id="sw-cancel" hidden>Cancel</button><button id="sw-next" class="primary"></button></div>`;
 
-export function mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,onExit,on1D}){
+export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,chartSvg,downloadRows,onExit,on1D}){
   host.innerHTML=layout;
   const $=k=>host.querySelector('#sw-'+k),num=k=>readParameter($(k));
-  let method=transfer?.method||(new URL(location.href).searchParams.get('solver')==='vector'?'vector':'eim');
+  const from1D=design&&!transfer&&guide.mode&&guide.goal;
+  const seed=transfer?.seed;
+  let method=transfer?.method||(!from1D&&new URL(location.href).searchParams.get('solver')==='vector'?'vector':'eim');
+  const fit=design?designControls($,transfer?.goal??guide.goal,seed):null;
+  if(design){
+    $('title').textContent='Design for a target dispersion';
+    host.querySelectorAll('.sw-steps li')[1].textContent='2. Mode and target';
+    host.querySelectorAll('.sw-steps li')[2].textContent='3. Design';
+    $('sweepControls').hidden=true;
+    $('boundsControls').hidden=false;
+    $('span').disabled=$('points').disabled=true;
+    $('origin').textContent=seed?'We have kept the fitted dimensions and dispersion target. Choose the mesh, then check which vector mode corresponds to the EIM field.':
+      from1D?'We have kept the finite 1D dimensions and dispersion target. The 1D effective index centres the search. Choose the height and identify the corresponding 2D mode from its field.':
+      'We can fit the geometry with EIM first and then refine it with the full-vector solver. Both methods also work independently.';
+  }
   const start=transfer?.v??initial(guide);
   const importedField=transfer?.component,importedIndex=transfer?.index;
-  let imported=!!transfer;
+  let imported=!!transfer?.result;
   let centre=transfer?.result,index=transfer?.index??0,step=0,session=null,revision=0,component;
-  let v=start,material='constant',linked=transfer?start.nl===start.nc:!!guide.p.linked;
+  let v=start,material=transfer?.material??'constant',linked=transfer?.linked??(transfer?start.nl===start.nc:!!guide.p.linked);
   const maps=new Map();
   const observer=new ResizeObserver(entries=>{
     for(const {target,contentRect:{width}} of entries)if(width&&target.isConnected)
@@ -125,7 +148,9 @@ export function mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,onE
       $(id).hidden=i!==step;
       host.querySelectorAll('.sw-steps li')[i].setAttribute('aria-current',step===i?'step':'false');
     });
+    $('next').disabled=false;
     $('inputs').hidden=step===2;
+    $('origin').hidden=!design||step!==0;
     $('next').textContent=['Find modes','Calculate dispersion','Download CSV'][step];
     if(step===1)showModes();
     $('title').focus({preventScroll:true});
@@ -133,13 +158,14 @@ export function mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,onE
   }
   function updateUrl(){
     const url=new URL(location.href);
-    for(const [key,value] of Object.entries({tool:'dispersion',model:'2d',solver:method}))url.searchParams.set(key,value);
+    for(const [key,value] of Object.entries({tool:design?'optimize':'dispersion',model:'2d',solver:method}))url.searchParams.set(key,value);
     history.replaceState(null,'',url);
   }
   const scale=k=>lengths.includes(k)?1000:1;
   for(const k of parameters)setParameter($(k),start[k]*scale(k));
   $('method').value=method;
-  $('family').value=start.family||'both';
+  $('material').value=material;
+  $('family').value=from1D?'quasi-'+guide.p.pol:start.family||'both';
   $('linked').checked=linked;
   $('span').value=40;
   $('points').value=method==='vector'?9:41;
@@ -229,13 +255,23 @@ export function mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,onE
       const label=[m.polarization,m.parity,m.localization.kind].filter(Boolean).join(', ');
       $('mode').add(new Option(`${i+1}. ${fmt(m.neff)} (${label})`,i));
     });
+    if(index<0)$('mode').add(new Option('Select the corresponding mode','-1'),0);
     $('mode').value=String(index);
+    fit?.configure(v,method);
     $('conditions').textContent=conditions();
     $('warnings').textContent=[...(centre.warnings||[]),v.count===1?'Only one mode was requested. Increase the candidate count to check for competing modes.':''].join(' ');
     showField();
     range();
   }
   function showField(){
+    if(index<0){
+      $('mapTitle').textContent='Candidate field';
+      $('field').textContent='Choose a reference mode to inspect its field.';
+      $('local').textContent='';
+      $('next').disabled=true;
+      return;
+    }
+    $('next').disabled=false;
     const m=centre.modes[index];
     component=imported&&index===importedIndex&&importedField&&method==='vector'
       ?importedField:dominantComponent(m);
@@ -324,8 +360,22 @@ export function mountDispersion2D(host,{guide,transfer,chartSvg,downloadRows,onE
         if(current!==revision)return;
         if(!result.modes.length)throw Error('No guided modes were found. Try a different target index or search for more candidates. '+(result.warnings||[]).join(' '));
         centre=result;
-        index=0;
+        index=fit?.suggest(result)??0;
         navigate(1);
+      }else if(design){
+        const goal=fit.goal();
+        const output=await fit2D({session,method,v,material,linked,centre,index,goal,
+          onProgress:({trial,budget,lambda,done,total,bestScore})=>{
+            $('progress').max=budget*total;
+            $('progress').value=(trial-1)*total+done;
+            status('Design '+trial+' of up to '+budget+'. '+done+' of '+total+' wavelengths processed ('+fmt(lambda)+' nm).'+
+              (Number.isFinite(bestScore)?' Best error so far '+fmt(bestScore)+' fs/(nm cm).':''));
+          }
+        });
+        if(current!==revision)return;
+        navigate(2);
+        current=revision;
+        designReport({$,output,method,material,linked,goal,seed,observer,downloadRows,continue2D});
       }else{
         const span=num('span'),points=num('points');
         if(1000*v.lambda-span/2<200||1000*v.lambda+span/2>1e6)throw Error('Keep the entire sweep between 200 and 1,000,000 nm.');

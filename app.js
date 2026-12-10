@@ -108,7 +108,7 @@ async function show2d(sourceHash = location.hash) {
 window.addEventListener("dispersion2d", event => showDesign(event.detail));
 async function showDesign(transfer = null) {
   try {
-    if (!designModule) designModule = await import("./design.js?v=48");
+    if (!designModule) designModule = await import("./design.js?v=49");
     const source = {p: {...p}, n: cells, lambda: wave()};
     const initialTool = !$("designView").childElementCount && initialDesignSource ? new URLSearchParams(location.search).get("tool") : null;
     designModule.mountDesign(source,transfer ? null : initialTool);

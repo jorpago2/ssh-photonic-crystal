@@ -30,6 +30,28 @@ test('stopping a session rejects the pending solve and prevents reuse',async t=>
   await assert.rejects(session.solve(v),{name:'AbortError'});
 });
 
+test('vector shift retries preserve the physical problem and expose the actual search index',async t=>{
+  const original=globalThis.Worker,calls=[];
+  t.after(()=>{globalThis.Worker=original;});
+  let error='Rust/WASM failed to solve eigenpairs (status 37).';
+  globalThis.Worker=class{
+    postMessage(input){
+      calls.push(input);
+      this.onmessage({data:calls.length===2?{result:{modes:[]}}:{error}});
+    }
+    terminate(){}
+  };
+  const session=makeSession('vector');
+  t.after(()=>session.stop());
+  const r=await session.solve(v);
+  assert.deepEqual(calls[1],{...calls[0],targetEffectiveIndex:v.target+.001});
+  assert.equal(r.searchTarget,calls[1].targetEffectiveIndex);
+  assert.match(r.warnings[0],/retried/);
+  error='unrelated solver failure';
+  await assert.rejects(session.solve(v),/unrelated/);
+  assert.equal(calls.length,3);
+});
+
 const mode={neff:2,polarization:'quasi-TM',parity:'even',field:[1,1],vertical:[1,1]};
 const centre={xEdgesUm:[0,1,2],yEdgesUm:[0,1,2],modes:[mode]};
 const options={method:'eim',v,centre,index:0,span:8,points:9};

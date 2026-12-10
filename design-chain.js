@@ -27,6 +27,19 @@ export function completedDesign(o,result){
  return {p,n:result.n??o.n,lambda:result.lambda??o.lambda,stack,mode:result.selected,task:o.task,feature,uniform,identical,spectral:result.spectral??spectral,name:result.name};
 }
 
+// A 1D mode supplies the search index only. The finite-height waveguide
+// needs its own mode solve, even if the material indices are unchanged.
+export function dispersionSeed2D(source){
+ const {task,uniform,p,n,lambda,mode,spectral:s}=source;
+ if(task!=='optimize'||!uniform||!Number.isFinite(mode?.neff)||!Number.isFinite(s?.targetD))return null;
+ const goal={target:s.targetD,band:s.objective==='band'?s.band:0};
+ // The optional joint-fit dispersion scale is a weight, not a tolerance.
+ if(s.tolerance>0)goal.tolerance=s.tolerance;
+ if([s.d2min,s.d2max,s.d3min,s.d3max].every(Number.isFinite))
+  goal.bounds={d2:[s.d2min,s.d2max],d3:[s.d3min,s.d3max]};
+ return {p:{...p},n,lambda,mode:{neff:mode.neff},goal};
+}
+
 export function compatible(source,task,scope){
  if(!source?.stack)return true;
  if(source.stack[0].kind==='coating')return ['dispersion','disorder','overlap','confinement'].includes(task);

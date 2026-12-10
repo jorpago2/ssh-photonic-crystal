@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {completedDesign,compatible,spacerInputs,matchMode} from './design-chain.js';
+import {completedDesign,compatible,spacerInputs,matchMode,dispersionSeed2D} from './design-chain.js';
 import {periodicStack,stackFromSpacers} from './design-physics.js';
 import {interfaceStack,modes,runTask} from './design-engine.js';
 
@@ -17,6 +17,24 @@ test('a saved optimization carries its actual dimensions and distinguishes close
  assert.equal(source.p.d3,best.d3);
  assert.equal(compatible(source,'inverse'),true);
  assert.equal(matchMode([{...selected,level:3,neff:2.618849553},selected],source.mode),1);
+});
+
+test('2D design starts from the actual finite dimensions, index and spectral target',()=>{
+ const stack=periodicStack({...p,d2:127.78998765,d3:209.123456},4);
+ const options={...base,task:'optimize',targetD:-12.6789,objective:'band',band:83.25,
+   d2min:80,d2max:180,d3min:209.123456,d3max:209.123456,dispersionScale:4};
+ const source=completedDesign(options,{stack,selected});
+ const seed=dispersionSeed2D(source);
+ assert.deepEqual(seed.p,{...p,d2:127.78998765,d3:209.123456});
+ assert.equal(seed.n,4);
+ assert.equal(seed.lambda,1000);
+ assert.deepEqual(seed.mode,{neff:selected.neff});
+ assert.deepEqual(seed.goal,{target:-12.6789,band:83.25,bounds:{d2:[80,180],d3:[209.123456,209.123456]}});
+ assert.equal(dispersionSeed2D({...source,uniform:false}),null);
+ assert.equal(dispersionSeed2D({...source,task:'inverse'}),null);
+ const point=completedDesign({...options,objective:'point',targetD:0},{stack,selected});
+ assert.equal(dispersionSeed2D(point).goal.band,0);
+ assert.equal(dispersionSeed2D(point).goal.target,0);
 });
 
 test('apodized results retain unequal half-spacers through manual editing and analysis',()=>{
