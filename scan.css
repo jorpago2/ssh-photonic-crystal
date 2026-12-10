@@ -43,6 +43,18 @@
 .scan-inspect :is(dt,dd) {margin:0;padding:5px 0;border-top:1px solid var(--line)}
 .scan-inspect dd {font-weight:600;color:var(--fg);text-align:right}
 .scan-inspect p:empty {display:none}
+.scan-body .scan-apply {width:100%;margin-top:14px}
+.scan-body [data-s=stopApply] {margin-top:8px}
+.scan-inspect [data-s=feedback] {color:var(--fg)}
+.scan-retained,.scan-return {display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:13px}
+.scan-retained {justify-content:space-between;margin-top:12px}
+.scan-retained:not([hidden]) + .scan-tools {padding-top:12px;border-top:1px solid var(--line)}
+.scan-body:has(.scan-retained:not([hidden])) .scan-output {margin-top:0;border-top:0}
+.scan-output,.parameter-scan {scroll-margin-top:12px}
+.scan-return {width:100%;justify-content:space-between;padding:8px 10px;background:var(--soft);color:var(--fg);border-radius:4px}
+.scan-return button,.two-d .scan-return button {margin:0;color:var(--accent);font-weight:600;white-space:nowrap}
+.plot-caption .scan-return {margin-bottom:10px}
+.two-field .scan-return {flex-basis:100%;margin-bottom:6px}
 @container (max-width:740px) {
   .scan-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   .scan-grid label:first-child {grid-column:1/-1}
@@ -54,4 +66,5 @@
 @container (max-width:520px) {
   .scan-type button {flex:1;padding:8px 4px}
   .scan-tools label {width:100%}
+  .scan-retained button {width:100%}
 }

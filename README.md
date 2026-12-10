@@ -22,7 +22,7 @@ Custom materials are stored in this browser. Projects and shared model links inc
 
 ## Parameter sweeps
 
-Open **Parameter sweep** in any of the four models. Choose a starting solution and either **One parameter** for a curve or **Two parameters** for a colour map. Set the range and number of points for each axis. In 2D, solve the cross-section first. The sweep leaves the original design unchanged. Select a point to inspect it, switch the plotted quantity without recalculating, or export the plot as SVG and all samples as CSV. Export sweep data before changing the starting design. The CSV keeps full precision and gives reasons for missing samples.
+Open **Parameter sweep** in any of the four models. Choose a starting solution and either **One parameter** for a curve or **Two parameters** for a colour map. Set the range and number of points for each axis. In 2D, solve the cross-section first. The sweep leaves the original design unchanged. Select a point to inspect it, switch the plotted quantity without recalculating, or export the plot as SVG and all samples as CSV. Export sweep data before editing the design manually or starting a new sweep. The CSV keeps full precision and gives reasons for missing samples.
 
 Try [varying the intercell spacer at fixed wavelength](https://jorpago2.github.io/ssh-photonic-crystal/?v=58&sweep=d1#view=edge&hold=lambda). With matched cladding, the semi-infinite edge index stays fixed while the penetration depth changes. Holding Λ/λ fixed instead also changes the wavelength. Sweeping an index replaces that material law by a constant for each sample. Sweeping the cladding index temporarily releases the match.
 
@@ -30,9 +30,15 @@ In the infinite crystal we follow a band edge by symmetry and order. The semi-in
 
 In 2D we compare electric fields after aligning the cells and scaling the height. When N changes, we align the two ends separately. The overlap measures how reliably we can follow a branch. It depends on the sampled candidates and is unsuitable for estimating coupling efficiency. A failed match stops that side of the sweep. For a wavelength scan, five consecutive matched samples enable dispersion estimates. Inspect the fields near degeneracies and use smaller steps if mode identification is uncertain.
 
+### Apply a sampled point
+
+Select a point on the plot or use the sliders. **Apply point and show mode** updates the structure, wavelength and material settings with the full precision of that sample. The waveguide displays the corresponding field. If the solver found a mode but could not evaluate its dispersion, you can still inspect the mode. Points without a resolved mode cannot be applied.
+
+Use **Back to map** or **Back to sweep** to try another point without repeating the sweep. The reference marker stays at the original design. To use the applied structure as a new starting point, choose **Start a new sweep from this structure**.
+
 ### Two-parameter maps
 
-Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=59&sweep=d2&against=d3#view=edge&hold=lambda). Select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
+Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=60&sweep=d2&against=d3#view=edge&hold=lambda). Select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
 
 The planar waveguides identify each point by the same mode labels used in the corresponding line sweep. They calculate dispersion from wavelength derivatives at fixed geometry, even when both map axes are dimensions. If you hold normalized frequency fixed instead, the operating wavelength changes across the map as the period changes.
 

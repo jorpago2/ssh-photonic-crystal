@@ -9,13 +9,13 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=50" />
+    <link rel="stylesheet" href="style.css?v=60" />
     <link rel="stylesheet" href="docs/documentation.css?v=52" />
     <link rel="stylesheet" href="finite2d.css?v=54" />
     <link rel="stylesheet" href="design.css?v=54" />
     <link rel="stylesheet" href="projects.css?v=53" />
     <link rel="stylesheet" href="material-library.css?v=54" />
-    <link rel="stylesheet" href="scan.css?v=59" />
+    <link rel="stylesheet" href="scan.css?v=60" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -191,31 +191,15 @@
             </div>
           </section>
         </div>
-        <details class="additional-analysis" id="additionalAnalysis">
-          <summary id="additionalTitle">Additional analysis</summary>
+        <details class="additional-analysis" id="additionalAnalysis" hidden>
+          <summary>Bloch bands at the selected frequency</summary>
           <section>
             <div class="row">
               <h2 id="rightTitle"></h2>
-              <button class="save" data-save="detail" aria-label="Download additional plot as SVG">SVG ↓</button>
+              <button class="save" data-save="detail" aria-label="Download Bloch bands as SVG">SVG ↓</button>
             </div>
             <div id="detail" class="graph"></div>
             <div id="detailText" class="hint"></div>
-            <div id="edgeExplanation" class="edge-explanation" hidden>
-              <p id="fieldRatioDefinition"></p>
-              <svg viewBox="0 0 478 80" style="background:white" role="img" aria-label="The mode propagates along +y, out of the page, while its field decays away from the interface along z">
-                <rect x="3" y="2" width="194" height="73" fill="#f2eaf7"/>
-                <rect x="203" y="2" width="194" height="73" fill="#eaf2f8"/>
-                <path d="M197 4V75" stroke="#718297" stroke-dasharray="3 3"/>
-                <path d="M8 57 C65 57 115 56 153 50 C174 46 188 38 197 24 C207 36 220 47 236 52 C257 58 287 53 302 56 C330 58 364 57 392 57" fill="none" stroke="#bf4928" stroke-width="2.5"/>
-                <text x="100" y="18" text-anchor="middle" fill="#764896" font-size="12">Cladding</text>
-                <text x="300" y="18" text-anchor="middle" fill="#1b639a" font-size="12">Photonic crystal</text>
-                <text x="197" y="73" text-anchor="middle" fill="#405163" font-size="11">interface</text>
-                <g id="interfaceAxes"></g>
-              </svg>
-              <p>The mode propagates along +y, out of the page and parallel to the interface. Its field decays along z, away from the interface on both sides. The curve is illustrative.</p>
-              <p>The terms “incident” and “reflected” refer to mathematical components along z. In the evanescent cladding, these components grow and decay away from the interface. A bound mode contains only the decaying component.</p>
-              <p>At the crossing, the tangential electric and magnetic fields match. Equivalently, the evanescent-wave reflection coefficient has a pole. Its magnitude squared is not the usual power reflectance in this regime.</p>
-            </div>
           </section>
         </details>
         <section class="bottom">
@@ -327,8 +311,7 @@
       <p>
         The cell factor ζ multiplies the field after one period. The amplitude
         penetration depth is <span data-tex="-\Lambda/\ln|\zeta|"></span>. Plots show a finite window of the
-        analytical semi-infinite field. The surface impedance is calculated with
-        the same axes on both sides, using exp(−iωt).
+        analytical semi-infinite field.
       </p>
       <h3>Try changing the spacer</h3>
       <p>
@@ -351,7 +334,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=59"></script>
+    <script type="module" src="app.js?v=60"></script>
   </body>
 </html>
 

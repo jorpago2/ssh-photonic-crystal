@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {run2D} from './scan-2d.js';
+import {run2D,resolveScan2D} from './scan-2d.js';
 import {solveEIM} from './finite2d-eim.js';
 import {vectorConfig} from './finite2d-common.js';
 
@@ -88,7 +88,19 @@ test('full-vector scan follows a real WASM solution across a height and mesh cha
   }
   const guide={...v,n:3,target:1.84,count:4};
   const result=await solve(vectorConfig(guide));
-  const calls=install(t,solve);
+  let replay=false;
+  const calls=install(t,async input=>{
+    const solved=await solve(input);
+    if(replay){
+      solved.modes.reverse();
+      // Changing the arbitrary global sign must not change the match.
+      for(const m of solved.modes)for(const f of Object.values(m.fields)){
+        for(const z of [f.real,f.imaginary])for(const line of z)
+          for(let i=0;i<line.length;i++)line[i]*=-1;
+      }
+    }
+    return solved;
+  });
   const rows=await run2D({...options,method:'vector',v:guide,result,key:'height',values:[800,801]});
   assert.equal(calls[0].heightUm,.801);
   assert.equal(rows[1].height,801);
@@ -106,6 +118,16 @@ test('full-vector scan follows a real WASM solution across a height and mesh cha
   // The available candidates have insufficient overlap with the seed.
   assert.match(map[4].reason,/overlap/);
   assert.equal(map[4].D,null);
+  replay=true;
+  const scan={...options,method:'vector',v:guide,result,key:'height',keyY:'d3'};
+  const before=calls.length;
+  const point=await resolveScan2D(scan,map[3]);
+  assert.equal(calls.length,before+1);
+  assert.equal(point.v.height,.801);
+  assert.equal(point.v.d3,.2);
+  assert.ok(Math.abs(point.result.modes[point.index].neff-map[3].neff)<1e-8);
+  await assert.rejects(resolveScan2D(scan,map[4]),/resolved mode/);
+  assert.equal(calls.length,before+1);
 });
 
 test('a geometry map matches a local spectrum, reuses the seed and reports one update per pixel',async t=>{
@@ -179,5 +201,53 @@ test('aborting an auxiliary wavelength stops the map and its worker',async t=>{
   const scan={...options,key:'d2',values:[100,102],keyY:'d3',valuesY:[200,202],dispersion:true};
   await assert.rejects(run2D(scan,null,controller.signal),{name:'AbortError'});
   assert.ok(calls[0].lambda<1);
+  assert.equal(calls.stopped,true);
+});
+
+test('a selected EIM pixel restores the tracked parity and the exact local material laws',async t=>{
+  let action='sweep';
+  const calls=install(t,input=>{
+    const result=solveEIM(input);
+    if(action==='reverse')result.modes.reverse();
+    if(action==='duplicate')result.modes.push(...result.modes);
+    return result;
+  });
+  const film={kind:'constant',n:v.nh,min:900,max:1100};
+  const spacer={kind:'constant',n:v.nl,min:900,max:1100};
+  const scan={...options,v:{...v,materials:{nh:film,nl:spacer}},key:'nh',values:[3.5,3.501],
+    keyY:'height',valuesY:[800,801]};
+  const rows=await run2D(scan);
+  const initialCalls=calls.length;
+  const seed=await resolveScan2D(scan,rows[0]);
+  assert.equal(seed.result,options.result);
+  assert.equal(seed.v.materials.nh,undefined);
+  assert.equal(calls.length,initialCalls);
+  action='reverse';
+  const point=await resolveScan2D(scan,rows[3]);
+  assert.equal(calls.length,initialCalls+1);
+  assert.equal(point.v.nh,3.501);
+  assert.equal(point.v.height,.801);
+  assert.equal(point.v.linked,true);
+  assert.deepEqual(point.v.materials,{nl:spacer});
+  assert.equal(scan.v.materials.nh,film);
+  assert.equal(point.result.modes[point.index].parity,rows[3].parity);
+  action='duplicate';
+  await assert.rejects(resolveScan2D(scan,rows[3]),/uniquely/);
+});
+
+test('applying a wavelength sample supports cancellation and releases the worker',async t=>{
+  const controller=new AbortController();
+  let cancel=false;
+  const calls=install(t,input=>{
+    if(cancel){controller.abort();return new Promise(()=>{});}
+    return solveEIM(input);
+  });
+  const scan={...options,key:'lambda',values:[998,999,1000,1001,1002]};
+  const rows=await run2D(scan);
+  const point=await resolveScan2D(scan,rows[1]);
+  assert.equal(point.v.lambda,.999);
+  cancel=true;
+  calls.stopped=false;
+  await assert.rejects(resolveScan2D(scan,rows[1],controller.signal),{name:'AbortError'});
   assert.equal(calls.stopped,true);
 });

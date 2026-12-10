@@ -295,23 +295,6 @@ section,
 .formula .katex-display {
   margin: 0.6em 0;
 }
-.edge-explanation {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid #d6e0e8;
-}
-.edge-explanation svg {
-  width: 100%;
-  max-width: 400px;
-  height: auto;
-  display: block;
-}
-.edge-explanation p {
-  color: var(--muted, #526477);
-  font-size: 12px;
-  line-height: 1.45;
-  margin: 7px 0 0;
-}
 .plots {
   display: grid;
   grid-template-columns: minmax(268px, 36fr) minmax(0, 64fr);
@@ -575,9 +558,6 @@ dialog p {
   }
 }
 @media (max-width: 600px) {
-  .edge-explanation p {
-    font-size: 14px;
-  }
   section {
     padding: 12px 10px;
   }

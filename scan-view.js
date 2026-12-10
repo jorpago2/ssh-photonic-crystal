@@ -75,7 +75,7 @@ function axisInputs(suffix){
  </div>`;
 }
 
-export function mountScan(host){
+export function mountScan(host,applyPoint){
  host.classList.add('parameter-scan');
  host.innerHTML=`<summary>Parameter sweep</summary>
  <div class="scan-body">
@@ -98,6 +98,10 @@ export function mountScan(host){
     <span role="status" data-s="status"></span></div>
   </div>
   <div data-s="output" hidden class="scan-output">
+   <div data-s="retained" class="scan-retained" hidden>
+    <span data-s="current"></span>
+    <button type="button" data-s="restart">Start a new sweep from this structure</button>
+   </div>
    <div class="scan-tools"><label>Plot<select data-s="metric"></select></label>
     <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="svg">SVG ↓</button></div>
    <div class="scan-display">
@@ -105,19 +109,34 @@ export function mountScan(host){
     <div class="scan-inspect">
      <label><span data-s="inspectX">Inspect point</span> <strong data-s="position"></strong><input data-s="point" type="range" min="0" step="1"></label>
      <label data-s="inspectY" hidden>Y sample <strong data-s="positionY"></strong><input data-s="pointY" type="range" min="0" step="1"></label>
-     <dl data-s="values"></dl><p data-s="note"></p>
+     <dl data-s="values"></dl>
+     <button type="button" class="scan-run scan-apply" data-s="apply">Apply point and show mode</button>
+     <button type="button" data-s="stopApply" hidden>Cancel</button>
+     <p data-s="feedback" role="status"></p><p data-s="note"></p>
     </div>
    </div>
    <p class="hint" data-s="caption"></p>
   </div>
  </div>`;
  const ui=Object.fromEntries([...host.querySelectorAll('[data-s]')].map(e=>[e.dataset.s,e]));
+ const vector=host.id==='vectorScan';
+ const field=document.querySelector(vector?'.two-field':'.layout .field');
+ const back=document.createElement('div'),backButton=document.createElement('button'),appliedText=document.createElement('span');
+ back.className='scan-return';back.hidden=true;
+ backButton.type='button';
+ back.append(appliedText,backButton);
+ field.querySelector(vector?'.field-key':'.plot-caption').prepend(back);
  let base=null,signature='',rows=[],active=null,reference=0,referenceY=0,selected=0;
  let map=false,nx=0,first=true;
+ // Keep the original sweep and its full-precision inputs while the waveguide
+ // displays a sampled point. A new sweep starts from the live waveguide.
+ let live=null,runOptions=null,applying=null,committing=false,applied=-1;
  const options=()=>({...base,key:ui.key.value,keyY:map?ui.keyY.value:undefined,hold:ui.hold.value});
  const modes=()=>base.v?base.result.modes:base.modes;
  const running=on=>{ui.run.disabled=on;ui.cancel.hidden=!on;};
  function reset(){
+   cancelApply();
+   applied=-1;runOptions=null;back.hidden=ui.retained.hidden=true;
    active?.abort();active=null;running(false);
    rows=[];ui.figure.replaceChildren();ui.output.hidden=true;ui.status.textContent='';
  }
@@ -185,6 +204,7 @@ export function mountScan(host){
    ui.figure.replaceChildren(plot);
  }
  function inspect(index){
+   if(index!==selected)cancelApply();
    selected=index;
    const i=index%nx,j=Math.floor(index/nx),r=rows[index];
    ui.point.value=i;ui.pointY.value=j;
@@ -205,10 +225,72 @@ export function mountScan(host){
    for(const [k,label] of [['band','Band'],['zak','Zak phase'],['gap','Gap'],['parity','Parity'],['kind','Localization'],['polarization','Polarization']])
      if(r[k]!=null)add(label,r[k]);
    ui.note.textContent=[r.reason,r.note,r.derivativeNote,r.warnings].filter(Boolean).join(' ');
+   applicationState();
    const svg=ui.figure.firstElementChild;
    if(map&&svg?.selectCell)svg.selectCell(index);
    else draw();
  }
+ function applicationState(message=''){
+   const available=Number.isFinite(rows[selected]?.neff);
+   ui.apply.disabled=!available||!!applying;
+   ui.stopApply.hidden=!applying;
+   ui.apply.textContent=selected===applied?'Show applied mode':'Apply point and show mode';
+   ui.feedback.textContent=message||(!available?'No resolved mode is available at this point.':
+     applying?'Solving the selected structure and checking the mode…':'');
+ }
+ function cancelApply(){
+   applying?.abort();applying=null;
+ }
+ function pointLabel(row){
+   const symbols={d1:'d₁',d2:'d₂',d3:'d₃',height:'h',lambda:'λ',delta:'Δ/Λ',f:'Λ/λ',n:'N'};
+   const value=(k,x)=>(symbols[k]??parameters[k])+' = '+fmt(x)+(lengths.has(k)?' nm':'');
+   return [value(runOptions.key,row.value),...(map?[value(runOptions.keyY,row.valueY)]:[])].join(', ');
+ }
+ function showApplied(){
+   host.open=false;
+   backButton.focus({preventScroll:true});
+   // Keep the structure in view on wide screens. On a phone the field is
+   // below the band diagram or cross-section, so go directly to the field.
+   const top=vector?host.nextElementSibling:host.previousElementSibling;
+   const y=Math.min(field.getBoundingClientRect().top-12,
+     Math.max(top.getBoundingClientRect().top-12,back.getBoundingClientRect().bottom+24-window.innerHeight));
+   window.scrollBy(0,y);
+ }
+ backButton.onclick=()=>{
+   host.open=true;
+   ui.point.focus({preventScroll:true});
+   ui.output.scrollIntoView({block:'start'});
+ };
+ ui.stopApply.onclick=()=>{cancelApply();applicationState('Cancelled. The structure is unchanged.');};
+ ui.apply.onclick=async()=>{
+   if(selected===applied){showApplied();return;}
+   const row=rows[selected];
+   if(!Number.isFinite(row?.neff)||applying)return;
+   const job=new AbortController();applying=job;
+   applicationState();
+   try{
+     await applyPoint(runOptions,row,job.signal,change=>{
+       if(job.signal.aborted)return;
+       if(!host.isConnected||!host.getClientRects().length)throw Error('Return to the sweep to apply this point.');
+       committing=true;
+       try{change();}finally{committing=false;}
+       applied=selected;
+       ui.setup.hidden=true;
+       ui.retained.hidden=back.hidden=false;
+       ui.current.textContent=appliedText.textContent=pointLabel(row);
+       backButton.textContent=map?'Back to map':'Back to sweep';
+       showApplied();
+     });
+     if(applying===job){applying=null;applicationState();}
+   }catch(error){
+     if(applying===job){applying=null;applicationState(error.message);}
+   }
+ };
+ ui.restart.onclick=()=>{
+   load(live);
+   ui.key.focus({preventScroll:true});
+   host.scrollIntoView({block:'start'});
+ };
  function caption(){
    const key=ui.metric.value;
    const count=rows.filter(r=>Number.isFinite(r.neff)&&Number.isFinite(r[key])).length;
@@ -261,10 +343,12 @@ export function mountScan(host){
      const progress=n=>{if(active===job)ui.status.textContent='Calculating '+n+' / '+total+' points…';};
      progress(0);
      const grid={key:o.key,keyY:o.keyY,values,valuesY};
-     const data=o.v?await (await import('./scan-2d.js?v=59')).run2D({...o,...grid,index:i,dispersion:!ui.extra.hidden&&ui.dispersion.checked},progress,job.signal):
-       await planarWorker({...grid,view:o.view,p:o.p,n:o.n,hold:o.hold,mode:modes()[i]},progress,job.signal);
+     const inputs=o.v?{...o,...grid,index:i,dispersion:!ui.extra.hidden&&ui.dispersion.checked}:
+       {...grid,view:o.view,p:o.p,n:o.n,hold:o.hold,mode:modes()[i]};
+     const data=o.v?await (await import('./scan-2d.js?v=60')).run2D(inputs,progress,job.signal):
+       await planarWorker(inputs,progress,job.signal);
      if(active!==job)return;
-     rows=data;present();
+     runOptions=inputs;rows=data;present();
    }catch(error){if(active===job)ui.status.textContent=error.message;}
    finally{if(active===job){active=null;running(false);}}
  }
@@ -295,11 +379,9 @@ export function mountScan(host){
  ui.svg.onclick=()=>downloadFile(filename()+'-'+ui.metric.value+'.svg',new XMLSerializer().serializeToString(ui.figure.firstElementChild),'image/svg+xml');
  new ResizeObserver(draw).observe(ui.figure);
  host.ontoggle=draw;
- return next=>{
-   const id=next?.v?null:JSON.stringify([next?.view,next?.p,next?.n,next?.index,next?.hold]);
-   if(next?.v?base?.result===next.result&&base?.index===next.index:id===signature)return;
+ function load(next){
    const old=base;
-   signature=id;base=next;reset();
+   base=next;reset();
    const available=!!base&&modes().length>0;
    ui.setup.hidden=!available;ui.empty.hidden=available;
    if(!available){
@@ -318,5 +400,11 @@ export function mountScan(host){
    if(first||old?.method!==base.method)ui.dispersion.checked=base.method==='eim';
    first=false;
    configure(map,key,y);
+ }
+ return next=>{
+   const id=next?.v?null:JSON.stringify([next?.view,next?.p,next?.n,next?.index,next?.hold]);
+   const same=next?.v?live?.result===next.result&&live?.index===next.index:id===signature;
+   signature=id;live=next;
+   if(!same&&!committing)load(next);
  };
 }

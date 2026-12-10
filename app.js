@@ -1,20 +1,14 @@
 import {
   defaults,
   period,
-  spectrum,
-  edges,
   profile,
   traceK,
-  match,
-  tau,
   weight,
-  finiteModes,
-  finiteResidual,
   finiteProfile,
-  classifyFiniteMode,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
-import {mountScan} from "./scan-view.js?v=59";
+import {mountScan} from "./scan-view.js?v=60";
+import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
 import {installProjects,views as viewNames} from "./projects.js?v=54";
@@ -47,12 +41,13 @@ const ranges = {
   nh: ["Film n<sub>h</sub>", 1, 4.2, 0.001],
   nc: ["Cladding n<sub>c</sub>", 1, 4.2, 0.001],
   d1: ["Intercell spacer  d₁", 10, 800, 1],
-  d2: ["Film  d₂", 10, 600, 1],
+  d2: ["Film  d₂", 10, 800, 1],
   d3: ["Intracell gap  d₃", 10, 800, 1],
   f: ["ωΛ / (2πc)", 0.08, 0.85, 0.001],
   lambda: ["Wavelength  λ (nm)", 100, 40000, 1],
 };
-const updateScan=mountScan($("planarScan"));
+const updateScan=mountScan($("planarScan"),applyScanPlanar);
+let trackedFinite=null;
 let zoom = false;
 let p = { ...defaults },
   tab = "bulk",
@@ -124,13 +119,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=59");
+  const response = await fetch("finite2d.html?panel=60");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=59");
+  const module = await import("./finite2d.js?v=60");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -190,6 +185,17 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
 }
 window.addEventListener("dispersion2d", event => openView("design",{push:true,transfer:event.detail}));
 let cells;
+function finiteKey(){
+  return [cells,p.pol,p.f,p.d1,p.d2,p.d3,p.nh,p.nl,p.nc].join('/');
+}
+function trackFinite(level){
+  trackedFinite=Number.isSafeInteger(level)&&level>0?{level,key:finiteKey()}:null;
+}
+function planarParams(){
+  const params=encodeGuide({...p,hold,mode:pick,cells});
+  if(trackedFinite)params.set("finiteLevel",trackedFinite.level);
+  return params;
+}
 function readSource(params) {
   p = { ...defaults };
   for (const k in defaults) {
@@ -197,7 +203,7 @@ function readSource(params) {
     const v = params.get(k);
     if (k === "pol") p.pol = v === "TM" ? "TM" : "TE";
     else if (k === "linked") p.linked = v === "true";
-    else if (+v >= ranges[k][1] && +v <= ranges[k][2]) p[k] = +v;
+    else if (+v >= ranges[k][1]-1e-10 && +v <= ranges[k][2]+1e-10) p[k] = +v;
   }
   if(params.has("materials")){
     try{
@@ -218,6 +224,7 @@ function readSource(params) {
   if(params.get("example")==="perovskite"&&!params.has("materials")){
     p=perovskiteExample();hold="lambda";cells=9;$("preset").value="perovskite";
   }
+  trackFinite(tab==="finite"?Number(params.get("finiteLevel")):null);
 }
 let initialError;
 try{readSource(url);}catch(error){
@@ -258,7 +265,6 @@ const metric = (l, v) =>
   "</b></div>";
 const math = (tex, displayMode = false) =>
   window.katex.renderToString(tex, { throwOnError: false, displayMode });
-$("interfaceAxes").innerHTML = axes(427, 47, 1.1);
 document.querySelectorAll("[data-tex]").forEach((el) => {
   el.innerHTML = math(el.dataset.tex);
 });
@@ -387,7 +393,7 @@ function sync() {
   document
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
-  sourceParams = encodeGuide({ ...p, hold, mode: pick, cells });
+  sourceParams = planarParams();
   history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
@@ -472,6 +478,7 @@ $("hold").onchange = (e) => {
 };
 function preset(k) {
   entered.clear();
+  trackFinite(null);
   p = k==="perovskite"?perovskiteExample():{ ...defaults, ...presets[k] };
   if (k === "paper"||k==="perovskite") cells = 9;
   hold = k==="perovskite"?"lambda":"f";
@@ -510,7 +517,7 @@ $("applyMobile").onclick = () => {
   document.body.classList.remove("editing");
   scrollTo(0, 0);
   $("openParams").focus();
-  requestAnimationFrame(render);
+  requestAnimationFrame(()=>render());
 };
 $("help").onclick = () => $("about").showModal();
 document.body.classList.toggle(
@@ -531,10 +538,16 @@ $("share").onclick = async () => {
     prompt("Copy this link", location.href);
   }
 };
-$("mode").onchange = (e) => {
-  pick = +e.target.value;
+function selectMode(index){
+  pick=index;
+  if(isFiniteGuide()&&trackedFinite&&modeData[pick]?.level==null){
+    const chosen=modeData[pick];
+    pick=modeData.filter(m=>m.kind==="edge-localized").indexOf(chosen);
+    trackFinite(null);
+  }
   render();
-};
+}
+$("mode").onchange = e=>selectMode(+e.target.value);
 const line = (x, y, u, v, c = K, w = 1, d = "") =>
   '<line x1="' +
   x +
@@ -853,6 +866,8 @@ function projected() {
       if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
       else if (isFiniteGuide()) for (const m of finiteAll) s += dot(X(m.x),Y(p.f),m.kind==="edge-localized"?R:m.kind==="bulk-like"?K:"#7B3294",4);
       else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
+      if(modeData[pick]&&hasCladding())
+        s+='<circle cx="'+X(modeData[pick].x)+'" cy="'+Y(p.f)+'" r="8" fill="none" stroke="'+K+'" stroke-width="1.5"/>';
       return s;
     },
     {
@@ -860,12 +875,11 @@ function projected() {
         const error=change("f",Math.min(+$("rf").max,Math.max(+$("rf").min,p.materials?y:+y.toFixed(3))));
         if(error){$("error").textContent=error;return;}
         if (modeData.length) {
-          pick = modeData.reduce(
+          selectMode(modeData.reduce(
             (i, m, j) =>
               Math.abs(m.x - x) < Math.abs(modeData[i].x - x) ? j : i,
             0,
-          );
-          render();
+          ));
         }
       },
     },
@@ -912,7 +926,6 @@ function requestSweep() {
   $("csv").disabled = !sweep;
 }
 function bulk() {
-  $("edgeExplanation").hidden = true;
   $("rightTitle").textContent = "Transverse Bloch wavevector";
   const m = modeData[pick],
     n = m?.band;
@@ -1016,75 +1029,12 @@ const table = (heads, rows) =>
     .join("") +
   "</tbody></table>";
 function edge() {
-  $("edgeExplanation").hidden = false;
-  const m = ms[pick],
-    pol = p.pol === "TE";
-  $("fieldRatioDefinition").innerHTML = pol
-    ? "<strong>TE field ratio at the interface.</strong> " + math(String.raw`Z=E_y/H_x`) + " is the surface impedance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Z_0\approx 376.730\,\Omega`) + " is the free-space impedance. The axis shows " + math(String.raw`\operatorname{Im}(Z/Z_0)`) + "."
-    : "<strong>TM field ratio at the interface.</strong> " + math(String.raw`Y=-H_y/E_x`) + " is the surface admittance, evaluated in the crystal and the cladding using the same field directions. " + math(String.raw`Y_0=1/Z_0`) + " is the free-space admittance, with " + math(String.raw`Z_0\approx 376.730\,\Omega`) + ". The axis shows " + math(String.raw`\operatorname{Im}(Y/Y_0)`) + ".";
-  $("rightTitle").textContent = pol ? "Surface impedance" : "Surface admittance";
+  const m=ms[pick];
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
     metric("Selected n<sub>eff</sub>", m ? fmt(m.x / p.f) : "—") +
     metric("Cell factor  ζ", m ? fmt(m.factor) : "—") +
     metric("Decay length / Λ", m ? fmt(m.depth) : "—");
-  const gap =
-    m?.gap ||
-    sp.gaps.find((g) => g.h.x > p.nc * p.f && g.l.parity && g.h.parity);
-  if (gap) {
-    const lo = Math.max(gap.l.x, p.nc * p.f),
-      hi = gap.h.x;
-    // exp(-i omega t); TE uses Ey/Hx, TM uses -Hy/Ex. Both give +i times the scaled derivative.
-    const scale = 1 / (tau * p.f),
-      rows = Array.from({ length: 251 }, (_, i) => {
-        const x = lo + (hi - lo) * (0.00001 + (0.99998 * i) / 250),
-          v = match(p, p.f, x);
-        return [x / p.f, v.left * scale, v.right * scale];
-      });
-    const mid = rows[125],
-      h = Math.max(
-        0.08,
-        Math.abs(mid[2]) * 2.4,
-        rows.at(-1)[1] * 1.45,
-        m ? m.left * scale * 1.6 : 0,
-      );
-    chart(
-      "detail",
-      lo / p.f,
-      hi / p.f,
-      -h,
-      h,
-      "Trial effective index",
-      pol ? "Im(Z / Z₀)" : "Im(Y / Y₀)",
-      (X, Y, l, r) => {
-        let s = line(l, Y(0), r, Y(0), "#adb6be");
-        for (const j of [1, 2])
-          s += path(
-            rows.map((v) => [
-              X(v[0]),
-              Y(Math.min(5 * h, Math.max(-5 * h, v[j]))),
-            ]),
-            j === 1 ? V : B,
-            2.3,
-          );
-        if (m) s += dot(X(m.x / p.f), Y(m.left * scale), R, 5);
-        return s;
-      },
-    );
-    $("detailText").innerHTML =
-      sw(B, "Crystal") +
-      " &nbsp; " +
-      sw(V, "Cladding") +
-      "<br>" +
-      (m
-        ? "The intersection gives n<sub>eff</sub> = " + fmt(m.x / p.f) + "."
-        : "The curves do not intersect in this gap.");
-  } else {
-    $("detail").innerHTML =
-      '<div class="empty">No open internal gap overlaps the evanescent cladding range at this frequency.</div>';
-    $("detailText").textContent =
-      "Try a different frequency, lower the cladding index or change the layer spacing.";
-  }
   $("results").innerHTML = ms.length
     ? table(
         ["Gap", "n<sub>eff</sub>", "k<sub>y</sub>Λ / 2π", "Cell factor", "Decay length (µm)"],
@@ -1190,29 +1140,13 @@ function drawField() {
         : "At the zone centre, it repeats after one period.");
 }
 function finiteView() {
-  $("edgeExplanation").hidden = true;
-  $("rightTitle").textContent = "Field continuity at the right interface";
   const m=modeData[pick];
-  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",modeData.length)+metric("Selected n<sub>eff</sub>",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
-  const lo=p.nc+1e-8, hi=p.nh-1e-8;
-  if(lo>=hi){$("detail").innerHTML='<div class="empty">The cladding index is too high for a guided mode.</div>';$("detailText").textContent="";$("results").textContent="No guided modes found at this frequency.";return;}
-  chart("detail",lo,hi,-1.05,1.05,"Trial effective index","Normalized field mismatch",(X,Y,l,r)=>{
-    let s=line(l,Y(0),r,Y(0),"#adb6be");
-    for(const [parity,c] of [["even",G],["odd",V]]) {
-      const points=Array.from({length:501},(_,i)=>{const n=lo+(hi-lo)*i/500; return [X(n),Y(finiteResidual(p,p.f,n*p.f,cells,parity))]});
-      s+=path(points,c,2);
-    }
-    for(const v of finiteAll)s+=dot(X(v.x/p.f),Y(0),v.kind==="edge-localized"?R:v.kind==="bulk-like"?K:"#7B3294",4);
-    return s;
-  });
-  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Blue markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
-    '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
-    "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
+  $("metrics").innerHTML=metric("Unit cells N",cells)+metric("Edge-localized modes",finiteAll.filter(v=>v.kind==="edge-localized").length)+metric("Selected n<sub>eff</sub>",m?fmt(m.x/p.f):"—")+metric("Field symmetry",m?m.parity:"—");
   $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map(v=>[v===m?`<strong>${v.number} (selected)</strong>`:v.number,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
   const m=modeData[pick], name=p.pol==="TE"?"H_x":"E_x", L=period(p), a=p.d1/(2*L),b=p.d2/L;
-  $("fieldTitle").textContent="Edge mode";
+  $("fieldTitle").textContent=m&&m.kind!=="edge-localized"?"Guided mode ("+m.kind+")":"Edge mode";
   $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+v.number+' ('+v.parity+'), effective index '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
   field=m?finiteProfile(p,p.f,cells,m):[];
@@ -1238,21 +1172,35 @@ function drawFiniteField() {
     (closePair ? " Two modes can have the same rounded index. Very small splittings may be below the numerical resolution." : "");
 
 }
-function render() {
+function applyScanPlanar(options,row,signal,commit){
+  if(tab!==options.view||document.querySelector(".layout").hidden)throw Error("Return to the original model before applying a point.");
+  const next=selectedPlanarPoint(options,row);
+  signal.throwIfAborted();
+  commit(()=>{
+    entered.clear();
+    p=next.p;
+    cells=next.n;
+    pick=next.pick;
+    hold=next.hold;
+    trackFinite(isFiniteGuide()?row.level:null);
+    $("preset").value="custom";
+    render(next.solutions);
+  });
+}
+function render(prepared) {
   if (document.querySelector(".layout").hidden) return;
   $("error").textContent = "";
-  $("additionalTitle").textContent = isEdge() ? "Field matching at the interface" : isFiniteGuide() ? "Field matching" : "Bloch bands at the selected frequency";
-  sp = spectrum(p, p.f);
-  ms = edges(p, p.f, sp);
-  finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map((m,i)=>({...classifyFiniteMode(p,p.f,cells,m,sp),number:i+1})) : [];
-  modeData = isFiniteGuide() ? finiteAll.filter(m=>m.kind==="edge-localized") : isEdge()
-    ? ms
-    : sp.bands.flatMap((b, i) =>
-        [b.l, b.h].filter((e) => e.parity).map((e) => ({ ...e, band: i + 1 })),
-      );
+  $("additionalAnalysis").hidden = tab !== "bulk";
+  if(trackedFinite&&(!isFiniteGuide()||trackedFinite.key!==finiteKey()))trackFinite(null);
+  ({sp,ms,finiteAll,modeData}=prepared??planarSolutions(tab,p,cells,trackedFinite?.level));
+  if(trackedFinite){
+    const restored=modeData.findIndex(m=>m.level===trackedFinite.level);
+    if(restored<0)trackFinite(null);
+    else pick=restored;
+  }
   pick = Math.min(pick, Math.max(0, modeData.length - 1));
   const modes=isFiniteGuide()?finiteAll:modeData;
-  updateScan({view:tab,p,n:cells,hold,modes,index:modes.indexOf(modeData[pick])});
+  updateScan({view:tab,p:{...p},n:cells,hold,modes,index:modes.indexOf(modeData[pick])});
   sync();
   stack();
   requestSweep();
@@ -1313,7 +1261,7 @@ function planarCSV() {
   return rows.map(row=>row.map(x=>/[,"\n\r]/.test(String(x))?'"'+String(x).replaceAll('"','""')+'"':x).join(",")).join("\n");
 }
 $("csv").onclick = () => downloadFile("ssh-"+tab+".csv",planarCSV(),"text/csv");
-$("additionalAnalysis").addEventListener("toggle", () => { if ($("additionalAnalysis").open) render(); });
+$("additionalAnalysis").addEventListener("toggle", () => { if (tab==="bulk" && $("additionalAnalysis").open) bulk(); });
 // Both 1D plots share a CSS height. Redraw on viewport height changes as well
 // as width changes so the SVG axes and pointer coordinates stay aligned.
 const plotResize = new ResizeObserver(() => {
@@ -1321,9 +1269,7 @@ const plotResize = new ResizeObserver(() => {
   stack();
   projected();
   drawField();
-  if ($("additionalAnalysis").open) {
-    isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
-  }
+  if (tab==="bulk" && $("additionalAnalysis").open) bulk();
 });
 plotResize.observe($("project"));
 plotResize.observe($("field"));
@@ -1370,7 +1316,7 @@ function captureProject(){
   if(["editing","editing2d","editingDesign"].some(c=>document.body.classList.contains(c))){
     throw Error("Return to the results view before saving so the figures are visible.");
   }
-  const source=encodeGuide({...p,cells,mode:pick,hold}).toString();
+  const source=planarParams().toString();
   const record={view,source,title:viewNames[view],guide:sharedGuide(),csv:[],note:"",settings:{}};
   let root;
   if(view==="2d"){
@@ -1393,7 +1339,7 @@ function captureProject(){
     root=document.querySelector(".layout main");
     if(!sweep&&$("status").textContent!=="Map failed")return {pending:true};
     if(view==="finite")record.guide.mode=pick;
-    record.settings={zoom,additional:$("additionalAnalysis").open};
+    record.settings={zoom,additional:tab==="bulk"&&$("additionalAnalysis").open};
     record.note=$("mode").selectedOptions[0]?.textContent||"No field selected.";
     record.csv.push({name:"Bands, modes and field",text:planarCSV()});
   }

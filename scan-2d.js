@@ -1,11 +1,74 @@
 import {currentValue,directions,vectorAt} from './scan-input.js?v=59';
 import {makeSession} from './dispersion2d-run.js?v=54';
-import {differentiate} from './dispersion2d-physics.js?v=48';
+import {differentiate,maxResidual} from './dispersion2d-physics.js?v=48';
 import {matchGeometry} from './design2d-match.js?v=49';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
 
 const period=v=>v.d1+2*v.d2+v.d3;
 const electric=['Ex','Ey','Ez'];
+// Kept on in-memory rows (including derivative copies), outside the CSV.
+const replay=Symbol('2D sweep mode');
+
+// At the same geometry the vector solver uses exactly the same mesh. Keep
+// 32 signed projections of the electric field to distinguish near-degenerate
+// modes without storing a field map for every point. The fixed hash assigns
+// each sample to a bin and a sign, including both ends of a symmetric guide.
+function fieldSignature(m){
+  const bins=new Float64Array(64);
+  let k=0;
+  for(const key of electric){
+    const {real,imaginary}=m.fields[key];
+    for(let j=0;j<real.length;j++)for(let i=0;i<real[j].length;i++){
+      const h=Math.imul(++k,0x9e3779b1),b=2*(h>>>27),s=h&0x10000?1:-1;
+      bins[b]+=s*real[j][i];
+      bins[b+1]+=s*imaginary[j][i];
+    }
+  }
+  return bins;
+}
+
+// The same mode may return with a different scale or global phase.
+function sameField(a,b){
+  let aa=0,bb=0,re=0,im=0;
+  for(let i=0;i<a.length;i+=2){
+    aa+=a[i]**2+a[i+1]**2;
+    bb+=b[i]**2+b[i+1]**2;
+    re+=a[i]*b[i]+a[i+1]*b[i+1];
+    im+=a[i]*b[i+1]-a[i+1]*b[i];
+  }
+  return re*re+im*im>.9999*aa*bb;
+}
+
+export async function resolveScan2D(options,row,signal){
+  signal?.throwIfAborted();
+  const saved=row?.[replay];
+  if(!saved||!Number.isFinite(row.neff))throw Error('Select a resolved mode.');
+  const v=vectorAt(options,row.value,row.valueY);
+  // The original field is already available. Still update the geometry
+  // metadata if the sweep replaced a material law by a constant index.
+  if(saved.seed)return {v,result:options.result,index:options.index};
+  v.target=saved.target;
+  if(options.method==='eim')v.family=row.polarization;
+  const session=makeSession(options.method),stop=()=>session.stop();
+  signal?.addEventListener('abort',stop,{once:true});
+  try{
+    const result=await session.solve(v);
+    signal?.throwIfAborted();
+    const matches=[];
+    result.modes.forEach((m,index)=>{
+      if(!(Math.abs(m.neff-row.neff)<=1e-8)||m.polarization!==row.polarization)return;
+      // The separated slab solution also has an exact lateral parity.
+      if(options.method==='eim'?m.parity===row.parity:
+        m.residual>=0&&m.residual<=maxResidual&&sameField(saved.field,fieldSignature(m)))matches.push(index);
+    });
+    if(matches.length!==1)throw Error('The selected mode could not be reproduced uniquely. The waveguide is unchanged.');
+    v.target=result.searchTarget??v.target;
+    return {v,result,index:matches[0]};
+  }finally{
+    signal?.removeEventListener('abort',stop);
+    stop();
+  }
+}
 
 // Register corresponding cells and heights before comparing profiles. The
 // resulting overlap tracks a branch and is not a physical coupling efficiency.
@@ -124,7 +187,9 @@ export async function run2D(options,onProgress,signal){
     row.runnerUp=match.runnerUp;
     if(match.index<0)throw Error(match.reason);
     accept(row,next,solved,match.index);
-    return reference(next,solved,match.index);
+    const ref=reference(next,solved,match.index);
+    ref.target=solved.searchTarget??settings.target;
+    return ref;
   }
 
   // Retain only the previous field in each direction and the line anchor.
@@ -184,6 +249,9 @@ export async function run2D(options,onProgress,signal){
       const a=inner.values[i];
       const row={...sample.row,value:swap?b:a};
       if(y)row.valueY=swap?a:b;
+      if(sample.ref)row[replay]=sample.ref===seed?{seed:true}:{
+        target:sample.ref.target,field:method==='vector'?fieldSignature(sample.ref.mode):null
+      };
       if(y&&options.dispersion&&inner.key!=='lambda'&&sample.ref)
         await localDispersion(row,sample.ref,at(a,b));
       lineRows[i]=row;

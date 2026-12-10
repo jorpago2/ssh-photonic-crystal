@@ -4,9 +4,9 @@ import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=59';
+import {mountScan} from './scan-view.js?v=60';
 const $=id=>document.getElementById(id);
-const updateScan=mountScan($('vectorScan'));
+const updateScan=mountScan($('vectorScan'),applyScan2D);
 let worker=null, solved=null, result=null;
 let method=new URLSearchParams(location.search).get('solver')==='eim'?'eim':'vector';
 let sourcePol=defaults.pol,sourceLinked=defaults.linked;
@@ -228,7 +228,6 @@ function geometry(){
 function show(){
  if(!result?.modes.length || $('mode2d').value==='')return;
  const index=Number($('mode2d').value),m=result.modes[index];
- updateScan({view:'2d',v:solved,method,result,index,linked:sourceLinked&&solved.nl===solved.nc});
  const c=isEIM()?dominantComponent(m):$('component').value;
  $('fieldTitle2d').innerHTML=isEIM()?'Estimated E<sub>'+c[1]+'</sub> field':'Mode field';
  cache.get(method).selected=$('mode2d').value;
@@ -258,6 +257,7 @@ function show(){
  for(const row of $('results2d').querySelectorAll('[data-mode-index]')){
    row.classList.toggle('selected',row.dataset.modeIndex===$('mode2d').value);
  }
+ updateScan({view:'2d',v:solved,method,result,index,linked:sourceLinked&&solved.nl===solved.nc});
 }
 $('dispersion2d').onclick=()=>{
  if(!solved||!result||$('mode2d').value==='')return;
@@ -378,6 +378,31 @@ function displaySolution(entry){
  $('status2d').textContent=isEIM()?'Effective index estimate at '+fmt(solved.lambda)+' µm.':
    'Solved on a '+result.nx+' × '+result.ny+' mesh.';
  showResults();
+}
+async function applyScan2D(options,row,signal,commit){
+ const {resolveScan2D}=await import('./scan-2d.js?v=60');
+ const point=await resolveScan2D(options,row,signal);
+ signal.throwIfAborted();
+ commit(()=>{
+   const {v,result:next,index}=point,m=next.modes[index];
+   stop();
+   sourceLinked=!!v.linked;
+   materials=hasLibrary(v.materials)?v.materials:null;
+   if(!materials)delete v.materials;
+   lastIndices=v;
+   if(['quasi-TE','quasi-TM'].includes(m.polarization))sourcePol=m.polarization.slice(6);
+   for(const id of fields)setParameter($(id),v[id]);
+   $('eimFamily').value=v.family;
+   $('component').value=dominantComponent(m);
+   $('modeFilter').value=$('polarizationFilter').value='all';
+   $('mode2d').replaceChildren();
+   $('oneDReference').textContent='The geometry and search target come from the selected sweep point.';
+   const entry={v,key:settingsKey(v),result:next,selected:String(index)};
+   cache.clear();
+   cache.set(method,entry);
+   geometry();
+   displaySolution(entry);
+ });
 }
 function refresh(){
  clearResult();
