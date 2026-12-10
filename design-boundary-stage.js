@@ -1,8 +1,8 @@
 import {fmt,table} from './design-toolkit.js?v=34';
-import {isolatedJunction} from './design-boundary-search.js?v=37';
-import {isolatedCoating} from './design-coating.js?v=37';
-import {coatingReport} from './design-boundary-tools.js?v=37';
-import {isolatedPenetration} from './design-cutoff-target.js?v=37';
+import {isolatedJunction} from './design-boundary-search.js?v=54';
+import {isolatedCoating} from './design-coating.js?v=54';
+import {coatingReport} from './design-boundary-tools.js?v=54';
+import {isolatedPenetration} from './design-cutoff-target.js?v=54';
 
 const blue='#0072b2',orange='#b95200',grey='#536271';
 const index='n<sub>eff</sub>';

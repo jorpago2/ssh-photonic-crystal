@@ -2,10 +2,13 @@ import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics
 import {vectorConfig,meshSize,structureSvg,fieldSvg,dominantComponent,normalizedField,materialColors} from './finite2d-common.js?v=53';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
+import {indicesAt} from './material-laws.js?v=54';
+import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
 const $=id=>document.getElementById(id);
 let worker=null, solved=null, result=null;
 let method=new URLSearchParams(location.search).get('solver')==='eim'?'eim':'vector';
 let sourcePol=defaults.pol,sourceLinked=defaults.linked;
+let materials=null,lastIndices=null;
 const cache=new Map();
 const isEIM=()=>method==='eim';
 function emptyField(message){
@@ -33,6 +36,9 @@ export function setSource(hash, resetExtras=false){
  const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
  let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);
  one.pol=q.get('pol')==='TE'?'TE':'TM';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
+ materials=q.has('materials')?JSON.parse(q.get('materials')):null;
+ if(!hasLibrary(materials))materials=null;
+ lastIndices=one;
  sourcePol=one.pol;sourceLinked=one.linked;
  const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
  for(const k of ['nh','nl','nc'])setParameter($(k),one[k]);
@@ -70,7 +76,27 @@ for (const id of fields) {
   $(id).required = true;
   if (!['n','count'].includes(id)) $(id).step='any';
 }
-const vals=()=>({...Object.fromEntries(fields.map(k=>[k,readParameter($(k))])),family:$('eimFamily').value});
+const vals=()=>({...Object.fromEntries(fields.map(k=>[k,readParameter($(k))])),family:$('eimFamily').value,
+ ...(materials?{materials}:{})});
+function updateIndices(){
+ const hint=$('materials2d');
+ hint.hidden=!materials;
+ hint.textContent=materials?describeLibrary(materials,sourceLinked):'';
+ const managed=[];
+ for(const k of ['nh','nl','nc']){
+   $(k).disabled=!!materials&&lockedIndex(k,materials,sourceLinked);
+   if($(k).disabled)managed.push(k);
+ }
+ if(!materials)return;
+ try{
+   const v=vals(),p=indicesAt({...v,linked:sourceLinked},1000*v.lambda);
+   for(const k of managed)setParameter($(k),p[k]);
+   lastIndices=p;
+ }catch(error){
+   for(const k of managed)setParameter($(k),NaN);
+   throw error;
+ }
+}
 // Compare saved inputs in form order even if a project file reordered its keys.
 const settingsKey=v=>JSON.stringify([
  ...fields.map(k=>isEIM()&&(k==='dx'||k==='dz')?null:v[k]),isEIM()?v.family:null
@@ -87,9 +113,10 @@ function validateForm(v){
 // Keep native 2D lengths in µm for a lossless return to this solver. Other
 // views consume the same geometry in nm and the selected polarization family.
 function projectInputs(){
+ updateIndices();
  const v=vals();
  validateForm(v);
- if(v.nh<=Math.max(v.nl,v.nc))throw Error('The film index must exceed the spacer and cladding indices.');
+ checkIndices(v);
  return v;
 }
 function selectedIndex(v){
@@ -102,12 +129,18 @@ function guideFor(v,index){
    .find(x=>x==='quasi-TE'||x==='quasi-TM');
  const lambda=v.lambda*1000;
  const p={d1:v.d1*1000,d2:v.d2*1000,d3:v.d3*1000,nh:v.nh,nl:v.nl,nc:v.nc,
-   linked:sourceLinked&&v.nl===v.nc,pol:family?family.slice(6):sourcePol};
+   linked:sourceLinked&&v.nl===v.nc,pol:family?family.slice(6):sourcePol,...(materials?{materials}:{})};
  p.f=period(p)/lambda;
  return {p,n:v.n,lambda};
 }
-export function currentGuide2D(){
- const v=projectInputs();
+export function currentGuide2D({allowInvalidMaterials=false}={}){
+ let v;
+ try{v=projectInputs();}
+ catch(error){
+   if(!allowInvalidMaterials||!materials)throw error;
+   v=vals();
+   for(const k of ['nh','nl','nc'])if(!Number.isFinite(v[k]))v[k]=lastIndices[k];
+ }
  return guideFor(v,selectedIndex(v));
 }
 export function hasField2D(settings){
@@ -147,7 +180,7 @@ export function captureProject2D({includeFields=true}={}){
  const status=active?count+' calculated mode'+(count===1?'':'s')+(selected===null?'':', mode '+(selected+1)+' selected'):
    worker?'Inputs only. The calculation is still running':'Inputs only. No saved modes';
  return {guide:guideFor(v,selected),settings,csv,note:(isEIM()?'Effective index method':'Full-vector method')+
-   ', height '+fmt(v.height)+' µm. '+status+'.'};
+   ', height '+fmt(v.height)+' µm. '+status+'.'+(materials?' '+describeLibrary(materials,sourceLinked):'')};
 }
 export function restoreProject2D(settings){
  const {method:savedMethod,v,result:saved,selected}=settings;
@@ -157,6 +190,8 @@ export function restoreProject2D(settings){
  }
  sourcePol=settings.sourcePol==='TE'?'TE':'TM';
  sourceLinked=settings.sourceLinked!==false;
+ materials=v.materials??null;
+ lastIndices=v;
  method=savedMethod;
  for(const id of fields)setParameter($(id),v[id]);
  $('eimFamily').value=v.family;
@@ -169,8 +204,7 @@ export function restoreProject2D(settings){
 }
 function geometry(){
  try{
-  const v=vals();
-  validateForm(v);
+  const v=projectInputs();
   const svg=structureSvg(v);
   $('geometry2d').replaceChildren(svg);
   materialKey(v);
@@ -226,12 +260,14 @@ $('dispersion2d').onclick=()=>{
  const index=Number($('mode2d').value);
  const component=isEIM()?dominantComponent(result.modes[index]):$('component').value;
  if($('back')){
-  const q=new URLSearchParams({view:'2d',from2d:index+1,eimFamily:solved.family,component});
+  const q=new URLSearchParams({view:'2d',from2d:index+1,eimFamily:solved.family,component,linked:sourceLinked,pol:sourcePol});
+  if(materials)q.set('materials',JSON.stringify(materials));
   for(const key of fields)if(Number.isFinite(solved[key]))q.set('v-'+key,solved[key]);
   location.href='index.html?solver='+method+'#'+q;
   return;
  }
- window.dispatchEvent(new CustomEvent('dispersion2d',{detail:{v:solved,method,result,index,component}}));
+ window.dispatchEvent(new CustomEvent('dispersion2d',{detail:{v:solved,method,result,index,component,
+   linked:sourceLinked&&solved.nl===solved.nc,material:materials?'library':'constant'}}));
 };
 function updateModeOptions(){
  if(!result)return;
@@ -370,9 +406,8 @@ function failure(message){
  $('map2d').textContent='No field available.';
 }
 $('solve2d').onclick=()=>{
- const v=vals();
- let config;
- try{validateForm(v);config=isEIM()?v:vectorConfig(v);}catch(e){$('limits').textContent=e.message;return;}
+ let v,config;
+ try{v=projectInputs();config=isEIM()?{...v,materials:undefined}:vectorConfig(v);}catch(e){$('limits').textContent=e.message;return;}
  clearResult('Solving in this browser…');
  $('limits').textContent='';
  $('results2d').textContent='Calculating…';
@@ -410,7 +445,7 @@ const syncMobileActions=()=>{
 const actionObserver=new MutationObserver(syncMobileActions);
 for(const id of ['solve2d','cancel2d','status2d','limits'])actionObserver.observe($(id),{attributes:true,childList:true,subtree:true,characterData:true});
 syncMobileActions();
-for(const id of fields)$(id).addEventListener('change',refresh);
+for(const id of fields)$(id).addEventListener('input',refresh);
 $('eimFamily').onchange=()=>{
  $('polarizationFilter').value='all';
  refresh();

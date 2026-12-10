@@ -2,8 +2,8 @@ import {targetRange,toleranceNote} from './design-toolkit.js?v=34';
 
 import {input,value,table,fmt,visible,$,escapeText} from './design-toolkit.js?v=34';
 import {period} from './physics.js?v=9';
-import {gaps,length,peakWidth,runProfile,runAlgebraic,logShape} from './design-profile-physics.js?v=37';
-import {canTune,parseProfile,runOverlap} from './design-profile-overlap.js?v=34';
+import {gaps,length,peakWidth,runProfile,runAlgebraic,logShape} from './design-profile-physics.js?v=54';
+import {canTune,parseProfile,runOverlap} from './design-profile-overlap.js?v=54';
 
 const check=(id,label,on=false)=>`<label class="wide design-check"><input id="${id}" type="checkbox" ${on?'checked':''}>${label}</label>`;
 const limits=id=>input(id+'Min','Minimum spacer (nm)',0,null,10)+input(id+'Max','Maximum spacer (nm)',0,null,800);

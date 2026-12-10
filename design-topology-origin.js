@@ -2,7 +2,7 @@ import {windingPanel,bindWinding} from './design-topology-winding.js?v=43';
 import {layers,profile} from './physics.js?v=9';
 import {axes} from './diagram.js?v=1';
 import {fmt,input,table,value} from './design-toolkit.js?v=34';
-import {runOrigin} from './design-topology-origin-core.js?v=40';
+import {runOrigin} from './design-topology-origin-core.js?v=54';
 
 const blue='#0072b2',orange='#ad4900',ink='#273745',grey='#637487';
 const phase=row=>row.zak??(row.gap_width_neff===0?'Undefined':'Unresolved');

@@ -38,7 +38,7 @@ function bandPath(rows, max, ymin, ymax, X, Y) {
 
 export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, height) {
   const mode = modes[selected], focus = mode.neff * f;
-  const limit = max * Math.max(cell.nh, cell.nc || 0);
+  const limit = max * Math.max(cell.nh,cell.nc||0,...rows.map(r=>Math.max(r.nh||0,r.nc||0)));
   const dx = Math.max(.21 * f, .04 * max), dy = Math.max(.12 * f, .025 * max);
   const xmin = zoom ? Math.max(0, focus - dx) : 0;
   const xmax = zoom ? Math.min(limit, focus + dx) : limit;
@@ -56,8 +56,16 @@ export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, heig
     <rect width="100%" height="100%" fill="white"/>
     <svg ${box} style="width:${right-left}px;height:${bottom-top}px;overflow:hidden" viewBox="${left} ${top} ${right-left} ${bottom-top}">
       <path d="${bandPath(rows,max,ymin,ymax,X,Y)}" fill="#c7d4df"/>`;
-  for (const n of [cell.nl,cell.nh]) {
-    svg += `<path d="M${X(n*ymin)} ${bottom}L${X(n*ymax)} ${top}" stroke="#D55E00" stroke-width="1.4"/>`;
+  for(const key of ['nl','nh']){
+    let d='',pen='M';
+    if(cell.materials){
+      for(const row of rows){
+        if(!Number.isFinite(row[key])){pen='M';continue;}
+        d+=pen+px(X(row[key]*row.f))+' '+px(Y(row.f));
+        pen='L';
+      }
+    }else d='M'+X(cell[key]*ymin)+' '+bottom+'L'+X(cell[key]*ymax)+' '+top;
+    svg+=`<path d="${d}" stroke="#D55E00" stroke-width="1.4" fill="none"/>`;
   }
   svg += `<path d="M${left} ${y}H${right}" stroke="${ink}" stroke-width="1.25" stroke-dasharray="5 4"/>`;
   modes.forEach((m,i) => {

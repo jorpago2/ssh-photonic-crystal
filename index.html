@@ -11,9 +11,10 @@
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="style.css?v=50" />
     <link rel="stylesheet" href="docs/documentation.css?v=52" />
-    <link rel="stylesheet" href="finite2d.css?v=48" />
-    <link rel="stylesheet" href="design.css?v=49" />
+    <link rel="stylesheet" href="finite2d.css?v=54" />
+    <link rel="stylesheet" href="design.css?v=54" />
     <link rel="stylesheet" href="projects.css?v=53" />
+    <link rel="stylesheet" href="material-library.css?v=54" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -22,6 +23,7 @@
         <img src="mark.svg" width="31" height="31" alt="" /><b>SSH photonic crystal</b>
       </a><span class="by">Jorge Parra Gómez</span>
       <div class="tools">
+        <button id="openMaterials" aria-haspopup="dialog">Materials</button>
         <button id="projectsButton" aria-haspopup="dialog" aria-label="Projects" title="Save projects, share structures and export results"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M2 5h8l2.4 3H22v12H2z"/></svg>Projects</button>
         <button
           id="theme"
@@ -48,6 +50,7 @@
     <p id="navigationError" role="alert" hidden></p>
     <main id="homeView" aria-labelledby="homeTitle">
       <h1 id="homeTitle" tabindex="-1">Crystal and waveguide models</h1>
+      <p id="homeMaterials" hidden></p>
       <div class="model-cards">
         <a href="#view=bulk" data-open="bulk" aria-description="The orange curve shows a Bloch field across the blue films. The crystal repeats on both sides.">
           <img src="illustrations/infinite.svg" alt="" width="320" height="172" />
@@ -99,6 +102,8 @@
           ><button data-pol="TM">TM (E<sub>x</sub>)</button>
         </div>
         <details class="parameter-group"><summary>Refractive indices</summary>
+        <button type="button" id="assignMaterials">Choose materials</button>
+        <p id="assignedMaterials" class="hint" hidden></p>
         <div id="materials"></div>
         <label class="check" id="lock"
           ><input id="linked" type="checkbox" />Match cladding to spacer</label
@@ -227,6 +232,52 @@
     <div id="twodView" hidden></div>
     <div id="designView" hidden></div>
     <main id="docsView" hidden aria-label="Documentation"></main>
+    <dialog id="materialDialog" aria-labelledby="materialTitle">
+      <div class="ml-top"><h2 id="materialTitle">Materials</h2><button id="mlClose">Close</button></div>
+      <div id="mlMain">
+        <div class="ml-assign">
+          <div class="ml-actions"><h3>Waveguide materials</h3><button class="ml-mobile" id="mlBrowse">Library ↓</button></div>
+          <label>Wavelength (nm)<input id="mlLambda" type="number" step="any" min="0"></label>
+          <div id="mlLayers"></div>
+          <p id="mlContext" class="ml-hint"></p>
+          <p class="ml-hint">Shared model links include the assigned coefficients or CSV data.</p>
+          <p id="mlError" role="alert"></p>
+          <button id="mlApply" class="ml-primary">Apply to waveguide</button>
+        </div>
+        <div class="ml-library">
+          <div class="ml-actions"><h3>Material library</h3><button id="mlNew">Add material</button></div>
+          <select id="mlSelected" aria-label="Inspect material"></select>
+          <div id="mlDescription"></div>
+          <div class="ml-range">
+            <label>From (nm)<input type="number" step="any" id="mlMin"></label>
+            <label>To (nm)<input type="number" step="any" id="mlMax"></label>
+            <label>Inspect at (nm)<input type="number" step="any" id="mlProbe"></label>
+          </div>
+          <div class="ml-metrics" role="group" aria-label="Quantity to plot">
+            <button data-quantity="n">Index <i>n</i><b></b></button>
+            <button data-quantity="ng">Group index <i>n</i><sub>g</sub><b></b></button>
+            <button data-quantity="D">Material <i>D</i><b></b></button>
+          </div>
+          <div id="mlPlot"></div>
+          <p id="mlPlotError" role="alert"></p>
+          <p class="ml-hint">Select a quantity and click the curve to inspect a wavelength. Material dispersion is in fs/(nm cm).</p>
+          <div class="ml-actions"><button id="mlCSV">Download CSV</button><button id="mlSVG">Download SVG</button><button id="mlEdit">Edit</button><button id="mlCopy">Duplicate</button><button id="mlDelete">Delete</button></div>
+          <p id="mlConfirm" hidden><span></span> <button id="mlCancelDelete">Cancel</button> <button id="mlRemove">Delete material</button></p>
+          <p id="mlNotice" role="status"></p>
+          <button class="ml-mobile" id="mlAssign">↑ Assign materials to layers</button>
+        </div>
+      </div>
+      <form id="mlEditor" hidden>
+        <h3 id="mlEditorTitle">Add material</h3>
+        <p class="ml-hint">Custom materials stay in this browser. Each saved project keeps its own copy of the material laws.</p>
+        <label>Material name<input id="mlName" maxlength="80" required></label>
+        <label>Index model<select id="mlKind"><option value="constant">Constant index</option><option value="sellmeier">Sellmeier</option><option value="cauchy">Cauchy</option><option value="table">Measured data (CSV)</option></select></label>
+        <div id="mlBounds" class="ml-range"><label>Minimum wavelength (nm)<input type="number" step="any" id="mlLo"></label><label>Maximum wavelength (nm)<input type="number" step="any" id="mlHi"></label></div>
+        <div id="mlCoefficients"></div>
+        <p id="mlEditorError" role="alert"></p>
+        <div class="ml-actions"><button class="ml-primary" type="submit">Save material</button><button type="button" id="mlCancel">Cancel</button></div>
+      </form>
+    </dialog>
     <dialog id="projectsDialog" aria-labelledby="projectsTitle">
       <div class="pr-top"><h2 id="projectsTitle">Projects</h2><button data-close aria-label="Close projects">Close</button></div>
       <div class="pr-tabs"><button data-current>Current work</button><button data-saved>Saved projects</button></div>
@@ -249,8 +300,8 @@
         thickness fixed. Individual thickness controls leave the other layers
         unchanged. The period is <span data-tex="\Lambda=d_1+2d_2+d_3"></span> and <span data-tex="\Delta=(d_3-d_1)/4"></span>. The cell
         runs from the middle of one d₁ spacer to the middle of the next. The
-        reference preset uses the dimerization of Fig. 2, nine periods for the
-        finite case and constant material indices.
+        reference preset uses the dimerization of Fig. 2 and nine periods for the
+        finite case. Material indices are evaluated at the selected wavelength.
       </p>
       <h3>Infinite crystal</h3>
       <p>
@@ -287,7 +338,7 @@
       <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
       <h3>Calculation and export</h3>
       <p>
-        Indices are real and independent of wavelength. The sampled dispersion
+        Indices are real. In Materials, each layer can use a fixed index or a wavelength-dependent model. The sampled dispersion
         map may miss very narrow features. Select a frequency to solve that
         slice independently. Frequency and propagation constant in the CSV are
         normalized as on the plot axes. CSV contains the current parameters,
@@ -296,7 +347,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=53"></script>
+    <script type="module" src="app.js?v=54"></script>
   </body>
 </html>
 

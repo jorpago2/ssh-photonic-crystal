@@ -1,12 +1,12 @@
-import {preliminaryChoices,preliminaryResult} from './design-preliminary.js?v=46';
-import {fitSpectralDimers} from './design-spectrum-stage.js?v=37';
-import {edgeStart} from './design-edge-start.js?v=35';
-import {tools} from './design-tools.js?v=46';
-import {modes,fitDimers,dimerGapModes} from './design-engine.js?v=37';
-import {referenceFor} from './design-reference.js?v=1';
-import {runWorkflow} from './design-workflow.js?v=37';
+import {preliminaryChoices,preliminaryResult} from './design-preliminary.js?v=54';
+import {fitSpectralDimers} from './design-spectrum-stage.js?v=54';
+import {edgeStart} from './design-edge-start.js?v=54';
+import {tools} from './design-tools.js?v=54';
+import {modes,fitDimers,dimerGapModes} from './design-engine.js?v=54';
+import {referenceFor} from './design-reference.js?v=54';
+import {runWorkflow} from './design-workflow.js?v=54';
 import {classifyDesignModes} from './design-classify.js?v=3';
-import {projectedRows} from './projected.js?v=1';
+import {projectedRows} from './projected.js?v=54';
 
 onmessage=({data})=>{
   try {

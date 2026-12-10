@@ -39,6 +39,19 @@ function synthetic(s){
   return {xEdgesUm:[0,1,2],yEdgesUm:[0,1,2],modes:[mode]};
 }
 const setup={session:{solve:synthetic},method:'eim',v,centre:synthetic(v),index:0};
+test('2D design preserves material laws across trials and checks derivative samples',async()=>{
+  const nh={kind:'cauchy',A:3.47,B:.03,C:0,min:996,max:1004};
+  const calls=[];
+  const options={...setup,v:{...v,materials:{nh}},material:'library',goal:{...goal,budget:2},
+    session:{solve:p=>{calls.push(p);return synthetic(p);}}};
+  const {history}=await fit2D(options);
+  assert.equal(history.length,2);
+  assert.ok(calls.some(p=>p.d2!==v.d2||p.d3!==v.d3));
+  assert.ok(calls.every(p=>Math.abs(p.nh-(3.47+.03/p.lambda**2))<1e-12));
+  const count=calls.length;
+  await assert.rejects(fit2D({...options,goal:{...goal,step:3}}));
+  assert.equal(calls.length,count);
+});
 test('broadband design minimizes the worst sampled error, including both endpoints',async()=>{
   const bandGoal={...goal,target:0,band:9,tolerance:.01};
   const {initial,best,met}=await fit2D({...setup,goal:bandGoal});

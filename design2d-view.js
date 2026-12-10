@@ -1,4 +1,5 @@
-import {plan2D} from './design2d-fit.js?v=49';
+import {describeLibrary} from './materials-2d.js?v=54';
+import {plan2D} from './design2d-fit.js?v=54';
 import {matchGeometry} from './design2d-match.js?v=49';
 import {fieldSvg,dominantComponent,meshSize} from './finite2d-common.js?v=48';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
@@ -147,7 +148,7 @@ export function designReport({$,output,method,material,linked,goal,seed,observer
           ${comparison('Max. error ['+units+']',fmt(initial.score),fmt(best.score))}
           ${comparison('Localization',locationOf(initial),locationOf(best))}
         </tbody></table>
-        <p>${v.n} cells. ${material==='constant'?'Fixed material indices.':'Sellmeier dispersion for the films and spacers.'} ${method==='vector'?`The final mesh has ${meshSize(v).nz} × ${meshSize(v).nx} cells. Check mesh and wavelength spacing before interpreting small changes in D.`:'EIM retains the fundamental vertical order. The vector solution can shift the dispersion and mix polarizations.'}</p>
+        <p>${v.n} cells. <span id="sw-fitMaterials"></span> ${method==='vector'?`The final mesh has ${meshSize(v).nz} × ${meshSize(v).nx} cells. Check mesh and wavelength spacing before interpreting small changes in D.`:'EIM retains the fundamental vertical order. The vector solution can shift the dispersion and mix polarizations.'}</p>
       </section>
       <section>
         <h2>${mode.polarization} field at ${fmt(l)} nm</h2>
@@ -165,6 +166,8 @@ export function designReport({$,output,method,material,linked,goal,seed,observer
         <details><summary>Search history</summary><div class="sw-log"><table><thead><tr><th>Trial</th><th>D at centre</th><th>Max. error</th></tr></thead><tbody id="sw-trials"></tbody></table></div><button id="sw-logCSV">Download search history</button></details>
       </section>
     </div>`;
+  $('fitMaterials').textContent=material==='library'?describeLibrary(v.materials,linked):
+    material==='constant'?'Fixed material indices.':'Sellmeier dispersion for the films and spacers.';
   const limited=Object.entries(goal.bounds).filter(([k,range])=>range.some(x=>Math.abs(best.v[k]*1000-x)<1e-6)).map(([k])=>k);
   $('fitWarnings').textContent=[!checked&&limited.length?'The best design reached a search limit for '+limited.join(', ')+'.':'',...best.warnings].filter(Boolean).join(' ');
   $('designedField').replaceChildren(fieldSvg(v,best.centre,best.index,dominantComponent(mode)));

@@ -1,5 +1,5 @@
-import {atWavelength} from './design-materials.js?v=45';
-import {cellDrawing} from './design-topology-view.js?v=43';
+import {atWavelength} from './design-materials.js?v=54';
+import {cellDrawing} from './design-topology-view.js?v=54';
 import {$,value,fmt} from './design-toolkit.js?v=34';
 import {setParameter} from './parameter-input.js?v=2';
 import {axes} from './diagram.js?v=1';
@@ -41,9 +41,10 @@ export function setupStudy(task,loadExample){
 
 export function syncMaterials(task,original){
   const model=$('studyMaterial').value,dispersive=model==='nitride';
-  $('labNl').readOnly=$('labNh').readOnly=dispersive;
+  if(model!=='library')$('labNl').readOnly=$('labNh').readOnly=dispersive;
   let note=dispersive?'The film and spacer indices follow the Luke and Malitson fits. Values below are evaluated at the operating wavelength.':'The film and spacer indices stay fixed when the wavelength changes.';
-  if(task==='coatSlope')note+=' The exterior index stays fixed and can be set independently.';
+  if(model==='library')note='The assigned indices follow the Materials library. We evaluate them at each wavelength.';
+  if(task==='coatSlope'&&model!=='library')note+=' The exterior index stays fixed and can be set independently.';
   if(dispersive){
     try{
       const p=atWavelength({d1:1,d2:1,d3:1},value('labLambda'),model);
@@ -52,11 +53,11 @@ export function syncMaterials(task,original){
     }catch(e){note=e.message;}
   }
   $('materialNote').textContent=note;
-  const linked=$('labLinked').checked,nl=value('labNl');
+  const linked=$('labLinked').checked;
   // Unchecking the match restores the original exterior, even after an edit
   // to the spacer or after reopening a saved calculation.
-  if(task!=='coatSlope'&&!linked)setParameter($('labNc'),original.nc);
-  const nc=linked?nl:value('labNc');
+  if(task!=='coatSlope'&&!linked&&!original.materials?.nc)setParameter($('labNc'),original.nc);
+  const nl=value('labNl'),nc=linked?nl:value('labNc');
   const issue=studyCladdingIssue(task,{linked,nc,nl});
   const message=issue||(linked&&Number.isFinite(nc)&&nc!==original.nc
     ? `The cladding now follows the spacer index (${fmt(nc)}). Its change from the original cladding is ${fmt(nc-original.nc)}. The starting waveguide is unchanged.`

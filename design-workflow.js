@@ -1,8 +1,8 @@
-import {runTask} from './design-engine.js?v=37';
+import {runTask} from './design-engine.js?v=54';
 import {fieldStack} from './design-physics.js?v=2';
 import {predictEnvelope,measuredEnvelope,refineEnvelope} from './design-envelope.js?v=37';
-import {recoverSpectrum} from './design-joint.js?v=34';
-import {referenceSweep,sensitivities,isolatedEdges} from './design-reference.js?v=1';
+import {recoverSpectrum} from './design-joint.js?v=54';
+import {referenceSweep,sensitivities,isolatedEdges} from './design-reference.js?v=54';
 
 // The mode picker has already solved the reference problem and identified
 // the gap of the selected finite mode. Keep that branch throughout the run.

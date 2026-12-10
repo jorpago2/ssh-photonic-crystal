@@ -1,6 +1,6 @@
 import {$,escapeText,fmt,input,table,value,visible} from './design-toolkit.js?v=34';
-import {designCoating} from './design-coating.js?v=37';
-import {designInterface,designConfinement} from './design-boundary-search.js?v=37';
+import {designCoating} from './design-coating.js?v=54';
+import {designInterface,designConfinement} from './design-boundary-search.js?v=54';
 
 const blue='#0072b2',orange='#b95200',neff='n<sub>eff</sub>';
 const pct=x=>fmt(100*x)+'%',round=x=>Math.round(x*100)/100;
@@ -59,7 +59,7 @@ export function coatingReport(r,o,plot){
       <p>At each wavelength we subtract the index at d<sub>1</sub> − ${fmt(o.delta)} nm from that at d<sub>1</sub> + ${fmt(o.delta)} nm and divide by ${fmt(2*o.delta)} nm. The table gives the root-mean-square value over 17 wavelengths.</p>
       ${paired('Spacer sensitivity','Wavelength λ (nm)','Index sensitivity (nm⁻¹)',best.rows.map((v,i)=>({...v,raw:bare.rows[i].sensitivity})),'lambda','sensitivity','raw')}
       <p>The solid blue curve shows the coated edge. The dashed orange curve shows the bare edge. We require exact matching at the centre and minimize the sampled sensitivity elsewhere. This does not impose a target dispersion.</p>
-      <p class="hint">We sample coating indices, test the allowed matching thicknesses and refine the best index locally. Material indices remain fixed. A missing value means the requested branch could not be followed throughout the spacer test.</p>`}
+      <p class="hint">We sample coating indices, test the allowed matching thicknesses and refine the best index locally. The coating index is constant across the band. A missing value means the requested branch could not be followed throughout the spacer test.</p>`}
     <p class="hint">The curves describe one isolated edge. ${r.selected?'For the finite field we use the closest guided index in the gap among modes with power at the coated end. ':''}All calculations use unrounded dimensions.</p>
   </section>`;
 }

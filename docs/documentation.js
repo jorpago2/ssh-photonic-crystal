@@ -5,9 +5,10 @@ import {applications} from './applications.js?v=51';
 import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
-import {mountDimer} from './dimer-live.js?v=53';
+import {mountDimer} from './dimer-live.js?v=54';
 
 let liveDimer;
+export const currentDimerGuide=n=>liveDimer?.guide(n);
 export const captureDimerProject=n=>liveDimer?.capture(n);
 const groups=[
   ['From layers to modes',['fields','bulk','edge','dimer','cutoff','finite','topology']],

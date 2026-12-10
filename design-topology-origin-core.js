@@ -1,5 +1,5 @@
 import {edges,period,spectrum} from './physics.js?v=9';
-import {amplitudeRatio,dimerRoot} from './design-dimer.js?v=36';
+import {amplitudeRatio,dimerRoot} from './design-dimer.js?v=54';
 import {bandSample} from './design-topology-bulk.js?v=39';
 
 // q = rho + exp(i theta) is the off-diagonal symbol of the reduced

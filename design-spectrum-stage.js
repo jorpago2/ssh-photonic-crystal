@@ -1,15 +1,17 @@
-import {dimerRoot,dimerRoots} from './design-dimer.js?v=36';
+import {sampleIndices,dispersionNote,plotWavelengths} from './design-materials.js?v=54';
+import {dimerRoot,dimerRoots} from './design-dimer.js?v=54';
 import {period,spectrum} from './physics.js?v=9';
 import {fieldStack,periodicStack} from './design-physics.js?v=2';
 import {guidedRange} from './design-boundary-field.js?v=34';
-import {evaluate,finiteModel,grid,searchDimer,spectralPoint,verifyZeros} from './design-spectrum-core.js?v=37';
-import {dimerSketch} from './design-dimer-report.js?v=37';
+import {evaluate,finiteModel,searchDimer,spectralPoint,verifyZeros} from './design-spectrum-core.js?v=54';
+import {dimerSketch} from './design-dimer-report.js?v=54';
 import {fmt,table} from './design-toolkit.js?v=34';
 
 const isIndex=o=>o.task==='indexDesign'||o.task==='groupIndex';
 const indexKey=o=>o.task==='indexDesign'?'neff':'ng';
 
 function commonGap(p,lambda,a,b){
+  p=sampleIndices(p,lambda);
   const f=period(p)/lambda,x=a*f,y=b*f;
   return spectrum(p,f).gaps.find(g=>g.l.parity&&g.h.parity&&g.l.x<Math.min(x,y)&&g.h.x>Math.max(x,y));
 }
@@ -71,8 +73,7 @@ function measure(o,p,order,finite,dense){
     if(o.targets.some(l=>!Number.isFinite(metrics.rows.find(r=>r.lambda===l)?.value)))return null;
   }
   if(isIndex(o)){
-    metrics.rows=grid(.95*o.lambda,1.05*o.lambda,31).map((l,i)=>{
-      const lambda=i===15?o.lambda:l;
+    metrics.rows=plotWavelengths(p,o.lambda,.05,31,.002).map(lambda=>{
       return {lambda,value:spectralPoint(at,lambda,indexKey(o))};
     });
   }
@@ -128,7 +129,7 @@ export function fitSpectralDimers(o){
   validate(o);
   // Omit all inherited dimensions. At fixed wavelength the largest film
   // and gap admit every guided order accessible inside the search box.
-  const {pol,nh,nl}=o.p,p={pol,nh,nl,nc:nl};
+  const {pol,nh,nl,materials}=o.p,p={pol,nh,nl,nc:nl,...(materials?{materials,linked:true}:{})};
   return dimerRoots({...p,d2:o.d2max,d3:o.d3max},o.lambda)
     .map(({order})=>bestFit({...o,p},order,false)).filter(Boolean).sort((a,b)=>a.loss-b.loss);
 }
@@ -194,7 +195,7 @@ export function spectralDimerReport(o,c,plot){
       </div>
     </div>
     ${response(o,c,plot)}
-    <p class="hint">We show the best fit found within the thickness limits for this branch. The material indices stay fixed with wavelength.</p>
+    <p class="hint">We show the best fit found within the thickness limits for this branch. ${dispersionNote(o.p)}</p>
   </section>`;
 }
 
@@ -212,6 +213,6 @@ export function stagedFiniteReport(r,o,plot){
     At ${fmt(o.lambda)} nm, the ${r.selected.level%2?'symmetric':'antisymmetric'} mode has ${index} = ${fmt(r.final.neff)}.</p>
     ${table(['Model','d₂ (nm)','d₃ (nm)',...extra],rows)}
     ${response(o,r.final,plot)}
-    <p class="hint">We follow the selected finite mode within the same gap. The material indices stay fixed with wavelength.</p>
+    <p class="hint">We follow the selected finite mode within the same gap. ${dispersionNote(o.p)}</p>
   </section>`;
 }

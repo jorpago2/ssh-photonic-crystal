@@ -2,8 +2,8 @@ import {resolvedMode} from './design-boundary-field.js?v=34';
 import {period,layer,mul,cell,bisect} from './physics.js?v=9';
 import {envelopeLevels,measuredEnvelope,envelopeRms,predictEnvelope} from './design-envelope.js?v=37';
 import {solveStack,fieldStack} from './design-physics.js?v=2';
-import {designBranch} from './design-engine.js?v=37';
-import {recoverSpectrum} from './design-joint.js?v=34';
+import {designBranch} from './design-engine.js?v=54';
+import {recoverSpectrum} from './design-joint.js?v=54';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const length=stack=>stack.reduce((sum,a)=>sum+a.thickness,0);

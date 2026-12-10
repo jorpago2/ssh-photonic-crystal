@@ -1,5 +1,6 @@
+import {sampleIndices} from './design-materials.js?v=54';
 import {period,spectrum,edges,match,tau} from './physics.js?v=9';
-import {coatedRoot} from './design-coating.js?v=37';
+import {coatedRoot} from './design-coating.js?v=54';
 import {$,input,value,visible,table,fmt} from './design-toolkit.js?v=34';
 
 const axes={
@@ -17,9 +18,13 @@ const nominal=(o,k)=>k==='lambda'?o.lambda:k==='cap'?0:o.p[k];
 function point(o,x){
   const k=o.axis,p={...o.p},lambda=k==='lambda'?x:o.lambda;
   if(k in p)p[k]=x;
+  if(p.materials?.[k]){
+    p.materials={...p.materials};
+    delete p.materials[k];
+  }
   if(k==='nc')p.linked=false;
   if(k==='nl'&&p.linked)p.nc=p.nl;
-  return {p,lambda};
+  return {p:k==='lambda'?sampleIndices(p,lambda):p,lambda};
 }
 
 // Use the two adjacent bands to identify a specific internal gap, including
@@ -189,7 +194,7 @@ function report(result,o,plot){
   const note=cap
     ? 'We add a film with the high index between the cladding and the first half-spacer. The periodic crystal and its Zak phases stay fixed. We follow the matching phase branch of the bare termination. A thick film may support other modes that are outside this test.'
     : o.axis==='nc'?'Only the cladding changes. The bulk bands, their inversion symmetry and their Zak phases stay fixed.'
-    : o.axis==='lambda'?'The geometry and material indices stay fixed as the wavelength changes.'
+    : o.axis==='lambda'?'We hold the geometry fixed and evaluate the layer indices at each wavelength.'
     : 'We change every period in the same way, preserving inversion symmetry. The bulk gap can still close.'+
       (o.axis==='nl'&&o.p.linked?' Here the cladding follows the spacer index.':' The cladding index stays fixed.');
   return `<section class="target-result"><h2>${robust?'Does the edge mode survive in gap ':'Where does gap '}${o.gap}${robust?'?':' support a guided edge mode?'}</h2>
@@ -278,7 +283,7 @@ function tool(robust){
       const note=axis==='cap'?'We add a film of index '+fmt(g.p.nh)+' between the cladding and the first half-spacer. Zero thickness recovers the bare edge.':
         axis==='nc'?'We vary the cladding independently of the spacer, even when their reference indices match.':
         axis==='nl'&&g.p.linked?'The cladding index follows the spacer index.':
-        axis==='lambda'?'We hold the material indices fixed across the sweep.':'';
+        axis==='lambda'?'We use the assigned material laws across the sweep. Unassigned indices stay fixed.':'';
       $('edgeSweepHelp').textContent='Reference value '+fmt(nominal(g,axis))+(axes[axis][1]?' nm':'')+'. '+note;
     },
     read(){

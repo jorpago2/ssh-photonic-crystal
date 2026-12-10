@@ -1,37 +1,39 @@
-import {mountDispersion2D} from './dispersion2d-view.js?v=53';
-import {plotRows,rowsCSV,sharedCell} from './design-project.js?v=53';
-import {topology,bulkOnly} from './design-topology.js?v=43';
-import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=43';
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=46';
-import {preliminaryReport} from './design-preliminary.js?v=46';
+import {mountDispersion2D} from './dispersion2d-view.js?v=54';
+import {plotRows,rowsCSV,sharedCell} from './design-project.js?v=54';
+import {topology,bulkOnly} from './design-topology.js?v=54';
+import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=54';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=54';
+import {preliminaryReport} from './design-preliminary.js?v=54';
 import {period,spectrum} from './physics.js?v=9';
-import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
-import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
-import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=53';
-import {mountSteps} from './design-steps.js?v=46';
-import {edgeOptions} from './design-edge-start.js?v=35';
-import {intentPreview} from './design-intent.js?v=35';
-import {sameGap} from './design-reference.js?v=1';
-import {modelReport,suggestedMode,sensitivityReport} from './design-model-report.js?v=1';
-import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=36';
+import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=54';
+import {spectralDimerReport} from './design-spectrum-stage.js?v=54';
+import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=54';
+import {mountSteps} from './design-steps.js?v=54';
+import {edgeOptions} from './design-edge-start.js?v=54';
+import {intentPreview} from './design-intent.js?v=54';
+import {sameGap} from './design-reference.js?v=54';
+import {modelReport,suggestedMode,sensitivityReport} from './design-model-report.js?v=54';
+import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=54';
 import {envelopeResults} from './design-envelope-report.js?v=37';
 import {completedDesign,compatible as canUse,spacerInputs,matchMode,dispersionSeed2D} from './design-chain.js?v=49';
 import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
-import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
+import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=54';
 import {goalGraphic} from './design-icons.js?v=45';
-import {startingMethod,startLabels,matchesMethod} from './design-start.js?v=46';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=49';
-import {bandSvg} from './design-bands.js?v=36';
+import {startingMethod,startLabels,matchesMethod} from './design-start.js?v=54';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=54';
+import {bandSvg} from './design-bands.js?v=54';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=46';
+import {tools} from './design-tools.js?v=54';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
-import {studies} from './design-studies.js?v=46';
-import {example,atWavelength} from './design-materials.js?v=45';
-import {setupStudy,syncMaterials,studyPreview,studyTransfer,studyCladdingIssue} from './design-study-view.js?v=46';
+import {studies} from './design-studies.js?v=54';
+import {rangeOf} from './material-laws.js?v=54';
+import {guidanceLimit} from './design-cutoff-target.js?v=54';
+import {example,atWavelength,sampleIndices,hasDispersion} from './design-materials.js?v=54';
+import {setupStudy,syncMaterials,studyPreview,studyTransfer,studyCladdingIssue} from './design-study-view.js?v=54';
 import {reading} from './design-reading.js?v=45';
 const standalone={...topology,...studies};
 Object.assign(goals,tools);
@@ -525,7 +527,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=46',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=54',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -725,8 +727,28 @@ function findModes() {
 }
 
 function syncCladding() {
-  $('labNc').disabled=$('labLinked').checked;
-  if ($('labLinked').checked) setParameter($('labNc'),number('labNl'));
+  const linked=$('labLinked').checked,models=state.base.materials;
+  const info=$('libraryInfo');
+  state.materialError='';
+  info.hidden=!models||!Object.values(models).some(Boolean);
+  if(!info.hidden){
+    const labels=[];
+    for(const [key,label] of [['Nh','Films'],['Nl','Spacers'],['Nc','Cladding']]){
+      const model=models[key.toLowerCase()],follows=key==='Nc'&&linked;
+      if(model||follows)labels.push(label+' — '+(follows?'same as spacers':model.name));
+      $('lab'+key).readOnly=!!model||!!(key==='Nc'&&studies[state.task]&&state.task!=='coatSlope');
+    }
+    try{
+      const {p,lambda}=readGuide(state.base),q=sampleIndices(p,lambda);
+      for(const key of ['Nh','Nl','Nc'])if(models[key.toLowerCase()])setParameter($('lab'+key),q[key.toLowerCase()]);
+      const [lo,hi]=rangeOf(models,linked);
+      if(Number.isFinite(hi))labels.push('Keep all samples, including those for derivatives, between '+lo+' and '+hi+' nm');
+    }catch(e){state.materialError=e.message;}
+    if(state.task==='cutoffDesign'&&hasDispersion(readGuide(state.base).p))labels.push('Only the penetration threshold can be designed with dispersive indices');
+    info.textContent=labels.join('. ')+'. Edit assignments in Materials. '+state.materialError;
+  }
+  $('labNc').disabled=linked;
+  if(linked)setParameter($('labNc'),number('labNl'));
 }
 function designGuide(){
   return {...readGuide(state.base),stack:state.stack,spectral:state.source.spectral,feature:state.source.feature,uniform:!state.custom};
@@ -743,8 +765,10 @@ function toolDefaults(tool){
 }
 function stage(){return state.steps?.[state.step-1];}
 function previewStructure(defaults=false) {
-  if(studies[state.task])syncMaterials(state.task,state.source.p);
-  syncCladding();
+  const study=studies[state.task],library=study&&$('studyMaterial').value==='library';
+  if(library)syncCladding();
+  if(study)syncMaterials(state.task,state.source.p);
+  if(!library)syncCladding();
   if(state.task==='cutoffDesign')describeStart();
   const guide=readGuide(state.base);
   const tool=tools[state.task];
@@ -820,7 +844,7 @@ function previewStructure(defaults=false) {
 const savedSpectra=[];
 function opticalInputs(){
   const nl=number('labNl');
-  return {lambda:number('labLambda'),p:{pol:$('labPol').value,nh:number('labNh'),nl,nc:nl,linked:true}};
+  return {lambda:number('labLambda'),p:{...(state.base.materials?{materials:state.base.materials}:{}),pol:$('labPol').value,nh:number('labNh'),nl,nc:nl,linked:true}};
 }
 function fitOptions(){
   const guide=opticalInputs();
@@ -973,19 +997,22 @@ function updateSpectra(){
   };
   $('savedSpectrum').onchange();
 }
+function savedDimerGuide(r){
+  const c=r.candidates[r.choice];
+  const p={...r.o.p,d1:r.d1??state.original.p.d1,d2:c.d2,d3:c.d3};
+  return {p,n:state.original.n,lambda:r.o.lambda,uniform:true,order:c.order};
+}
 function resumeSpectrum(){
   const r=savedSpectra[number('savedSpectrum')];
-  chooseGoal(r.o.task,state.original,true);
+  chooseGoal(r.o.task,savedDimerGuide(r),true);
   restoreInputs(r.inputs);
-  syncCladding();
   state.fit={...r};
   setResonance(r.choice,r.d1);
   goTo(r.d1==null?3:4);
 }
 function transferSpectrum(){
   const r=savedSpectra[number('savedSpectrum')],c=r.candidates[r.choice];
-  const p={...state.original.p,...r.o.p,d1:r.d1,d2:c.d2,d3:c.d3};
-  const source={p,n:state.original.n,lambda:r.o.lambda,uniform:true,order:c.order,spectral:reusableDispersion(r.o,c)};
+  const source={...savedDimerGuide(r),spectral:reusableDispersion(r.o,c)};
   chooseGoal($('reuseTool').value,source);
   $('sourceBanner').hidden=false;
   $('sourceBanner').textContent=`Starting from the saved semi-infinite design in gap ${c.order}. Any finite cell count is a new design choice.`;
@@ -1058,8 +1085,11 @@ function resumePrediction(){
 function predictionRows(){
   const {o,result,choice}=state.prepared;
   const meta={task:o.task,polarization:o.p.pol,reference_nm:o.lambda,gap_order:choice?.order??result.data.order??o.order,
-    film_index:o.p.nh,spacer_index:o.p.nl,film_nm:o.p.d2,gap_nm:o.p.d3};
-  return result.rows.map(row=>({...meta,...row}));
+    film_nm:o.p.d2,gap_nm:o.p.d3};
+  return result.rows.map(row=>{
+    const p=row.lambda_nm?sampleIndices(o.p,row.lambda_nm):o.p;
+    return {...meta,film_index:p.nh,spacer_index:p.nl,...row};
+  });
 }
 function exportPrediction(){
   downloadRows(state.task+'-semi-infinite.csv',predictionRows());
@@ -1282,6 +1312,10 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original,first=
     $('sourceBanner').hidden=false;
     $('sourceBanner').textContent='The 1550 nm example is loaded. Editable values are displayed compactly. Calculations retain the full input precision.';
   });
+  if(studies[task]&&Object.values(source.p.materials||{}).some(Boolean)){
+    $('studyMaterial').replaceChildren(new Option('Assigned materials','library'));
+    $('studyMaterial').disabled=true;
+  }
   state.familyMode=state.staged&&task==='family'?state.steps.at(-2):null;
   state.firstStep=state.steps.findIndex(s=>s.kind==='preliminary')+1;
   $('dispersionModel').value=state.matched||state.staged?'matched':'finite';
@@ -1362,7 +1396,7 @@ function setStrategy(goal){
   if(state.source.feature&&!tools[state.task]&&state.task!=='interface'){
     strategy[0]='We first match the fields of the two periodic regions at the junction and look for a mode that decays on both sides.';
     if(state.task==='cutoff')strategy[2]='We compare the finite index with the cladding light line. The edge fraction measures the field at the outer ends, so it can be small for a guided interface mode.';
-    if(state.task==='dispersion')strategy[2]='We calculate the group index and dispersion of that finite branch with fixed material indices.';
+    if(state.task==='dispersion')strategy[2]='We calculate the group index and dispersion of that finite branch using the indices at each wavelength.';
     if(state.task==='disorder')strategy[2]='We perturb each layer independently and follow the finite mode by field overlap.';
   }
   $('methodText').innerHTML=strategy.map(step=>'<li>'+step+'</li>').join('');
@@ -1542,6 +1576,9 @@ function navigate(step){
 function nextStep() {
   if (worker) return;
   status('');
+  if(state.materialError)return status(state.materialError,true);
+  if(state.task==='cutoffDesign'&&$('specLimit').value!=='localization'&&hasDispersion(readGuide(state.base).p))
+    return status(guidanceLimit,true);
   const current=stage();
   if(state.matched){
     for(const el of current.panel.querySelectorAll('input,select,textarea')){
@@ -1694,6 +1731,7 @@ export function mountDesign(source,initialTool,keepOpen=false) {
         <button type="button" id="changeGoal" class="link">All objectives</button>
       </div>
       <p class="hint" id="sourceBanner" hidden></p>
+      <p class="hint" id="libraryInfo" hidden></p>
       <p id="startNote"><strong data-start></strong> <span id="startDetail"></span></p>
       <ol id="designProgress" aria-label="Design progress"></ol>
       <button type="button" id="refineResult" hidden>Return to the finite mode for refinement</button>
@@ -1853,6 +1891,30 @@ function projectSource(kind){
     return kind==='mode'?{...g,stack:state.options.stack}:null;
   if(g.stack&&task==='minimum')return {...g,stack:null};
   return g;
+}
+
+export function currentDesignGuide(){
+  if(disposeSweep)return disposeSweep.currentGuide();
+  if(!state)return null;
+  if(!state.step){
+    const source=designs[state.sourceId-1]||state.original;
+    return sharedCell(source)||sharedCell({p:source.p,n:source.n,lambda:source.lambda});
+  }
+  if(stage()?.kind==='spectrum'&&state.fit)return sharedCell(savedDimerGuide(state.fit));
+  return sharedCell(projectSource(stage()?.kind))||sharedCell(readGuide(state.base))||sharedCell(state.source);
+}
+
+export function applyDesignMaterials(guide){
+  if(disposeSweep){
+    state.original=guide;
+    state.sourceKey=JSON.stringify(guide);
+    state.sourceId=0;
+    disposeSweep.applyMaterials(guide);
+    return;
+  }
+  const task=state?.step&&state.task,first=state?.matched||state?.staged;
+  mountDesign(guide,null);
+  if(task)chooseGoal(task,guide,first,false);
 }
 
 export function captureDesignProject(){

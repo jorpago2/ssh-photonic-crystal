@@ -1,4 +1,4 @@
-import {sameGap} from './design-reference.js?v=1';
+import {sameGap} from './design-reference.js?v=54';
 import {formatResult as fmt} from './parameter-input.js?v=2';
 
 const index='n<sub>eff</sub>';

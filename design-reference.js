@@ -1,8 +1,10 @@
+import {sampleIndices} from './design-materials.js?v=54';
 import {edges,period,spectrum} from './physics.js?v=9';
 import {repeatingCell} from './design-classify.js?v=3';
 import {interfaceEstimates} from './design-interface.js?v=1';
 
 export function isolatedEdges(p,lambda){
+ p=sampleIndices(p,lambda);
  const f=period(p)/lambda;
  return edges(p,f).map(e=>({neff:e.x/f,factor:e.factor,order:e.order,
    low:e.gap.l.x/f,high:e.gap.h.x/f}));
@@ -54,6 +56,8 @@ export function referenceSweep(p,lambda,order,wavelengths){
 
 // Systematic changes preserve periodicity. Independent layer errors do not.
 export function sensitivities(p,lambda,order,kind){
+ // Perturb the actual index here, holding the exterior fixed.
+ p={...sampleIndices(p,lambda),materials:undefined};
  const keys=kind==='index'?['nh','nl']:['d1','d2','d3'];
  const h=1e-4;
  return keys.map(key=>{

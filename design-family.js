@@ -1,11 +1,12 @@
+import {dispersionNote} from './design-materials.js?v=54';
 import {balance} from './design-balanced-fit.js?v=34';
 import {input,value,visible,$,fmt,table} from './design-toolkit.js?v=34';
-import {runProfile,centers,targetAt,length} from './design-profile-physics.js?v=37';
-import {dimerRoot} from './design-dimer.js?v=36';
+import {runProfile,centers,targetAt,length} from './design-profile-physics.js?v=54';
+import {dimerRoot} from './design-dimer.js?v=54';
 import {measuredEnvelope,envelopeRms,envelopeLevels} from './design-envelope.js?v=37';
-import {designBranch,designDispersion,withDimer,modes} from './design-engine.js?v=37';
+import {designBranch,designDispersion,withDimer,modes} from './design-engine.js?v=54';
 import {fieldStack} from './design-physics.js?v=2';
-import {edgeAt,curvature,edgeStencil,grid,clamp} from './design-pair.js?v=34';
+import {edgeAt,curvature,edgeStencil,grid,clamp} from './design-pair.js?v=54';
 
 const colors=['#0072b2','#b95200','#8050a0','#167a7b','#4a5560'];
 const shapes={edge:'Edge',inside:'Interior',gaussian:'Gaussian',super:'Super-Gaussian'};
@@ -177,7 +178,7 @@ function report(r,o,plot){
   ${table(['Comparison','Max |Δn|','Max |ΔD|'],[...variants.map(v=>[v.name+' vs target',fmt(v.dn),fmt(v.dD)]),...r.pairs.map(v=>[v.a+' vs '+v.b,fmt(v.dn),fmt(v.dD)])])}
   ${o.band?'<div class="legend">'+variants.map((v,i)=>'<span style="border-bottom:3px solid '+colors[i]+'">'+v.name+'</span>').join('')+'<span>Grey dashed reference</span></div><div class="plot-grid">'+spectral('neff','Effective index')+spectral('D','D [fs/(nm cm)]')+'</div>':''}
   <details class="mode-criteria"><summary>Before balancing spectrum and envelope</summary>${table(['Profile','Max |Δn|','Max |ΔD|','Amplitude RMS error'],variants.map(v=>[v.name,fmt(v.before.dn),fmt(v.before.dD),fmt(v.before.amplitude)]))}
-  <p>We try to reduce the root sum of squares of the three errors divided by their tolerances, separately for each guide. Pairwise agreement is checked afterwards. The search is local and material indices are fixed.</p></details>
+  <p>We try to reduce the root sum of squares of the three errors divided by their tolerances, separately for each guide. Pairwise agreement is checked afterwards. The search is local. ${dispersionNote(o.p)}</p></details>
   ${o.band&&o.referenceType==='specified'?'<p>Constant targets are tolerance levels at the sampled wavelengths. A perfectly constant effective index would imply zero dispersion.</p>':''}
   <p>Each resolved guide is saved separately. Choose a profile above to inspect its field and continue with its exact layer sequence.</p></section>`;
 }

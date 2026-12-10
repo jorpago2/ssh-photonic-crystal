@@ -1,14 +1,14 @@
 import {input,value,visible,$,fmt,table,escapeText} from './design-toolkit.js?v=34';
-import {designSpectrum} from './design-spectrum-core.js?v=37';
-import {runSpectralFinite,stagedFiniteReport} from './design-spectrum-stage.js?v=37';
-import {designCutoff} from './design-cutoff-target.js?v=37';
+import {designSpectrum} from './design-spectrum-core.js?v=54';
+import {runSpectralFinite,stagedFiniteReport} from './design-spectrum-stage.js?v=54';
+import {designCutoff} from './design-cutoff-target.js?v=54';
 
 const units='fs/(nm cm)',blue='#0072b2',orange='#b95200';
 const wavelength='Wavelength λ (nm)';
 const mode='Choose the finite mode to retain. We follow its mode order and compare field profiles at equal fractions of the stack width.';
 const first='If the selected mode has a matched isolated-edge reference, we first vary the dimer in that gap. Otherwise we search the finite waveguide directly.';
 const second='We solve the selected finite branch with both boundaries and refine the film thickness and intracell gap. All spacers stay fixed.';
-const note='<p class="hint">The material indices remain fixed. The search compares sampled geometries within your limits.</p>';
+const note='<p class="hint">The search compares sampled geometries within your limits.</p>';
 const common={scope:'identical',mode,run:o=>o.dimer?runSpectralFinite(o):designSpectrum(o),next:'dispersion'};
 const dimensions='<h3 class="wide" id="specDimensions">Dimer dimensions</h3>'+
   input('specFilmLo','Minimum film d<sub>2</sub> (nm)',10,600,30)+
@@ -52,7 +52,7 @@ function indexTool(group){
     step:group?'Group index target':'Effective index target',
     hint:group?'The group delay per unit length is the group index divided by the speed of light in vacuum.':'For a guided mode, choose an index between the cladding and film indices.',
     method:[first,second,group?
-      'We calculate the group index from the wavelength derivative of the effective index. The material indices stay fixed.':
+      'We calculate the group index from the wavelength derivative of the effective index.':
       'We compare the achieved effective index with the target and calculate the propagation constant at the operating wavelength.'],
     fields:input('specAim','Target '+name,0,null,group?3.4:2.55)+dimensions,
     defaults:g=>({...defaults(g),specAim:group?g.p.nh-.05*(g.p.nh-g.p.nc):(g.p.nh+g.p.nc)/2}),

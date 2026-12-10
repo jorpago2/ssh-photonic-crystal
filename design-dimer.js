@@ -1,3 +1,4 @@
+import {sampleIndices} from './design-materials.js?v=54';
 import {bisect,tau,weight} from './physics.js?v=9';
 
 // Matched exterior (nc = nl), identical films. All lengths are in nm.
@@ -12,7 +13,7 @@ export function amplitudeRatio(root,d1){
 }
 
 export function dimerRoot(p,lambda,order){
-  const {nh,nl,d2,d3}=p;
+  const {nh,nl,d2,d3}=sampleIndices(p,lambda);
   if(!(nh>nl&&nl>0&&lambda>0&&d2>0&&d3>0) ||
      !Number.isSafeInteger(order)||order<1||order%2===0)return null;
   const k=tau/lambda, max=k*d2*Math.sqrt((nh-nl)*(nh+nl));

@@ -1,7 +1,7 @@
 import {bisect,layer,mul,period,spectrum,tau,weight} from './physics.js?v=9';
-import {dimerRoot} from './design-dimer.js?v=36';
+import {dimerRoot} from './design-dimer.js?v=54';
 import {periodicStack} from './design-physics.js?v=2';
-import {classifyTail,logTail,centers} from './design-profile-physics.js?v=37';
+import {classifyTail,logTail,centers} from './design-profile-physics.js?v=54';
 import {input,value,fmt,table} from './design-toolkit.js?v=34';
 
 const blue='#0072b2',orange='#b95200';

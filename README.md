@@ -4,6 +4,16 @@
 
 We follow the geometry and polarization convention of [H. da Silva et al., Exceptional Light Propagation via Generalized Bulk-Edge Correspondence](https://doi.org/10.1002/nap2.70168). The browser solves the layered wave equation locally. No installation or external simulation service is needed.
 
+## Material library
+
+Open **Materials** in the header. Choose a film, spacer and cladding, set the operating wavelength and select **Apply to waveguide**. You can also match the cladding to the spacer. A manual index stays constant. Assigned materials are evaluated at each wavelength in the planar models, 2D solvers and compatible design tools. The inverse light-line cutoff search requires constant indices. Use a direct wavelength sweep for dispersive materials.
+
+The library includes air, [fused silica](https://refractiveindex.info/?shelf=main&book=SiO2&page=Malitson) and [silicon nitride](https://refractiveindex.info/?shelf=main&book=Si3N4&page=Luke). **Add material** accepts a real constant index, a Cauchy law (n = A + B/λ² + C/λ⁴), a Sellmeier law (n² = 1 + Σ Bᵢλ²/(λ² − Cᵢ)) or measured data. Both formulas use λ in µm. Sellmeier Cᵢ is the squared resonance wavelength in µm².
+
+For measurements, paste or upload two CSV columns (wavelength and real index), choose nm or µm and stay within the measured range. The plot shows n, group index and material dispersion in fs/(nm cm). These derivatives exclude waveguide dispersion. Noise can dominate the second derivative of an interpolated table. Two points give a straight line and three give a quadratic. A zero curvature from two points carries no information about physical dispersion.
+
+Custom materials are stored in this browser. Projects and shared model links include copies of assigned coefficients or measurements. Check the data before sharing a link, especially for proprietary measurements. Large tables can produce very long links.
+
 ## Projects and exports
 
 Open **Projects** in the header to save a named copy of the active calculation. **Saved projects** lets you inspect archived figures and tables, reopen the model, or delete a copy. Projects live in IndexedDB for this browser, device and site. Clearing site data removes them. No project data is uploaded or synced.

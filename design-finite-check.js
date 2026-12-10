@@ -1,6 +1,6 @@
 import {tau,weight} from './physics.js?v=9';
-import {atWavelength} from './design-materials.js?v=45';
-import {curvature,offsets,step} from './design-participation.js?v=46';
+import {atWavelength} from './design-materials.js?v=54';
+import {curvature,offsets,step} from './design-participation.js?v=54';
 import {fmt,table} from './design-toolkit.js?v=34';
 
 const seed=68421,dh=.02;

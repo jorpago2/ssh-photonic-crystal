@@ -1,7 +1,7 @@
 import {$,value,fmt,escapeText as esc} from './design-toolkit.js?v=34';
 import {readParameterList} from './parameter-input.js?v=2';
-import {targetAt,logTail,centers} from './design-profile-physics.js?v=34';
-import {beam,parseProfile} from './design-profile-overlap.js?v=34';
+import {targetAt,logTail,centers} from './design-profile-physics.js?v=54';
+import {beam,parseProfile} from './design-profile-overlap.js?v=54';
 
 // Only the requested functions and identities are drawn here. No mode is
 // assumed, and changing a target never launches a waveguide calculation.

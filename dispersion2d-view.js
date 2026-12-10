@@ -1,16 +1,22 @@
-import {fit2D} from './design2d-fit.js?v=49';
-import {designControls,designReport} from './design2d-view.js?v=53';
-import {rowsCSV,sharedCell} from './design-project.js?v=53';
+import {builtins} from './material-laws.js?v=54';
+import {hasLibrary,describeLibrary,lockedIndex} from './materials-2d.js?v=54';
+import {fit2D} from './design2d-fit.js?v=54';
+import {designControls,designReport} from './design2d-view.js?v=54';
+import {rowsCSV,sharedCell} from './design-project.js?v=54';
 import {period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=9';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {structureSvg,fieldSvg,fieldFromPng,meshSize,vectorConfig,dominantComponent} from './finite2d-common.js?v=53';
 import {classifyLocalization} from './finite2d-classify.js?v=47';
-import {makeSession,atLambda,sweep} from './dispersion2d-run.js?v=49';
+import {makeSession,atLambda,sweep} from './dispersion2d-run.js?v=54';
 import {minOverlap,minMargin,maxResidual} from './dispersion2d-physics.js?v=48';
 
 const names={eim:'Effective index method (EIM)',vector:'Full-vector calculation'};
 const lengths=['lambda','height','padding','d1','d2','d3','dx','dz'];
 const parameters=[...lengths,'n','nh','nl','nc','target','count'];
+const nitridePair={
+  nh:builtins.find(m=>m.id==='nitride'),
+  nl:builtins.find(m=>m.id==='silica')
+};
 function initial({p,n,lambda,mode}){
   let target=mode?.neff;
   if(!Number.isFinite(target)&&Number.isFinite(lambda)&&lambda>0&&p.nh>p.nl&&Number.isInteger(n)&&n>=1&&n<=40&&[p.d1,p.d2,p.d3].every(x=>x>0)){
@@ -19,7 +25,7 @@ function initial({p,n,lambda,mode}){
     target=edge?.x/f;
   }
   return {n,lambda:lambda/1000,d1:p.d1/1000,d2:p.d2/1000,d3:p.d3/1000,
-    nh:p.nh,nl:p.nl,nc:p.nc,height:.8,padding:1,dx:.02,dz:.02,count:4,
+    materials:p.materials,nh:p.nh,nl:p.nl,nc:p.nc,height:.8,padding:1,dx:.02,dz:.02,count:4,
     target:Number.isFinite(target)?target:(p.nh+p.nl)/2,family:'both'};
 }
 const number=(key,label,min,max,step='any')=>`<label><span>${label}</span>
@@ -117,7 +123,15 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
   const importedField=transfer?.component,importedIndex=transfer?.index;
   let imported=!!transfer?.result;
   let centre=transfer?.result,index=transfer?.index??0,step=0,session=null,revision=0,component;
-  let v=start,material=transfer?.material??'constant',linked=transfer?.linked??(transfer?start.nl===start.nc:!!guide.p.linked);
+  let library=saved?.library??start.materials??guide.p.materials;
+  let v=start,material=transfer?.material??(hasLibrary(library)?'library':'constant'),
+    linked=transfer?.linked??(transfer?start.nl===start.nc:!!guide.p.linked);
+  const assigned=()=>material==='library'?library:material==='nitride'?nitridePair:undefined;
+  function materialOptions(){
+    $('material').querySelector('[value="library"]')?.remove();
+    if(hasLibrary(library))$('material').add(new Option('Assigned library materials','library'),0);
+    $('material').value=material;
+  }
   const maps=new Map();
   let report=null,files={};
   const observer=new ResizeObserver(entries=>{
@@ -166,16 +180,20 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
   const scale=k=>lengths.includes(k)?1000:1;
   for(const k of parameters)setParameter($(k),start[k]*scale(k));
   $('method').value=method;
-  $('material').value=material;
+  materialOptions();
   $('family').value=from1D?'quasi-'+guide.p.pol:start.family||'both';
   $('linked').checked=linked;
   $('span').value=40;
   $('points').value=method==='vector'?9:41;
   let manualIndices=['nh','nl','nc'].map(num);
-  function settings(){
+  function rawInputs(){
     const raw=Object.fromEntries(parameters.map(k=>[k,num(k)/scale(k)]));
     raw.family=$('family').value;
-    return atLambda(raw,num('lambda'),material,linked);
+    if(material==='library')raw.materials=library;
+    return raw;
+  }
+  function settings(){
+    return atLambda(rawInputs(),num('lambda'),material,linked);
   }
   function preview(){
     const eim=method==='eim',sell=material==='nitride';
@@ -184,17 +202,21 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
       $(k).closest('label').hidden=eim;
       $(k).disabled=eim;
     }
-    $('nh').disabled=$('nl').disabled=sell;
-    $('nc').disabled=linked;
+    const managed=[];
+    for(const k of ['nh','nl','nc']){
+      $(k).disabled=lockedIndex(k,assigned(),linked);
+      if($(k).disabled)managed.push(k);
+    }
     $('methodHint').textContent=eim?'We solve the fundamental vertical slab mode and use its effective index in the lateral waveguide. This gives a fast estimate for each polarization.':'We solve the vector modes of the entire cross-section on the same mesh at every wavelength. This includes polarization mixing and higher vertical orders.';
-    $('materialHint').textContent=sell?'The values shown are for the centre wavelength. We update the material indices at each wavelength from 310 to 3700 nm.'+(linked?'':' The independent cladding index stays constant.'):'With fixed material indices, D measures waveguide dispersion alone.';
+    $('materialHint').textContent=material==='library'?
+      describeLibrary(library,linked)+' We show the centre indices here and evaluate each material at every sampled wavelength.':
+      sell?'The values shown are for the centre wavelength. We update the material indices at each wavelength from 310 to 3700 nm.'+(linked?'':' The independent cladding index stays constant.'):'With fixed material indices, D measures waveguide dispersion alone.';
     $('structure').replaceChildren();
     $('mesh').textContent='';
     status();
     try{
       const s=settings();
-      if(sell)for(const k of ['nh','nl'])setParameter($(k),s[k]);
-      if(linked)setParameter($('nc'),s.nc);
+      for(const k of managed)setParameter($(k),s[k]);
       if(s.target<=s.nc||s.target>=s.nh)status('For a guided mode, choose a target index between '+fmt(s.nc)+' and '+fmt(s.nh)+'.',true);
       $('structure').replaceChildren(structureSvg(s));
       host.querySelector('.sw-legend span:nth-child(2)').hidden=s.nl===s.nc;
@@ -206,7 +228,10 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
         $('mesh').textContent=`${m.nz} × ${m.nx} cells. The outer boundary is closed. Allow enough cladding for the field to decay before it reaches the boundary.`;
         vectorConfig(s);
       }
-    }catch(error){status(error.message,true);}
+    }catch(error){
+      if(!$('structure').firstChild)for(const k of managed)setParameter($(k),NaN);
+      status(error.message,true);
+    }
   }
   $('setup').oninput=e=>{
     centre=null;
@@ -219,7 +244,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
     }
     if(k==='material'){
       material=$('material').value;
-      if(material==='constant')for(const [i,key] of ['nh','nl'].entries())setParameter($(key),manualIndices[i]);
+      for(const [i,key] of ['nh','nl','nc'].entries())setParameter($(key),manualIndices[i]);
     }
     if(k==='linked'){
       linked=$('linked').checked;
@@ -233,7 +258,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
     const first=$('model').value==='matched';
     $('model').value='2d';
     try{
-      const s=settings(),p={...guide.p,linked,nh:s.nh,nl:s.nl,nc:s.nc,d1:num('d1'),d2:num('d2'),d3:num('d3')};
+      const s=settings(),p={...guide.p,materials:assigned(),linked,nh:s.nh,nl:s.nl,nc:s.nc,d1:num('d1'),d2:num('d2'),d3:num('d3')};
       p.f=period(p)/num('lambda');
       on1D({p,n:s.n,lambda:num('lambda'),uniform:true},first);
     }catch(error){status(error.message,true);}
@@ -247,7 +272,7 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
   $('points').oninput=()=>{$('points').dataset.edited='true';range();};
   $('span').oninput=range;
   const conditions=()=>names[method]+', '+v.n+' cells, '+fmt(1000*v.height)+' nm high. '+
-    (material==='constant'?'Fixed material indices.':'Sellmeier dispersion for the films and spacers.'+(linked?' The cladding follows the spacer.':' Fixed cladding index.'))+
+    (material==='library'?describeLibrary(library,linked):material==='constant'?'Fixed material indices.':'Sellmeier dispersion for the films and spacers.'+(linked?' The cladding follows the spacer.':' Fixed cladding index.'))+
     (method==='vector'?` Mesh of ${meshSize(v).nz} × ${meshSize(v).nx} cells.`:' Fundamental vertical order.');
   function showModes(){
     $('reference').textContent='Modes at '+fmt(1000*v.lambda)+' nm';
@@ -448,13 +473,51 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
     }
   }
   const dispose=()=>{stop();observer.disconnect();maps.clear();host.replaceChildren();};
-  dispose.capture=()=>{
-    if(session)throw Error('Wait for the 2D calculation to finish or cancel it before saving.');
-    const start=step?v:settings(),best=report?.output.best;
-    const cell=best?.v??start,mode=best?best.centre.modes[best.index]:centre?.modes[index];
+  dispose.currentGuide=()=>{
+    const best=report?.output.best;
+    let cell=best?.v??v;
+    if(!step){
+      try{cell=settings();}
+      catch(error){
+        // The user can open Materials to replace an out-of-range model.
+        // Keep the requested wavelength and use manual indices only as a
+        // starting point for the assignment dialog. Saving still calls settings().
+        if(!assigned())throw error;
+        cell=rawInputs();
+        for(const [i,k] of ['nh','nl','nc'].entries())if(!Number.isFinite(cell[k]))cell[k]=manualIndices[i];
+        if(linked)cell.nc=cell.nl;
+      }
+    }
+    const mode=best?best.centre.modes[best.index]:centre?.modes[index];
     const family=mode?.polarization||cell.family;
     const pol=family==='quasi-TE'?'TE':family==='quasi-TM'?'TM':guide.p.pol;
-    const p={nh:cell.nh,nl:cell.nl,nc:cell.nc,linked,pol,d1:1000*cell.d1,d2:1000*cell.d2,d3:1000*cell.d3};
+    const p={nh:cell.nh,nl:cell.nl,nc:cell.nc,linked,pol,materials:assigned(),d1:1000*cell.d1,d2:1000*cell.d2,d3:1000*cell.d3};
+    return sharedCell({p,n:cell.n,lambda:1000*cell.lambda});
+  };
+  dispose.applyMaterials=next=>{
+    const {p,n,lambda}=next,best=report?.output.best?.v;
+    guide=next;
+    library=p.materials;
+    material=hasLibrary(library)?'library':'constant';
+    linked=!!p.linked;
+    manualIndices=[p.nh,p.nl,p.nc];
+    if(best)setParameter($('height'),1000*best.height);
+    for(const [k,x] of Object.entries({n,lambda,d1:p.d1,d2:p.d2,d3:p.d3,nh:p.nh,nl:p.nl,nc:p.nc}))
+      setParameter($(k),x);
+    if(!(num('target')>p.nc&&num('target')<p.nh))
+      setParameter($('target'),(p.nh+Math.max(p.nc,p.nl))/2);
+    $('linked').checked=linked;
+    materialOptions();
+    imported=false;
+    centre=null;
+    index=0;
+    navigate(0);
+    $('next').onclick=run;
+    preview();
+  };
+  dispose.capture=()=>{
+    if(session)throw Error('Wait for the 2D calculation to finish or cancel it before saving.');
+    const start=step?v:settings(),shared=dispose.currentGuide();
     const inputs={};
     for(const el of $('select').querySelectorAll('input[id],select[id]')){
       const value=el.type==='checkbox'?el.checked:el.type==='number'?readParameter(el):el.value;
@@ -465,10 +528,11 @@ export function mountDispersion2D(host,{guide,transfer,design=false,continue2D,c
     })):[];
     const transfer={v:start,material,linked,method,result:centre,index,component,seed};
     return {
-      guide:sharedCell({p,n:cell.n,lambda:1000*cell.lambda}),
-      settings:{sweep:{guide,design,transfer,step,manualIndices,inputs,report,maps:savedMaps,sample:$('sample')?.value}},
+      guide:shared,
+      settings:{sweep:{guide,design,transfer,step,manualIndices,inputs,report,maps:savedMaps,library,sample:$('sample')?.value}},
       csv:Object.entries(files).map(([name,rows])=>({name:'dispersion-2d-'+name+'.csv',text:rowsCSV(rows)})),
-      note:(design?'2D dispersion design':'2D dispersion')+' with '+names[method]+'. The shared cell uses the material indices at the centre wavelength and '+pol+' polarization. The project keeps the height and solver settings.'
+      note:(design?'2D dispersion design':'2D dispersion')+' with '+names[method]+'. '+
+        (assigned()?describeLibrary(assigned(),linked):'Fixed material indices.')+' The project keeps the height and solver settings.'
     };
   };
   return dispose;

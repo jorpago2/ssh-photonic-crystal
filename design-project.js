@@ -10,7 +10,7 @@ export function sharedCell(source){
   if(!cell||!(lambda>0)||!Number.isInteger(n)||n<1||stack&&stack.length!==4*n+1)return null;
   const {d1,d2,d3,nh,nl,nc,pol}=cell;
   if(![d1,d2,d3,nh,nl,nc,lambda].every(v=>Number.isFinite(v)&&v>0)||!(nh>nl))return null;
-  return {p:{d1,d2,d3,nh,nl,nc,pol,linked:!!cell.linked&&nc===nl,f:period(cell)/lambda},n,lambda};
+  return {p:{d1,d2,d3,nh,nl,nc,pol,...(cell.materials?{materials:cell.materials}:{}),linked:!!cell.linked&&nc===nl,f:period(cell)/lambda},n,lambda};
 }
 
 export function rowsCSV(rows){

@@ -1,4 +1,4 @@
-import {exactMode,gaps,tuneGaps} from './design-profile-physics.js?v=34';
+import {exactMode,gaps,tuneGaps} from './design-profile-physics.js?v=54';
 
 export function parseProfile(text) {
   const rows=text.trim().split(/[;\n]+/).map(s=>s.trim()).filter(Boolean).map(s=>s.split(/[\s,]+/).map(Number));

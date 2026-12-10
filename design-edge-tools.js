@@ -1,5 +1,5 @@
 import {input,value,visible,$,fmt,table} from './design-toolkit.js?v=34';
-import {edgePair,pairedDesign,edgeAt,edgeStencil,curvature,grid,clamp} from './design-pair.js?v=34';
+import {edgePair,pairedDesign,edgeAt,edgeStencil,curvature,grid,clamp} from './design-pair.js?v=54';
 import {period} from './physics.js?v=9';
 import {measuredEnvelope} from './design-envelope.js?v=37';
 

@@ -30,6 +30,19 @@ test('stopping a session rejects the pending solve and prevents reuse',async t=>
   await assert.rejects(session.solve(v),{name:'AbortError'});
 });
 
+test('2D library indices apply independently to the cladding and stop at the tabulated range',()=>{
+  const materials={
+    nl:{kind:'constant',n:1.55,min:900,max:1100},
+    nc:{kind:'table',min:990,max:1010,points:[[990,1.42],[995,1.41],[1000,1.4],[1005,1.39],[1010,1.38]]}
+  };
+  const a=atLambda({...v,materials},1005,'library',false);
+  assert.equal(a.nh,v.nh);
+  assert.equal(a.nl,1.55);
+  assert.equal(a.nc,1.39);
+  assert.throws(()=>atLambda(a,1011,'library',false));
+  assert.equal(atLambda(a,1011,'library',true).nc,1.55);
+});
+
 test('vector shift retries preserve the physical problem and expose the actual search index',async t=>{
   const original=globalThis.Worker,calls=[];
   t.after(()=>{globalThis.Worker=original;});
@@ -122,4 +135,10 @@ for(const method of ['eim','vector'])test(method+' worker follows a guided branc
   assert.ok(rows.every(r=>method==='vector'?r.residual<1e-8:r.parity==='even'));
   assert.deepEqual(zeros,[]);
   assert.ok(!JSON.stringify(rows).includes('"fields"'));
+  // The same centre index isolates the effect of the material derivatives.
+  const nh={kind:'cauchy',A:3.47,B:.03,C:0,min:990,max:1010};
+  const dispersive=await sweep({session,method,v:{...v,materials:{nh}},material:'library',centre,index:0,span:4,points:5});
+  assert.ok(dispersive.rows.every(r=>Math.abs(r.nh-(3.47+.03/(r.lambda/1000)**2))<1e-12));
+  assert.equal(dispersive.rows[2].neff,rows[2].neff);
+  assert.ok(Math.abs(dispersive.rows[2].D-rows[2].D)>.01);
 });

@@ -1,6 +1,7 @@
-import {designBranch,withDimer} from './design-engine.js?v=37';
+import {plotWavelengths} from './design-materials.js?v=54';
+import {designBranch,withDimer} from './design-engine.js?v=54';
 import {periodicStack,solveStack,fieldStack,nodeCount} from './design-physics.js?v=2';
-import {isolatedEdges} from './design-reference.js?v=1';
+import {isolatedEdges} from './design-reference.js?v=54';
 import {period} from './physics.js?v=9';
 
 export const grid = (lo,hi,n) => Array.from({length:n},(_,i)=>lo+(hi-lo)*i/(n-1));
@@ -227,7 +228,7 @@ export function designSpectrum(o){
   }
   if(!best)return {noDesign:true,reason:'No selectable finite mode could be tracked in the specified design range. Try a wider thickness range or a narrower wavelength interval.'};
   if(['indexDesign','groupIndex'].includes(o.task)){
-    const key=o.task==='groupIndex'?'ng':'neff',ls=grid(.95*o.lambda,1.05*o.lambda,31);
+    const key=o.task==='groupIndex'?'ng':'neff',ls=plotWavelengths(best.p,o.lambda,.05,31,key==='ng' ? .002 : 0);
     best.final.rows=curve(finiteModel(o,best.p).at,key,ls);
   }
   return best;

@@ -1,4 +1,5 @@
-import {amplitudeRatio} from './design-dimer.js?v=36';
+import {sampleIndices} from './design-materials.js?v=54';
+import {amplitudeRatio} from './design-dimer.js?v=54';
 import {formatResult as fmt} from './parameter-input.js?v=2';
 import {axes} from './diagram.js?v=1';
 
@@ -63,7 +64,8 @@ export function spectrumCSV(o,c,d1){
   if(c.ng!=null)columns.push('group_index');
   if(localized)columns.push('d1_nm','amplitude_ratio_magnitude','decay_periods','decay_um');
   const rows=c.samples.map(s=>{
-    const row=[localized?'semi-infinite':'dimer',o.p.pol,c.order,o.p.nh,o.p.nl,o.p.nl,c.d2,c.d3,
+    const {nh,nl}=sampleIndices(o.p,s.lambda);
+    const row=[localized?'semi-infinite':'dimer',o.p.pol,c.order,nh,nl,nl,c.d2,c.d3,
       s.lambda,s.neff,s.D,o.targetD,o.task==='indexDesign'?o.target:o.targetIndex,o.lambda,c.limit,...Object.values(extra)];
     if(c.ng!=null)row.push(s.ng);
     if(localized)row.push(d1,...['ratio','periods','length'].map(u=>decayValue({...c,root:s.root},d1,u)));

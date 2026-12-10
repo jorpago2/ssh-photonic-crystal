@@ -1,8 +1,8 @@
-import {dimerRoot,amplitudeRatio} from './design-dimer.js?v=36';
-import {inverseFromEdge} from './design-engine.js?v=37';
+import {dimerRoot,amplitudeRatio} from './design-dimer.js?v=54';
+import {inverseFromEdge} from './design-engine.js?v=54';
 import {envelopeLevels,envelopeRms,predictEnvelope} from './design-envelope.js?v=37';
-import {physicalSeed,centers,gaps,classifyTail,logTail} from './design-profile-physics.js?v=37';
-import {dimerSpectrum} from './design-family.js?v=37';
+import {physicalSeed,centers,gaps,classifyTail,logTail} from './design-profile-physics.js?v=54';
+import {dimerSpectrum} from './design-family.js?v=54';
 import {escapeText,fmt,table} from './design-toolkit.js?v=34';
 
 // The reference spacing only sets the origin for the logarithmic ratio.

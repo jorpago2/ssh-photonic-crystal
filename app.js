@@ -14,7 +14,9 @@ import {
   classifyFiniteMode,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
-import {installProjects,views as viewNames} from "./projects.js?v=53";
+import {indicesAt,rangeOf} from "./material-laws.js?v=54";
+import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=54";
+import {installProjects,views as viewNames} from "./projects.js?v=54";
 import {captureFigures,captureTables,downloadFile} from "./workspace-export.js?v=53";
 import {formatResult as fmt, setParameter, readParameter} from "./parameter-input.js?v=2";
 const $ = (id) => document.getElementById(id),
@@ -94,6 +96,8 @@ function showPanel(view) {
   document.querySelectorAll("[data-tab]").forEach(button =>
     button.setAttribute("aria-pressed", button.dataset.tab === view));
   if (view === "home") {
+    $("homeMaterials").hidden=!p.materials;
+    $("homeMaterials").textContent=assignmentText(p)+" Operating wavelength "+fmt(wave())+" nm.";
     for (const link of $("homeView").querySelectorAll("[data-open]")) link.hash = viewHash(link.dataset.open);
   }
   window.scrollTo(0, 0);
@@ -111,13 +115,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=48");
+  const response = await fetch("finite2d.html?panel=54");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=53");
+  const module = await import("./finite2d.js?v=54");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -142,13 +146,13 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
         twoDSourceKey = key;
       }
     } else if (view === "docs") {
-      docsModule ??= await import("./docs/documentation.js?v=53");
+      docsModule ??= await import("./docs/documentation.js?v=54");
       if (id !== navigation) return;
       docsModule.showChapter($("docsView"),chapter,viewHash,
         next=>openView("docs",{push:true,chapter:next}),
         model=>openView(model,{push:true}),{p,lambda:wave(),experiment});
     } else if (view === "design") {
-      designModule ??= await import("./design.js?v=53");
+      designModule ??= await import("./design.js?v=54");
       if (id !== navigation) return;
       const source = {p: {...p}, n: cells, lambda: wave()};
       const tool = initial ? new URLSearchParams(location.search).get("tool") : null;
@@ -186,6 +190,14 @@ function readSource(params) {
     else if (k === "linked") p.linked = v === "true";
     else if (+v >= ranges[k][1] && +v <= ranges[k][2]) p[k] = +v;
   }
+  if(params.has("materials")){
+    try{
+      const materials=readMaterials(params.get("materials"));
+      if(materials)p=checkedIndices({...p,materials});
+    }catch(error){
+      throw Error("Cannot load this material assignment. "+error.message);
+    }
+  }
   if (p.nh <= p.nl) p = { ...defaults };
   if (p.linked) p.nc = p.nl;
   const view = requestedView(params);
@@ -195,7 +207,12 @@ function readSource(params) {
   pick = Math.max(0, parseInt(params.get("mode")) || 0);
   $("preset").value = Object.keys(defaults).some(k => params.has(k)) ? "custom" : "paper";
 }
-readSource(url);
+let initialError;
+try{readSource(url);}catch(error){
+  initialError=error.message;
+  sourceParams=new URLSearchParams();
+  readSource(sourceParams);
+}
 window.addEventListener("popstate", () => {
   const params = new URLSearchParams(location.hash.slice(1));
   const view = requestedView(params);
@@ -289,10 +306,31 @@ function syncNumber(input, key, value) {
     setParameter(input, value);
   }
 }
+function encodeGuide(values){
+  const params=new URLSearchParams(values);
+  if(values.materials)params.set("materials",JSON.stringify(values.materials));
+  else params.delete("materials");
+  return params;
+}
+function checkedIndices(q){
+  const values=indicesAt(q,period(q)/q.f);
+  if(![values.nh,values.nl,values.nc].every(n=>n>=1&&n<=4.2))throw Error("Material indices must stay between 1 and 4.2.");
+  if(values.nh<=values.nl)throw Error("The film index must exceed the spacer index.");
+  return values;
+}
 function sync() {
+  const [lo,hi]=rangeOf(p.materials,p.linked);
+  const minLambda=Math.max(period(p)/.85,lo),maxLambda=Math.min(period(p)/.08,hi);
+  for(const id of ["nf","rf"]){
+    $(id).min=period(p)/maxLambda;
+    $(id).max=period(p)/minLambda;
+  }
+  $("rf").step=p.materials?"any":"0.001";
+  $("assignedMaterials").textContent=assignmentText(p);
+  $("assignedMaterials").hidden=!p.materials;
   for (const id of ["nlambda", "rlambda"]) {
-    $(id).min = period(p) / 0.85;
-    $(id).max = period(p) / 0.08;
+    $(id).min = minLambda;
+    $(id).max = maxLambda;
   }
   $("rlambda").step = "any";
   for (const k in ranges) {
@@ -300,7 +338,7 @@ function sync() {
     syncNumber($("n" + k), k === "nc" && p.linked ? "nl" : k, v);
     $("r" + k).value = v;
     for (const t of ["n", "r"])
-      $(t + k).disabled = k === "nc" && (p.linked || !hasCladding());
+      $(t + k).disabled = !!p.materials?.[k] || (k === "nc" && (p.linked || !hasCladding()));
   }
   $("linked").checked = p.linked;
   $("linked").disabled = !hasCladding();
@@ -320,10 +358,7 @@ function sync() {
     : p.linked
       ? "Uncheck to set an independent cladding index."
       : isFiniteGuide() ? "The same cladding surrounds both ends." : "The cladding occupies z < 0.";
-  $("range").textContent =
-    "For this period, Λ/λ from 0.08 to 0.85 covers " +
-    Math.ceil(100 * period(p) / 0.85) / 100 + "–" + Math.floor(100 * period(p) / 0.08) / 100 +
-    " nm.";
+  $("range").textContent = "Available wavelength range for this period"+(p.materials?" and these materials":"")+" is "+fmt(minLambda)+"–"+fmt(maxLambda)+" nm.";
   $("period").textContent = Number(period(p).toFixed(2)) + " nm";
   $("delta").textContent = Number((p.d2 / period(p)).toFixed(2));
   const sum = p.d1 + p.d3,
@@ -340,7 +375,7 @@ function sync() {
   document
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
-  sourceParams = new URLSearchParams({ ...p, hold, mode: pick, cells });
+  sourceParams = encodeGuide({ ...p, hold, mode: pick, cells });
   history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
@@ -394,6 +429,7 @@ function change(k, v, manual = false) {
   if (q.f < 0.08 - 1e-10 || q.f > 0.85 + 1e-10)
     return "This change puts the normalized frequency outside 0.08–0.85. Adjust the wavelength or hold frequency fixed.";
   q.f = Math.min(0.85, Math.max(0.08, q.f));
+  try{Object.assign(q,checkedIndices(q));}catch(error){return error.message;}
   if (manual) entered.set(k, v);
   else entered.delete(k);
   p = q;
@@ -412,9 +448,9 @@ document.querySelectorAll("[data-k]").forEach((el) => {
   });
 });
 $("linked").onchange = (e) => {
-  p.linked = e.target.checked;
+  try{p=checkedIndices({...p,linked:e.target.checked});}
+  catch(error){$("error").textContent=error.message;sync();return;}
   entered.delete("nc");
-  if (p.linked) p.nc = p.nl;
   $("preset").value = "custom";
   render();
 };
@@ -757,9 +793,8 @@ function projected() {
       '<div class="empty">Calculating projected bands…</div>';
     return;
   }
-  const { rows, max } = sweep,
-    dy = max / rows.length,
-    xmax = Math.max(p.nh, hasCladding() ? p.nc : 0) * max;
+  const {rows,min,max}=sweep,dy=(max-min)/rows.length,
+    xmax=Math.max(p.nh*p.f,...rows.map(row=>Math.max(row.nh||0,hasCladding()?row.nc||0:0)*row.f),p.materials?0:p.nh*max);
   const focus = modeData[pick]?.x ?? (p.f * (p.nl + p.nh)) / 2,
     dx = Math.max(0.035, p.f * 0.21),
     dyZoom = Math.max(0.035, p.f * 0.12);
@@ -767,7 +802,7 @@ function projected() {
     "project",
     zoom ? Math.max(0, focus - dx) : 0,
     zoom ? Math.min(xmax, focus + dx) : xmax,
-    zoom ? Math.max(0, p.f - dyZoom) : 0,
+    zoom ? Math.max(min, p.f - dyZoom) : min,
     zoom ? Math.min(max, p.f + dyZoom) : max,
     "k_yΛ / (2π) = n_eff Λ / λ",
     "ωΛ / (2πc) = Λ / λ",
@@ -783,11 +818,17 @@ function projected() {
             Y(0) - Y(dy) + 0.45,
             grey,
           );
-      for (const n of [p.nl, p.nh])
-        s += line(X(0), Y(0), X(max * n), Y(max), G, 1.4);
+      const separate=rows.some(row=>row.nc!==row.nl);
+      for(const k of isEdge()&&separate?["nl","nh","nc"]:["nl","nh"]){
+        let curve="",start=true;
+        for(const row of rows){
+          if(!Number.isFinite(row[k])){start=true;continue;}
+          curve+=(start?"M":"L")+X(row.f*row[k])+" "+Y(row.f);
+          start=false;
+        }
+        s+='<path d="'+curve+'" fill="none" stroke="'+(k==="nc"?V:G)+'" stroke-width="1.5"'+(k==="nc"?' stroke-dasharray="6 4"':'')+'/>';
+      }
       if (isEdge()) {
-        if (p.nc !== p.nl)
-          s += line(X(0), Y(0), X(max * p.nc), Y(max), V, 1.8, "6 4");
         for (const row of rows)
           for (const [ord, x] of row.e) {
             const prev = last.get(ord);
@@ -804,7 +845,8 @@ function projected() {
     },
     {
       click: (x, y) => {
-        change("f", Math.min(0.85, Math.max(0.08, +y.toFixed(3))));
+        const error=change("f",Math.min(+$("rf").max,Math.max(+$("rf").min,p.materials?y:+y.toFixed(3))));
+        if(error){$("error").textContent=error;return;}
         if (modeData.length) {
           pick = modeData.reduce(
             (i, m, j) =>
@@ -821,11 +863,12 @@ function projected() {
     sw(G, "Material light lines") +
     (isEdge()
       ? sw(R, "Guided edge modes") +
-        (p.nc !== p.nl ? sw(V, "Cladding light line") : "")
+        (rows.some(row=>row.nc!==row.nl) ? sw(V, "Cladding light line") : "")
       : isFiniteGuide() ? sw(R,"Edge-localized") + sw(K,"Bulk-like") + sw("#7B3294","Other or unclassified") : "");
 }
 function requestSweep() {
-  const next = [p.d1, p.d2, p.d3, p.nl, p.nh, p.nc, p.pol].join("/");
+  const next=JSON.stringify([p.d1,p.d2,p.d3,p.pol,p.linked,p.materials,
+    ...["nh","nl","nc"].map(k=>p.materials?.[k]||k==="nc"&&p.linked?null:p[k])]);
   if (next !== key) {
     key = next;
     seq++;
@@ -834,7 +877,7 @@ function requestSweep() {
     clearTimeout(timer);
     job?.terminate();
     timer = setTimeout(() => {
-      job = new Worker("./sweep.js?v=8", { type: "module" });
+      job = new Worker("./sweep.js?v=54", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
         sweep = e.data;
@@ -849,7 +892,8 @@ function requestSweep() {
           "Could not compute the map. Reload the page or check the local server.";
         $("projectsDialog").dispatchEvent(new Event("bandsReady"));
       };
-      job.postMessage({ id, p, max: 0.9 });
+      const [lo,hi]=rangeOf(p.materials,p.linked);
+      job.postMessage({id,p,min:period(p)/hi,max:Math.min(.9,period(p)/lo)});
     }, 90);
   }
   $("status").textContent = sweep ? "Up to date" : "Updating map";
@@ -1223,7 +1267,8 @@ document.querySelectorAll("[data-save]").forEach(
 function planarCSV() {
   const rows = [
     ["quantity", "value"],
-    ...Object.entries(p),
+    ...Object.entries(p).filter(([k])=>k!=="materials"),
+    ...(p.materials?[["material_models",JSON.stringify(p.materials)]]:[]),
     ["period_nm", period(p)],
     ["wavelength_nm", wave()],
     ["view", tab],
@@ -1250,6 +1295,7 @@ function planarCSV() {
     r.b.forEach(([a, b], i) => rows.push([r.f, "bulk", i + 1, a, b]));
     if (isEdge()) r.e.forEach(([i, x]) => rows.push([r.f, "edge", i, x, x]));
   }
+  if(p.materials)rows.push([],["wavelength_nm","nh","nl","nc"],...(sweep?.rows||[]).filter(r=>r.nh).map(r=>[period(p)/r.f,r.nh,r.nl,r.nc]));
   return rows.map(row=>row.map(x=>/[,"\n\r]/.test(String(x))?'"'+String(x).replaceAll('"','""')+'"':x).join(",")).join("\n");
 }
 $("csv").onclick = () => downloadFile("ssh-"+tab+".csv",planarCSV(),"text/csv");
@@ -1286,7 +1332,7 @@ function incompatible(g){
 function paramsFor(g,mode=g.mode??0,fixed="lambda"){
   const {d1,d2,d3,nh,nl,nc,linked,pol}=g.p;
   const f=Math.max(.08,Math.min(.85,period(g.p)/g.lambda));
-  return new URLSearchParams({d1,d2,d3,nh,nl,nc,linked:!!linked&&nc===nl,pol,f,cells:g.n,mode,hold:fixed});
+  return encodeGuide({d1,d2,d3,nh,nl,nc,linked:!!linked&&nc===nl,pol,f,cells:g.n,mode,hold:fixed,materials:g.p.materials});
 }
 function adopt(params){
   entered.clear();
@@ -1300,7 +1346,7 @@ function shareEdited2D(){
   if(incompatible(g))return;
   const next=paramsFor(g);
   const before=paramsFor(sharedGuide());
-  if([...next].every(([k,v])=>v===before.get(k)||Math.abs(Number(v)-Number(before.get(k)))<1e-12))return;
+  if(next.size===before.size&&[...next].every(([k,v])=>v===before.get(k)||Math.abs(Number(v)-Number(before.get(k)))<1e-12))return;
   adopt(next);
   twoDSourceKey=sourceKey2D(sourceParams);
 }
@@ -1310,7 +1356,7 @@ function captureProject(){
   if(["editing","editing2d","editingDesign"].some(c=>document.body.classList.contains(c))){
     throw Error("Return to the results view before saving so the figures are visible.");
   }
-  const source=new URLSearchParams({...p,cells,mode:pick,hold}).toString();
+  const source=encodeGuide({...p,cells,mode:pick,hold}).toString();
   const record={view,source,title:viewNames[view],guide:sharedGuide(),csv:[],note:"",settings:{}};
   let root;
   if(view==="2d"){
@@ -1377,4 +1423,45 @@ installProjects({
     return (await loading2D).fieldCSV2D(settings);
   }
 });
-openView(requestedView(url),{initial:true,chapter:url.get("chapter")});
+function materialSource(){
+  const params=new URLSearchParams(location.hash.slice(1)),view=requestedView(params);
+  let guide=sharedGuide(),note="Assignments apply to the shared waveguide. Manual indices remain constant with wavelength.",matched=false;
+  if(view==="2d"){
+    guide=twoDModule.currentGuide2D({allowInvalidMaterials:true});
+    note="Applying materials clears the calculated modes. The height, solver and mesh settings stay unchanged.";
+  }else if(view==="design"){
+    guide=designModule.currentDesignGuide()||guide;
+    note="Applying materials starts this design again from its periodic reference. Save the current result in Projects first if you need it.";
+  }else if(view==="docs"&&params.get("chapter")==="dimer"){
+    guide=docsModule.currentDimerGuide(cells);
+    matched=true;
+    note="The interactive dimer uses the spacer material for the cladding.";
+  }
+  return {guide,note,matched};
+}
+async function applyMaterials(g){
+  const current=new URLSearchParams(location.hash.slice(1)),view=requestedView(current);
+  const problem=incompatible(g);
+  if(problem&&view!=="2d"&&view!=="design")throw Error(problem.split(" You can still")[0]);
+  if(view==="docs"&&current.get("chapter")==="dimer"&&(g.lambda<700||g.lambda>2500))
+    throw Error("The interactive dimer covers 700 to 2500 nm.");
+  if(view==="2d"||view==="design"){
+    const params=encodeGuide({...g.p,cells:g.n,mode:0,hold:"lambda",view});
+    if(view==="2d")twoDModule.setSource("#"+params);
+    else designModule.applyDesignMaterials(g);
+    if(!problem){
+      adopt(params);
+      history.replaceState(null,"",viewHash(view));
+    }
+    if(view==="2d")twoDSourceKey=sourceKey2D(sourceParams);
+  }else{
+    await openProjectView(view,paramsFor(g,0,hold),current.get("chapter"));
+  }
+}
+installMaterials({source:materialSource,apply:applyMaterials});
+if(initialError){
+  history.replaceState(null,"","#view=home");
+  showPanel("home");
+  $("navigationError").textContent=initialError;
+  $("navigationError").hidden=false;
+}else openView(requestedView(url),{initial:true,chapter:url.get("chapter")});

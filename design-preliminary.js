@@ -1,14 +1,15 @@
-import {isolatedEdges,referenceSweep,sensitivities} from './design-reference.js?v=1';
+import {sampleIndices,dispersionNote} from './design-materials.js?v=54';
+import {isolatedEdges,referenceSweep,sensitivities} from './design-reference.js?v=54';
 import {interfaceEstimates} from './design-interface.js?v=1';
-import {edgeStart} from './design-edge-start.js?v=35';
-import {penetration} from './design-edge-tools.js?v=37';
-import {dimerRoot,dimerRoots} from './design-dimer.js?v=36';
-import {grid,edgeAt,edgeStencil,curvature} from './design-pair.js?v=34';
+import {edgeStart} from './design-edge-start.js?v=54';
+import {penetration} from './design-edge-tools.js?v=54';
+import {dimerRoot,dimerRoots} from './design-dimer.js?v=54';
+import {grid,edgeAt,edgeStencil,curvature} from './design-pair.js?v=54';
 import {period} from './physics.js?v=9';
 import {fmt,table} from './design-toolkit.js?v=34';
-import {envelopes,pairs} from './design-model-routes.js?v=46';
-import {envelopeStage,envelopeStageReport} from './design-envelope-stage.js?v=37';
-import {boundaryStage,boundaryStageReport} from './design-boundary-stage.js?v=37';
+import {envelopes,pairs} from './design-model-routes.js?v=54';
+import {envelopeStage,envelopeStageReport} from './design-envelope-stage.js?v=54';
+import {boundaryStage,boundaryStageReport} from './design-boundary-stage.js?v=54';
 
 const boundary=['topoInterface','coating','broadCoating','cutoffDesign'];
 const decay=(p,e)=>-period(p)/1000/Math.log(Math.abs(e.factor));
@@ -41,9 +42,9 @@ export function preliminaryResult(o,choice){
       throw Error('Include the operating wavelength and use at least five equally spaced samples.');
     const waves=grid(o.start,o.end,o.points);
     const rows=referenceSweep(p,lambda,order,waves).map(r=>({
-      d1_nm:p.d1,n_cladding:p.nc,lambda_nm:r.lambda,neff:r.neff,group_index:r.ng,D_fs_per_nm_cm:r.D,amplitude_ratio:r.ratio,
+      d1_nm:p.d1,n_cladding:sampleIndices(p,r.lambda).nc,lambda_nm:r.lambda,neff:r.neff,group_index:r.ng,D_fs_per_nm_cm:r.D,amplitude_ratio:r.ratio,
       decay_um:r.ratio>0?-period(p)/1000/Math.log(r.ratio):null,
-      above_cladding:r.neff==null?null:r.neff>p.nc}));
+      above_cladding:r.neff==null?null:r.neff>sampleIndices(p,r.lambda).nc}));
     if(!rows.some(r=>r.neff!=null))throw Error('The selected branch was unavailable on the wavelength grid. Narrow the sweep or add more samples.');
     return {data:{},rows};
   }
@@ -103,12 +104,12 @@ export function preliminaryReport(o,result,choice,plot){
   }
   if(task==='dispersion'||task==='cutoff'){
     const g=(y,title,label,extra)=>graph(plot,rows,'lambda_nm',y,title,'Wavelength (nm)',label,extra);
-    const line={data:[[o.start,p.nc],[o.end,p.nc]],color:orange,dash:true};
+    const line={data:rows.map(r=>[r.lambda_nm,r.n_cladding]),color:orange,dash:true};
     return `<section>${heading}<div class="plot-grid">
       ${g('neff','Effective index','n_eff',[line])}${task==='cutoff'?g('amplitude_ratio','Decay per period','Amplitude ratio |ζ|'):g('D_fs_per_nm_cm','Dispersion','D [fs/(nm cm)]')}
       ${task==='cutoff'?g('decay_um','Penetration into the crystal','Amplitude decay length (µm)'):g('group_index','Group index','n_g')}
       </div><p>The dashed line marks the cladding index. Guidance requires n<sub>eff</sub> above this line. Localization into the crystal requires |ζ| below one. Losing the tracked branch alone does not identify which condition failed.</p>
-      ${task==='dispersion'?'<p>We use five adjacent wavelength samples for the derivatives, so the first and last two points have no derivative. Material indices stay fixed.</p>':''}</section>`;
+      ${task==='dispersion'?'<p>We use five adjacent wavelength samples for the derivatives, so the first and last two points have no derivative. '+dispersionNote(p)+'</p>':''}</section>`;
   }
   if(task==='minimum'){
     const r=rows[0];

@@ -1,4 +1,4 @@
-import {spectralTasks} from './design-model-routes.js?v=46';
+import {spectralTasks} from './design-model-routes.js?v=54';
 
 // Classify the first prediction. Numerical root finding and later refinement
 // do not change whether a reduced analytical relation supplied that prediction.

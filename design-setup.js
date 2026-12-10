@@ -1,4 +1,5 @@
-import {apodized} from './design-engine.js?v=37';
+import {rangeOf} from './material-laws.js?v=54';
+import {apodized} from './design-engine.js?v=54';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -24,7 +25,7 @@ export const goals = {
     method:[
       "We solve for a mode that decays into a semi-infinite crystal and into the cladding. We follow the same bandgap as the wavelength changes.",
       "We add the second boundary and follow the selected finite mode by field overlap. The two edges can couple and split the isolated mode into two branches.",
-      "We compare the effective index, group index and dispersion. Material indices stay fixed in both models."
+      "We compare the effective index, group index and dispersion."
     ],
     mode:'Choose the guided mode at the operating wavelength. Its field provides the starting point for the sweep.'
   },
@@ -181,8 +182,9 @@ export function readGuide(base) {
 }
 
 export function updateDefaults(task, {p,n,lambda}) {
+  const [lo,hi]=rangeOf(p.materials,p.linked);
   const defaults = {
-    labStart:round(lambda*.85), labEnd:round(lambda*1.15),
+    labStart:Math.max(lo,round(lambda*.85)), labEnd:Math.min(hi,round(lambda*1.15)),
     labD2min:Math.max(10,round(p.d2*.7)), labD2max:Math.min(600,round(p.d2*1.3)),
     labD3min:Math.max(10,round(p.d3*.7)), labD3max:Math.min(800,round(p.d3*1.3)),
     labCell:Math.max(1,Math.floor(n/2)), labDefect:round(p.d3*1.25),

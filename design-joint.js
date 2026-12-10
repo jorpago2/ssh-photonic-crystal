@@ -1,4 +1,4 @@
-import {designBranch, designDispersion, withDimer} from './design-engine.js?v=34';
+import {designBranch, designDispersion, withDimer} from './design-engine.js?v=54';
 import {measuredEnvelope, envelopeRms} from './design-envelope.js?v=1';
 import {fieldStack, solveStack} from './design-physics.js';
 

@@ -1,7 +1,7 @@
-import {finiteCheck,finiteReport} from './design-finite-check.js?v=46';
+import {finiteCheck,finiteReport} from './design-finite-check.js?v=54';
 import {fmt,input,table,value,$,escapeText} from './design-toolkit.js?v=34';
-import {curvature,distribution,envelopeOverlap,fieldParts,filmSlope,intensity,moments,resonance,response,sameWidth,sampledEnvelope,spectrum,tailForWidth} from './design-participation.js?v=46';
-import {perturbedEdge} from './design-trim.js?v=46';
+import {curvature,distribution,envelopeOverlap,fieldParts,filmSlope,intensity,moments,resonance,response,sameWidth,sampledEnvelope,spectrum,tailForWidth} from './design-participation.js?v=54';
+import {perturbedEdge} from './design-trim.js?v=54';
 import {axes} from './diagram.js?v=1';
 
 const blue='#0072b2',orange='#af4b00',units='fs/(nm cm)';

@@ -1,5 +1,5 @@
 import {tau,weight} from './physics.js?v=9';
-import {dimerRoot} from './design-dimer.js?v=36';
+import {dimerRoot} from './design-dimer.js?v=54';
 import {fieldStack,stackFromSpacers} from './design-physics.js?v=2';
 import {guidedLevel} from './design-boundary-field.js?v=37';
 import {fmt,input,table,value} from './design-toolkit.js?v=34';

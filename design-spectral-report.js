@@ -1,5 +1,6 @@
+import {sampleIndices,dispersionNote} from './design-materials.js?v=54';
 import {formatResult as fmt} from './parameter-input.js?v=2';
-import {decayValue} from './design-dispersion-flow.js?v=36';
+import {decayValue} from './design-dispersion-flow.js?v=54';
 
 const blue='#0072b2',orange='#b95200',grey='#536271',purple='#8050a0';
 const wavelength='Wavelength λ (nm)',units='fs nm⁻¹ cm⁻¹',index='n<sub>eff</sub>';
@@ -51,14 +52,14 @@ function zeroDispersion(rows,name){
 
 export function dispersionResults(result,o,plot){
   const {finite,edge,keys,curves,note}=sweep(result,o);
-  const panels=[['Effective index','n_eff','neff'],['Group index','n_g','ng'],['Waveguide dispersion',`D (${units})`,'D']];
+  const panels=[['Effective index','n_eff','neff'],['Group index','n_g','ng'],['Chromatic dispersion',`D (${units})`,'D']];
   return `<section><h2>Wavelength sweep</h2>
     ${note?`<p class="stage-note">${note}</p>`:''}
     ${legend(keys)}
     <div class="plot-grid dispersion-grid">${panels.map(([title,y,key])=>
       `<div><h3>${title}</h3>${plot(title,wavelength,y,curves(key))}</div>`).join('')}</div>
     ${zeroDispersion(finite,'The finite mode')}${edge?zeroDispersion(edge,'The isolated edge mode'):''}
-    <p class="hint">The material indices remain fixed. We calculate the group index and dispersion only where the mode is available at two wavelengths on either side. We estimate zero crossings by linear interpolation between adjacent samples.</p>
+    <p class="hint">${dispersionNote(o.p)} We calculate the group index and dispersion only where the mode is available at two wavelengths on either side. We estimate zero crossings by linear interpolation between adjacent samples.</p>
   </section>`;
 }
 
@@ -74,8 +75,8 @@ export function cutoffResults(result,o,plot){
     ${legend([...keys,['Reference levels',grey,true]])}
     <div class="plot-grid${ratio?' dispersion-grid':''}">
       <div><h3>Cladding light line</h3>
-        ${plot('Effective index and cladding light line',wavelength,'n_eff',[level(finite,o.p.nc),...curves('neff')])}
-        <p>At guidance cutoff, ${index} reaches the cladding index n<sub>c</sub> = ${fmt(o.p.nc)}. ${guidance}</p>
+        ${plot('Effective index and cladding light line',wavelength,'n_eff',[{data:finite.map(r=>[r.lambda,sampleIndices(o.p,r.lambda).nc]),color:grey,dash:true},...curves('neff')])}
+        <p>At guidance cutoff, ${index} reaches the cladding index at that wavelength. ${guidance}</p>
       </div>
       <div><h3>Field near the two ends</h3>
         ${plot('Finite waveguide edge fraction',wavelength,'Edge fraction',[level(finite,o.threshold),line(finite,'edge',blue)])}
@@ -155,6 +156,6 @@ export function optimizationResults(result,o,plot){
     ${band?`${bandPlot(best,stages,target,plot,unchanged)}
       <p>In the finite waveguide, D ranges from ${fmt(low)} to ${fmt(high)} ${units}. The largest deviation is ${fmt(Math.abs(worst.D-target))} ${units} at ${fmt(worst.lambda)} nm.</p>`:''}
     ${signMiss?`<p class="target-warning">The final design does not provide ${target>0?'anomalous':'normal'} dispersion ${band?'at every sampled wavelength':'at the selected wavelength'}.</p>`:''}
-    <p class="hint">${limit&&!checkOnly?'At least one thickness lies at a search limit. ':''}${band&&!checkOnly?`We search at ${best.searchSamples} wavelengths and compare the leading designs at ${best.samples.length} wavelengths, including both ends of the band. `:''}Material indices remain fixed.</p>
+    <p class="hint">${limit&&!checkOnly?'At least one thickness lies at a search limit. ':''}${band&&!checkOnly?`We search at ${best.searchSamples} wavelengths and compare the leading designs at ${best.samples.length} wavelengths, including both ends of the band. `:''}${dispersionNote(o.p)}</p>
   </section>`;
 }

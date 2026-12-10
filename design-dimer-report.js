@@ -1,7 +1,8 @@
+import {dispersionNote} from './design-materials.js?v=54';
 import {axes} from './diagram.js?v=1';
 import {fmt,table} from './design-toolkit.js?v=34';
-import {amplitudeRatio} from './design-dimer.js?v=36';
-import {decayValue} from './design-dispersion-flow.js?v=37';
+import {amplitudeRatio} from './design-dimer.js?v=54';
+import {decayValue} from './design-dispersion-flow.js?v=54';
 
 const blue='#0072b2',orange='#b95200',grey='#536271';
 const index='n<sub>eff</sub>',units='fs/(nm cm)',wave='Wavelength λ (nm)';
@@ -69,7 +70,7 @@ export function dimerReport(o,c,plot){
     </div>
     <p class="stage-note">With the cladding matched to the spacer, the dimer determines the spectrum of the isolated edge mode.
     The field decays into the crystal only if successive dimers are separated by less than the gap within each dimer (d₁ &lt; d₃).</p>
-    <p class="hint">${limit?'A layer thickness reached a search limit. ':''}The material indices are constant with wavelength. D includes waveguide dispersion only.</p>
+    <p class="hint">${limit?'A layer thickness reached a search limit. ':''}${dispersionNote(o.p)}</p>
   </section>${c.samples.length>1?bandResponse(c,target,plot):''}`;
 }
 

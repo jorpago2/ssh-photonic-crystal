@@ -1,4 +1,4 @@
-import {isolatedEdges} from './design-reference.js?v=1';
+import {isolatedEdges} from './design-reference.js?v=54';
 
 // Include the 15- and 33-point grids used by the two spacer searches.
 // Their 14 and 32 subdivisions share a 224-interval refinement.

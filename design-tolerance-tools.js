@@ -1,8 +1,8 @@
 import {input,value,visible,$,fmt,table} from './design-toolkit.js?v=34';
-import {designBranch,designDispersion,withDimer} from './design-engine.js?v=34';
+import {designBranch,designDispersion,withDimer} from './design-engine.js?v=54';
 import {fieldStack,overlapFields,nodeCount} from './design-physics.js?v=2';
 import {guidedLevel,resolvedMode} from './design-boundary-field.js?v=34';
-import {edgeAt,grid} from './design-pair.js?v=34';
+import {edgeAt,grid} from './design-pair.js?v=54';
 
 const length=s=>s.reduce((sum,a)=>sum+a.thickness,0);
 const normalized=(field,L)=>field.map(([z,y])=>[z/L,y]);

@@ -27,9 +27,9 @@ const spectralSearch=target=>[
   singleMode()
 ];
 
-import {topologyRoutes} from './design-topology.js?v=43';
+import {topologyRoutes} from './design-topology.js?v=54';
 
-import {studyRoutes} from './design-studies.js?v=46';
+import {studyRoutes} from './design-studies.js?v=54';
 
 export const routes={
   ...studyRoutes,
@@ -42,7 +42,7 @@ export const routes={
   indexDesign:spectralSearch(step('Effective index target',
     'Choose the phase index at the operating wavelength. It must lie between the cladding and film indices.','operating','@specAim')),
   groupIndex:spectralSearch(step('Group index target',
-    'The group index sets the delay per unit length. The material indices stay fixed with wavelength.','operating','@specAim')),
+    'The group index sets the delay per unit length.','operating','@specAim')),
   optimize:spectralSearch(step('Dispersion target',
     'Set the dispersion at one wavelength or across a band. You can also constrain the effective index.','operating',
     '@labTargetD','@labObjective','@signHelp','@labBand','@bandHelp','@labFitIndex','@labTargetIndex','@labIndexScale','@labDispersionScale','@scaleHelp')),

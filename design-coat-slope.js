@@ -1,7 +1,7 @@
 import {act,layer,period,tau,weight} from './physics.js?v=9';
-import {dimerRoot} from './design-dimer.js?v=36';
-import {coatingSolutions,coatedRoot,matchedEdge} from './design-coating.js?v=37';
-import {atWavelength} from './design-materials.js?v=45';
+import {dimerRoot} from './design-dimer.js?v=54';
+import {coatingSolutions,coatedRoot,matchedEdge} from './design-coating.js?v=54';
+import {atWavelength} from './design-materials.js?v=54';
 import {fmt,input,table,value} from './design-toolkit.js?v=34';
 import {axes} from './diagram.js?v=1';
 
@@ -143,7 +143,7 @@ function report(r,o,plot){
     table(['Coating property','Required value'],[['Index slope (µm⁻¹)',fmt(slope)],['Index curvature (µm⁻²)',fmt(curvature)]])+
     eq(String.raw`n_f(\lambda)=n_{f,0}+n'_{f,0}\Delta\lambda+\tfrac12 n''_{f,0}\Delta\lambda^2`)+
     '<p class="hint">Here Δλ is the wavelength offset from '+fmt(lambda)+' nm, expressed in micrometres.</p>'+
-    '<p class="hint">This is a material specification. The quadratic curve describes an ideal target.</p></div><div>'+sketch(r)+'<p class="hint">Schematic. The crystal repeats to the right. The cladding index stays at '+fmt(p.nc)+'.</p></div></div>'+
+    '<p class="hint">This is a material specification. The quadratic curve describes an ideal target.</p></div><div>'+sketch(r)+'<p class="hint">Schematic. The crystal repeats to the right. At the centre wavelength the cladding index is '+fmt(p.nc)+'.</p></div></div>'+
     (slope>0?'<p><strong>Physical limitation.</strong> The required index increases with wavelength. For a passive, homogeneous, local, nonmagnetic dielectric with positive index, this conflicts with normal dispersion in a strictly transparent interval. A lossy candidate would require a complex-index calculation. See <a href="https://doi.org/10.1002/adma.202103946">Shim, Monticone and Miller</a> on dispersion constraints.</p>':
       '<p>The slope alone cannot establish feasibility. Check the index, curvature and absorption of any candidate material over the band.</p>')+'</section>'+
     '<section><h2>Does the same coating work for two spacings?</h2>'+
@@ -166,7 +166,7 @@ function report(r,o,plot){
 export const coatSlopeTool={
   title:'Design the dispersion of a matching coating',step:'Coating dispersion',scope:'uniform',skipMode:true,
   description:'Find the coating thickness, index slope and curvature that recover the dimer spectrum through second order.',
-  hint:'The cladding has a fixed index. We place one coating between it and the first half-spacer.',
+  hint:'We place one coating between it and the first half-spacer.',
   method:[
     'We use the first dimer resonance as the target and calculate the allowed coating thicknesses at the centre wavelength.',
     'We differentiate the boundary matching condition to find the required coating dispersion at fixed thickness.',

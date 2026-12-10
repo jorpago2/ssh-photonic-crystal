@@ -1,3 +1,4 @@
+import {sampleIndices} from './design-materials.js?v=54';
 import {bisect,edges,match,period,spectrum,tau,weight} from './physics.js?v=9';
 import {periodicStack} from './design-physics.js?v=2';
 import {guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
@@ -6,6 +7,7 @@ import {guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
 const slope=(p,n,x)=>weight(p,n)*Math.sqrt(x*x-n*n);
 const no=reason=>({noDesign:true,reason});
 export function matchedEdge(p,lambda,order){
+  p=sampleIndices(p,lambda);
   const f=period(p)/lambda;
   const e=edges({...p,nc:p.nl},f).find(e=>e.order===order);
   if(!e||e.x/f<=Math.max(p.nc,p.nl))return null;
@@ -55,6 +57,7 @@ export function coatingSolutions(p,lambda,x,index,min,max){
 }
 
 function gapAt(p,lambda,order){
+  p=sampleIndices(p,lambda);
   const f=period(p)/lambda,{gaps,bands}=spectrum(p,f);
   const gap=gaps.find(g=>bands.filter(b=>b.l.x>=g.h.x-1e-9).length===order);
   if(!gap)return null;

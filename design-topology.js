@@ -1,9 +1,9 @@
 import {bulkTools} from './design-topology-bulk.js?v=39';
 import {gapTools} from './design-topology-gap.js?v=39';
-import {edgeTools} from './design-topology-edge.js?v=39';
-import {bicTools} from './design-topology-bic.js?v=39';
+import {edgeTools} from './design-topology-edge.js?v=54';
+import {bicTools} from './design-topology-bic.js?v=54';
 
-import {originTool} from './design-topology-origin.js?v=43';
+import {originTool} from './design-topology-origin.js?v=54';
 
 import {asymmetryTool} from './design-asymmetry.js?v=43';
 

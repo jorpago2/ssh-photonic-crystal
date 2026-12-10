@@ -1,4 +1,5 @@
-import {atWavelength} from './design-materials.js?v=45';
+import {atWavelength} from './design-materials.js?v=54';
+import {checkIndices} from './materials-2d.js?v=54';
 import {vectorConfig} from './finite2d-common.js?v=48';
 import {chooseMatch,differentiate,zeroCrossings} from './dispersion2d-physics.js?v=48';
 import {formatResult} from './parameter-input.js?v=2';
@@ -38,7 +39,7 @@ export function makeSession(method){
   }
   return {
     async solve(v){
-      if(method==='eim')return request(v);
+      if(method==='eim')return request({...v,materials:undefined});
       const config=vectorConfig(v);
       // A predicted shift very close to an eigenvalue can make the
       // shift-invert solve fail. Move only the search shift. Keep the same
@@ -68,6 +69,7 @@ export function makeSession(method){
 // The 2D solvers take micrometres. The material model and sweep take nm.
 export function atLambda(v,lambda,material='constant',linked=false){
   const {nh,nl,nc}=atWavelength({...v,d1:1000*v.d1,d2:1000*v.d2,d3:1000*v.d3,linked},lambda,material);
+  checkIndices({nh,nl,nc});
   return {...v,nh,nl,nc,lambda:lambda/1000};
 }
 

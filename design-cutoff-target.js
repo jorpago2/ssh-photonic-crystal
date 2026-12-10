@@ -1,12 +1,16 @@
+import {sampleIndices,sampleStack,hasDispersion,plotWavelengths} from './design-materials.js?v=54';
 import {bisect} from './physics.js?v=9';
 import {nodeCount,periodicStack,fieldStack} from './design-physics.js?v=2';
 import {measuredEnvelope} from './design-envelope.js?v=37';
-import {edgeAt,edgeOrder,finiteModel,grid,searchDimer,selectable} from './design-spectrum-core.js?v=37';
+import {edgeAt,edgeOrder,finiteModel,grid,searchDimer,selectable} from './design-spectrum-core.js?v=54';
+
+export const guidanceLimit='The inverse light-line cutoff search requires fixed indices. With dispersive materials, select localization only or use the cutoff wavelength sweep.';
 
 // For fixed material indices the number of guided modes decreases with
 // wavelength. Count modes just above the light line, independently of any
 // field-overlap test. Extrapolate in cladding decay constant to zero.
 export function lightLineCutoff(p,stack,level,lambda){
+  if(hasDispersion(p))throw Error(guidanceLimit);
   if(level===1&&stack.every(a=>a.index>=p.nc))return null;
   function threshold(offset){
     const guided=l=>nodeCount(p,stack,l,p.nc+offset)>=level;
@@ -28,6 +32,7 @@ export function lightLineCutoff(p,stack,level,lambda){
 // Follow the same Sturm level up to cutoff, where the growing cladding
 // tail makes comparison with the operating-wavelength field unreliable.
 function levelIndex(p,stack,l,level){
+  [p,stack]=sampleStack(p,stack,l);
   const lo=p.nc+1e-9,hi=p.nh-1e-10;
   const side=x=>nodeCount(p,stack,l,x)>=level?1:-1;
   return side(lo)>0&&side(hi)<0?bisect(side,lo,hi,1):null;
@@ -59,6 +64,7 @@ const ratio=(p,l,order)=>{
   return m?Math.abs(m.factor):null;
 };
 function followsMatchedLaw(p,l,m){
+  p=sampleIndices(p,l);
   return matched(p)&&m&&m.neff>p.nl&&
     Math.abs(Math.log(Math.abs(m.factor))-gamma(p,l,m)*(p.d1-p.d3))<1e-7;
 }
@@ -68,8 +74,9 @@ function followsMatchedLaw(p,l,m){
 // For a different cladding solve the full edge matching problem in d1.
 function setRatio(o,p,order){
   const {localLambda:l,ratioTarget:t,d1min:a,d1max:b}=o;
-  if(matched(p)){
-    const ref={...p,d1:Math.min(p.d1,p.d3/2)},m=edgeAt(ref,l,order);
+  const sampled=sampleIndices(p,l);
+  if(matched(sampled)){
+    const ref={...sampled,d1:Math.min(p.d1,p.d3/2)},m=edgeAt(ref,l,order);
     if(followsMatchedLaw(ref,l,m)){
       const d1=p.d3+Math.log(t)/gamma(ref,l,m);
       if(d1<a||d1>b)return null;
@@ -111,7 +118,7 @@ function localCheck(o,p,order){
 }
 
 function penetrationSweep(o,p,order){
-  return grid(.8*o.localLambda,1.2*o.localLambda,41).map(lambda=>{
+  return plotWavelengths(p,o.localLambda,.2,41).map(lambda=>{
     const m=edgeAt(p,lambda,order);
     return {lambda,value:m?Math.abs(m.factor):null,neff:m?.neff??null};
   });
@@ -135,6 +142,7 @@ export function isolatedPenetration(o){
 export function designCutoff(o){
   const order=edgeOrder(o),local=o.limit!=='guidance',guide=o.limit!=='localization';
   const fail=reason=>({noDesign:true,reason});
+  if(guide&&hasDispersion(o.p))throw Error(guidanceLimit);
   if(local&&!order)return fail('Choose a finite mode in the same gap as a decaying semi-infinite edge mode. A bulk mode has no isolated-edge penetration length.');
   if(guide&&o.selected.level===1&&o.stack.every(a=>a.index>=o.p.nc))
     return fail('For this index profile the fundamental finite mode has no long-wavelength guidance cutoff. Choose a higher-order mode.');
@@ -175,7 +183,7 @@ export function designCutoff(o){
       // index at this wavelength, without assigning it a Bloch multiplier.
       final.localIndex=levelIndex(p,design.stack,o.localLambda,o.selected.level);
       if(final.localIndex!=null){
-        const field=fieldStack(p,design.stack,o.localLambda,final.localIndex,{samples:64});
+        const field=fieldStack(...sampleStack(p,design.stack,o.localLambda),o.localLambda,final.localIndex,{samples:64});
         if(field.quality>.99999)final.envelope=measuredEnvelope(field.points,design.stack);
       }
     }

@@ -1,6 +1,6 @@
-import {dimerRoot} from './design-dimer.js?v=36';
+import {dimerRoot} from './design-dimer.js?v=54';
 import {weight} from './physics.js?v=9';
-import {atWavelength} from './design-materials.js?v=45';
+import {atWavelength} from './design-materials.js?v=54';
 
 const sum=a=>a.reduce((x,y)=>x+y,0);
 export const offsets=[-2,-1,0,1,2];

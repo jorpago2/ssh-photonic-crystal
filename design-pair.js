@@ -1,5 +1,6 @@
+import {sampleIndices} from './design-materials.js?v=54';
 import {match,period,bisect} from './physics.js?v=9';
-import {isolatedEdges} from './design-reference.js?v=1';
+import {isolatedEdges} from './design-reference.js?v=54';
 import {periodicStack,nodeCount,fieldStack} from './design-physics.js?v=2';
 
 export const grid=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
@@ -14,6 +15,7 @@ export function edgeAt(p,lambda,order){
 // This avoids powers of the growing transfer-matrix eigenvalue.
 export function edgePair(p,lambda,n,edge){
  if(!edge)return null;
+ p=sampleIndices(p,lambda);
  const f=period(p)/lambda,lo=Math.max(edge.low,p.nc),hi=edge.high;
  const pad=Math.max(2e-14,(hi-lo)*1e-11);
  function root(sign){

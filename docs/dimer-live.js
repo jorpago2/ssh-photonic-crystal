@@ -2,6 +2,8 @@ import {solveDimer} from './dimer-live-model.js?v=52';
 import * as plot from './dimer-live-plots.js?v=52';
 import {formatResult as fmt,readParameter,setParameter} from '../parameter-input.js?v=2';
 
+import {indicesAt,rangeOf} from '../material-laws.js?v=54';
+
 const reference={d1:100,d2:100,d3:200,nl:1.6,nh:3.5,lambda:1000,pol:'TM'};
 const inputs={
   d1:['Spacer d₁ (nm)',30,400,1],
@@ -15,9 +17,13 @@ const keys=Object.keys(inputs);
 const stages={structure:'Unit cell',root:'Index',field:'Field',transition:'Transition'};
 
 // Archive all four stages, independently of the scroll position or screen size.
+function guideOf(s,n){
+  const {d1,d2,d3,nh,nl,pol,materials}=s.p;
+  return {p:{d1,d2,d3,nh,nl,pol,nc:nl,linked:true,f:s.f,...(materials?{materials}:{})},n,lambda:s.lambda};
+}
 function dimerProject(s,n){
   const {d1,d2,d3,nh,nl,pol}=s.p;
-  const guide={p:{d1,d2,d3,nh,nl,pol,nc:nl,linked:true,f:s.f},n,lambda:s.lambda};
+  const guide=guideOf(s,n);
   const charts=[['Unit cell',plot.geometry],['Dimer equation',plot.residual],['Bloch bands',plot.bands]];
   const csv=[
     {name:'Dimer solution',text:['wavelength_nm,d1_nm,d2_nm,d3_nm,nh,nl,polarization,root_neff,signed_zeta,winding,decay_periods,gap_neff',
@@ -46,7 +52,7 @@ function startingValues({p,lambda,experiment}){
   if(experiment){
     const [pol,...values]=experiment.split(',');
     const saved={pol,...Object.fromEntries(keys.map((k,i)=>[k,Number(values[i])]))};
-    if(valid(saved))return saved;
+    if(valid(saved))return indicesAt({...saved,materials:p.materials,linked:true},saved.lambda);
   }
   const supplied={...p,lambda};
   return valid(supplied)?supplied:null;
@@ -130,6 +136,7 @@ export function mountDimer(host,source,viewHash){
     hash.set('experiment',[v.pol,...keys.map(k=>v[k])].join(','));
     history.replaceState(null,'','#'+hash);
     const model=new URLSearchParams(viewHash('edge').slice(1));
+    if(!v.materials)model.delete('materials');
     for(const k of ['d1','d2','d3','nl','nh','pol'])model.set(k,v[k]);
     Object.entries({nc:v.nl,linked:true,f:s.f,hold:'lambda',mode:0}).forEach(([k,x])=>model.set(k,x));
     const supported=s.f>=.08&&s.f<=.85;
@@ -154,7 +161,13 @@ export function mountDimer(host,source,viewHash){
     for(const b of dock.querySelectorAll('[data-jump]'))b.setAttribute('aria-pressed',String(b.dataset.jump===stage));
   }
   function sync(skip){
+    const [min,max]=rangeOf(v.materials,true);
     for(const el of host.querySelectorAll('[data-param]')){
+      el.disabled=!!v.materials?.[el.dataset.param];
+      if(el.dataset.param==='lambda'){
+        el.min=Math.max(700,min);
+        el.max=Math.min(2500,max);
+      }
       if(el===skip)continue;
       const x=v[el.dataset.param];
       if(el.type==='number')setParameter(el,x);
@@ -175,13 +188,15 @@ export function mountDimer(host,source,viewHash){
     const el=e.target,k=el.dataset.param;
     if(!k)return;
     const value=k==='pol'?el.value:el.type==='number'?readParameter(el):el.valueAsNumber;
-    const next={...v,[k]:value};
-    if(valid(next)){
+    let next={...v,[k]:value},problem;
+    try{next=indicesAt({...next,linked:true},next.lambda);}
+    catch(error){problem=error.message;}
+    if(!problem&&valid(next)){
       update(next,el);
       return;
     }
     const error=el.closest('.dl-controls').querySelector('.dl-error');
-    error.textContent=(value>=inputs[k][1]&&value<=inputs[k][2]?'The film index must exceed the spacer index.':`Enter a value between ${inputs[k][1]} and ${inputs[k][2]}.`)+' The plots retain the last valid settings.';
+    error.textContent=problem||(value>=inputs[k][1]&&value<=inputs[k][2]?'The film index must exceed the spacer index.':`Enter a value between ${inputs[k][1]} and ${inputs[k][2]}.`)+' The plots retain the last valid settings.';
     error.hidden=false;
     el.setAttribute('aria-invalid','true');
   }
@@ -211,7 +226,7 @@ export function mountDimer(host,source,viewHash){
     const button=e.target.closest('button');
     if(!button)return;
     if(button.dataset.action==='equal')update({...v,d1:v.d3});
-    if(button.dataset.action==='reset')update({...reference});
+    if(button.dataset.action==='reset')update(supplied?.materials?{...supplied}:{...reference});
     if(button.dataset.jump){
       const target=narrow.matches?slots.find(a=>a.dataset.live===button.dataset.jump):
         anchors.find(a=>a.dataset.stage===button.dataset.jump)||host.querySelector('h1');
@@ -227,5 +242,5 @@ export function mountDimer(host,source,viewHash){
   window.addEventListener('resize',follow,events);
   layout();
   links();
-  return {dispose:()=>abort.abort(),capture:n=>dimerProject(s,n)};
+  return {dispose:()=>abort.abort(),guide:n=>guideOf(s,n),capture:n=>dimerProject(s,n)};
 }

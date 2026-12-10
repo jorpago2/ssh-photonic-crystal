@@ -1,7 +1,8 @@
+import {sampleIndices,sampleStack} from './design-materials.js?v=54';
 import {guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
 import {envelopeLevels} from './design-envelope.js?v=37';
 import {period,edges,bisect,spectrum} from './physics.js';
-import {dimerRoot,dimerRoots} from './design-dimer.js?v=36';
+import {dimerRoot,dimerRoots} from './design-dimer.js?v=54';
 import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields,nodeCount} from './design-physics.js';
 const C=299792458;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -15,10 +16,11 @@ function modeField(p,stack,lambda,m){
  }
  return {...m,field:fieldStack(p,stack,lambda,m.neff,{samples:4}).points};
 }
-export function modes(p,stack,lambda){return solveStack(p,stack,lambda).map(m=>modeField(p,stack,lambda,m));}
+export function modes(p,stack,lambda){[p,stack]=sampleStack(p,stack,lambda);return solveStack(p,stack,lambda).map(m=>modeField(p,stack,lambda,m));}
 // Only solve the gap selected by the dimer. A thick stack can have many
 // unrelated guided modes above it. Keep the actual Sturm level for parity.
 export function dimerGapModes(p,stack,lambda,dimer){
+ [p,stack]=sampleStack(p,stack,lambda);
  const f=period(p)/lambda,x=dimer.neff*f;
  const gap=spectrum(p,f).gaps.find(g=>g.l.parity&&g.h.parity&&g.l.x<x&&x<g.h.x);
  if(!gap)return [];
@@ -28,6 +30,7 @@ export function dimerGapModes(p,stack,lambda,dimer){
  return pair.map(m=>modeField(p,stack,lambda,m));
 }
 function pick(p,stack,lambda,reference){
+ [p,stack]=sampleStack(p,stack,lambda);
  const all=solveStack(p,stack,lambda);if(!all.length)return null;
  const candidates=all.sort((a,b)=>Math.abs(a.neff-reference.neff)-Math.abs(b.neff-reference.neff)).slice(0,8);
  let best=null;for(const m of candidates){const item=modeField(p,stack,lambda,m),overlap=overlapFields(reference.field,item.field);if(!best||overlap>best.overlap)best={...item,overlap};}
@@ -137,6 +140,7 @@ export function cutoff(p,stack,start,end,count,ref,feature){
 // The Sturm level fixes the node count even without mirror symmetry.
 // Compare the fields on the centred coordinate z/L−½.
 export function designBranch(p,stack,lambda,ref,referenceLength){
+ [p,stack]=sampleStack(p,stack,lambda);
  // Only the requested Sturm level is needed at each wavelength. Its node
  // count changes at the same effective index found by solveStack.
  const level=ref.level,lo=p.nc+Math.max(1e-9,Math.abs(p.nc)*1e-10),hi=p.nh-1e-10;
@@ -166,6 +170,7 @@ export function withDimer(stack,d2,d3){
  return stack.map(a=>a.kind==='film'?{...a,thickness:d2}:a.kind==='dimer gap'?{...a,thickness:d3}:a);
 }
 function edgeBranch(p,lambda,order){
+ p=sampleIndices(p,lambda);
  const f=period(p)/lambda;
  const edge=edges(p,f).find(m=>m.order===order&&m.x>p.nc*f&&Math.abs(m.factor)<1);
  return edge?{neff:edge.x/f}:null;
@@ -262,7 +267,7 @@ function spectralDesign(o,ref,source){
     if(!(q.d1<root.limit))return null;
     const mode=designBranch(q,stack,l,prev??ref,prev?undefined:length);
     if(!mode)return null;
-    const f=period(q)/l,spec=spectrum(q,f),x=mode.neff*f,y=root.neff*f;
+    const f=period(q)/l,spec=spectrum(sampleIndices(q,l),f),x=mode.neff*f,y=root.neff*f;
     // The Sturm level preserves parity. Both indices must stay inside the
     // same internal gap even for short stacks with weak localization.
     if(!spec.gaps.some(g=>g.l.parity&&g.h.parity&&g.l.x<Math.min(x,y)&&g.h.x>Math.max(x,y)))return null;

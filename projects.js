@@ -47,7 +47,8 @@ function fileName(text){
 function description(g){
   if(!g)return '';
   const {p,n,lambda}=g;
-  return `${p.pol} at ${fmt(lambda)} nm. Layer thicknesses d₁ = ${fmt(p.d1)} nm, d₂ = ${fmt(p.d2)} nm and d₃ = ${fmt(p.d3)} nm. Film index ${fmt(p.nh)}, spacer index ${fmt(p.nl)} and cladding index ${fmt(p.nc)}. Finite models use ${n} cells.`;
+  const models=Object.entries(p.materials||{}).filter(([k])=>k!=='nc'||!p.linked).map(([k,m])=>({nh:'Film',nl:'Spacer',nc:'Cladding'})[k]+' uses '+m.name+'.').join(' ');
+  return `${p.pol} at ${fmt(lambda)} nm. Layer thicknesses d₁ = ${fmt(p.d1)} nm, d₂ = ${fmt(p.d2)} nm and d₃ = ${fmt(p.d3)} nm. Film index ${fmt(p.nh)}, spacer index ${fmt(p.nl)} and cladding index ${fmt(p.nc)}. Finite models use ${n} cells. ${models}`.trim();
 }
 
 export function installProjects(api){
