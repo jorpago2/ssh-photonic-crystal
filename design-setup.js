@@ -9,8 +9,9 @@ export const groups = [
   {title:'Spectral response', tools:['dispersion','indexDesign','groupIndex','optimize','zeros','bandwidth','cutoff','cutoffDesign']},
   {title:'Field profile', tools:['penetration','profile','inverse','apodization','overlap','isolation']},
   {title:'Edge coupling and size', tools:['minimum','coupling','couplingBand']},
-  {title:'Topology and interfaces', tools:['topoInterface','interface'],
-    description:'A local defect can also support a mode in a bandgap. To understand the origin of an interface mode, we compare the band symmetries and Zak phases of the two domains and check how the field decays on each side.'},
+  {title:'Topology and interfaces',id:'topology',
+    tools:['phase','bandgap','transition','existence','protection','bic','topoInterface','interface'],
+    description:'Start with the bands of the periodic crystal. Then choose a termination or join two domains to see whether a localized mode exists and which changes it survives.'},
   {title:'Coatings and confinement', tools:['coating','broadCoating','confinement']},
   {title:'Combined objectives and tolerances', tools:['family','algebraic','disorder','robust']}
 ];

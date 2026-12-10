@@ -21,6 +21,35 @@ const stack = (xs,y,h) => box(4,y,118,h,pale)+films(xs,y,h);
 export function goalGraphic(task) {
   let drawing;
   switch (task) {
+    case 'phase':
+      drawing=path('M25 10H117V64H25Z',ink,1.3)+
+        '<path d="M26 11H116L26 63Z" fill="#cfe6f5"/><path d="M116 11V63H26Z" fill="#fbe1c8"/>'+
+        path('M26 63L116 11',ink,1.4,true)+label(52,30,'π')+label(90,52,'0')+
+        label(12,40,'d₃')+label(71,81,'d₁');
+      break;
+    case 'bandgap':
+      drawing=box(25,27,92,21,pale)+axes('n','k'+sub('z'))+
+        path('M25 27C65 27 82 15 117 15M25 48C59 48 90 59 117 59')+
+        path('M25 27H117M25 48H117',orange,1.6,true)+label(70,42,'Δn');
+      break;
+    case 'transition':
+      drawing=axes('n','Δ / Λ')+path('M25 13L117 60')+path('M25 60L117 13',orange,2.4,true)+
+        dot(71,36.5,ink)+label(41,42,'π')+label(102,42,'0');
+      break;
+    case 'existence':
+      drawing=box(25,11,92,15,pale)+box(25,47,92,16,pale)+axes('n','d₁')+
+        path('M25 26H117M25 47H117',grey,1.3)+path('M25 36C56 36 68 36 85 47')+
+        dot(85,47)+path('M25 57L117 40',orange,1.8,true);
+      break;
+    case 'protection':
+      drawing=axes('n','Perturbation')+path('M25 20H117M25 52H117',grey,1.6)+
+        path('M25 33C54 33 75 38 93 52')+dot(93,52,orange)+path('M93 52V64',orange,1.5,true);
+      break;
+    case 'bic':
+      drawing=stack([9,16,24,31,42,49,62,69,83,90,105,112],64,14)+
+        path('M6 38H120',grey,1.2)+path('M8 9Q22 26 44 29T118 35M8 60Q22 49 44 46T118 41',orange,1.6,true)+
+        path('M8 38Q12 -12 19 38Q27 68 36 38Q46 21 55 38Q66 51 77 38Q87 28 99 38Q109 46 118 38');
+      break;
     case 'dispersion':
       drawing=axes('D')+path('M25 37H117','#8598aa',1.2,true)+
         path('M25 57C65 56 73 18 117 17');

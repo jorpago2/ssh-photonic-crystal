@@ -5,4 +5,6 @@ import {tools as boundary} from './design-boundary-tools.js?v=37';
 import {tools as tolerance} from './design-tolerance-tools.js?v=34';
 import {tools as family} from './design-family.js?v=37';
 
-export const tools={...spectrum,...profiles,...edges,...boundary,...tolerance,...family};
+import {topology} from './design-topology.js?v=39';
+
+export const tools={...topology,...spectrum,...profiles,...edges,...boundary,...tolerance,...family};

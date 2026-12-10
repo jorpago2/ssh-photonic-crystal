@@ -27,7 +27,10 @@ const spectralSearch=target=>[
   singleMode()
 ];
 
+import {topologyRoutes} from './design-topology.js?v=39';
+
 export const routes={
+  ...topologyRoutes,
   dispersion:[
     existingGuide(),
     mode('Choose the mode whose index, group index and dispersion you want to follow.'),

@@ -1,10 +1,12 @@
-import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=37';
-import {preliminaryReport} from './design-preliminary.js?v=37';
-import {spectrum} from './physics.js?v=9';
+import {topology,bulkOnly} from './design-topology.js?v=39';
+import {configureTopology,topologyPreview,suggestedNext} from './design-topology-view.js?v=39';
+import {firstModel,spectralRoute,spectralTasks,pairs,envelopes} from './design-model-routes.js?v=39';
+import {preliminaryReport} from './design-preliminary.js?v=39';
+import {period,spectrum} from './physics.js?v=9';
 import {dimerReport,localizationReport,dimerSketch as cellSketch} from './design-dimer-report.js?v=37';
 import {spectralDimerReport} from './design-spectrum-stage.js?v=37';
 import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV,reusableDispersion,spectrumSummary} from './design-dispersion-flow.js?v=37';
-import {mountSteps} from './design-steps.js?v=37';
+import {mountSteps} from './design-steps.js?v=39';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
@@ -16,12 +18,12 @@ import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
 import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=37';
-import {goalGraphic} from './design-icons.js?v=34';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=38';
+import {goalGraphic} from './design-icons.js?v=39';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=39';
 import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
-import {tools} from './design-tools.js?v=37';
+import {tools} from './design-tools.js?v=39';
 import {targetRange} from './design-toolkit.js?v=34';
 import {resolvedMode} from './design-boundary-field.js?v=34';
 Object.assign(goals,tools);
@@ -40,7 +42,7 @@ function scaleTicks(lo,hi,count){
 }
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sub=s=>`<tspan baseline-shift="-0.28em" font-size="75%">${s}</tspan>`;
-const svgLabel=s=>escapeText(s).replace(/([nEH])_(eff|g|x)/g,(_,letter,index)=>letter+sub(index));
+const svgLabel=s=>escapeText(s).replace(/([nEHk])_(eff|g|x|z)/g,(_,letter,index)=>letter+sub(index));
 const component=p=>p.pol==='TM'?'E_x':'H_x';
 function fieldKey(o){
  const feature=o.feature||o;
@@ -145,7 +147,7 @@ function chartSvg({title,xlabel,ylabel,series,stack,marker},W,pairedHeight){
   }
   flush();
  }
- return svg+`<text x="${(L+W-R)/2}" y="${H-7}" text-anchor="middle" font-size="14">${escapeText(xlabel)}</text><text transform="translate(16 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="14">${svgLabel(ylabel)}</text></svg>`;
+ return svg+`<text x="${(L+W-R)/2}" y="${H-7}" text-anchor="middle" font-size="14">${svgLabel(xlabel)}</text><text transform="translate(16 ${(T+H-B)/2}) rotate(-90)" text-anchor="middle" font-size="14">${svgLabel(ylabel)}</text></svg>`;
 }
 // Evaluate the actual layer solution densely only for the displayed mode.
 function displayField(p,stack,lambda,neff){
@@ -173,7 +175,70 @@ function disorderResults(result){
  <p>We tracked the mode in ${count} of ${data.length} realizations. Each point gives the perturbed effective index minus the unperturbed value. The dashed line marks zero shift.</p>
  <p class="hint">We select the perturbed mode by field overlap. Nearly degenerate modes can mix, so the closest field profile may change between realizations.</p></section>`;
 }
+// A bulk band, an isolated edge and an infinite tail all have useful
+// results before there is a finite mode to put in the waveguide library.
+function topologyResult(o,result,inspection={}){
+  const tool=topology[o.task],host=$('designResults');
+  state.noDesign=true;
+  state.outputOptions=o;
+  charts=[];
+  showCharts(tool.report(result,o,plot));
+  const next=$('topologyNext'),tail=o.task==='bic';
+  const destinations=tail?['algebraic']:['phase','bandgap','transition','existence','protection','topoInterface','interface','dispersion','minimum','bic'];
+  next.replaceChildren(...destinations.filter(id=>id!==o.task).map(id=>new Option(goals[id].title,id)));
+  next.value=suggestedNext[o.task];
+  $('topologyUse').textContent=tail?'Check finite truncation':'Use this cell';
+  const choose=(p,lambda=o.lambda)=>{
+    $('topologyUse').disabled=next.disabled=!p;
+    $('topologySelection').textContent=p
+      ?`${p.pol} at ${fmt(lambda)} nm. d₁ = ${fmt(p.d1)} nm, d₂ = ${fmt(p.d2)} nm, d₃ = ${fmt(p.d3)} nm.`+
+        (tail?' We keep the fitted tail and its spacer limits.':bulkOnly(o.task)?' You can set the cladding in the edge calculation.':'')
+      :'The selected termination has an extra layer. Choose an uncoated cell to continue.';
+    $('topologyUse').onclick=()=>{
+      if(!p)return;
+      const task=next.value,order=o.gap??o.order??(o.task==='transition'?1:undefined);
+      // Bulk calculations have no exterior. Restore an independently chosen
+      // cladding if it is still compatible with the new film index.
+      const prior=state.source.p;
+      const cell={...p,linked:p.linked&&p.nc===p.nl,f:period(p)/lambda};
+      if(bulkOnly(o.task)&&!prior.linked&&prior.nc<p.nh){
+        cell.nc=prior.nc;
+        cell.linked=false;
+      }
+      const source={p:cell,lambda,n:result.n??state.source.n,uniform:true,order};
+      chooseGoal(task,source);
+      const inputs=tail?{...result.inputs}:{};
+      if(order&&$('edgeGap'))inputs.edgeGap=order;
+      if(order&&$('bgOrder')&&order<=8)inputs.bgOrder=order;
+      for(const [id,value] of Object.entries(inputs)){
+        setParameter($(id),value);
+        $(id).dataset.edited='true';
+      }
+      previewStructure();
+      $('sourceBanner').hidden=false;
+      $('sourceBanner').textContent=tail?'We carried over the fitted tail, the dimer and the spacer limits. Continue through the predicted envelope to solve the truncated waveguide.':
+        'We carried over the selected unit cell, polarization and wavelength.'+
+        (task==='bic'?' This construction matches the cladding to the spacer.':bulkOnly(task)?'':' Check the cladding for this calculation.');
+    };
+  };
+  choose(result.p,result.lambda??o.lambda);
+  tool.bind?.(host,result,o,choose);
+  const controls=Array.from(host.querySelectorAll('select[id],input[type="range"][id]'));
+  for(const el of controls){
+    if(!(el.id in inspection))continue;
+    el.value=inspection[el.id];
+    el.dispatchEvent(new window.Event('input'));
+    el.dispatchEvent(new window.Event('change'));
+  }
+  $('topologyCSV').onclick=()=>downloadRows(o.task+'.csv',result.rows);
+  $('topologySave').onclick=()=>{
+    state.prepared={o,result,inspection:Object.fromEntries(controls.map(el=>[el.id,el.value]))};
+    savePrediction();
+  };
+}
+
 function draw(result,o){
+ if(topology[o.task])return topologyResult(o,result);
  charts=[];
  state.outputOptions=null;
  state.noDesign=!!result.noDesign;
@@ -382,7 +447,7 @@ function busy(active) {
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=37',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=39',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -603,6 +668,16 @@ function previewStructure(defaults=false) {
   syncCladding();
   const guide=readGuide(state.base);
   const tool=tools[state.task];
+  if(topology[state.task]){
+    if(defaults)toolDefaults(tool);
+    tool.refresh?.(guide);
+    const preview=topologyPreview(state.task,guide,state.step);
+    $('previewHeading').textContent=preview.title;
+    $('intentView').hidden=false;
+    $('intentView').innerHTML=preview.html;
+    $('geometryView').hidden=true;
+    return;
+  }
   if(defaults&&Number.isInteger(guide.n)&&guide.n>=1&&guide.n<=40){
     if(tool){
       renderDesignStructure();
@@ -881,7 +956,7 @@ function updatePredictions(){
 }
 function savePrediction(){
   const entry={source:state.source,inputs:captureInputs(),prepared:state.prepared};
-  const key=r=>JSON.stringify([r.prepared.o,r.prepared.choice?.order]);
+  const key=r=>JSON.stringify([r.prepared.o,r.prepared.choice?.order,r.prepared.inspection]);
   let i=savedPredictions.findIndex(r=>key(r)===key(entry));
   if(i<0)i=savedPredictions.length;
   savedPredictions[i]=entry;
@@ -894,18 +969,24 @@ function resumePrediction(){
   restoreInputs(r.inputs);
   previewStructure();
   state.prepared=r.prepared;
-  goTo(state.firstStep);
+  if(topology[state.task]){
+    topologyResult(r.prepared.o,r.prepared.result,r.prepared.inspection);
+    goTo(state.steps.length);
+  }else goTo(state.firstStep);
 }
 function exportPrediction(){
   const {o,result,choice}=state.prepared;
   const meta={task:o.task,polarization:o.p.pol,reference_nm:o.lambda,gap_order:choice?.order??result.data.order??o.order,
     film_index:o.p.nh,spacer_index:o.p.nl,film_nm:o.p.d2,gap_nm:o.p.d3};
   const rows=result.rows.map(row=>({...meta,...row}));
+  downloadRows(o.task+'-semi-infinite.csv',rows);
+}
+function downloadRows(filename,rows){
   const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
   const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
   const csv=[keys,...rows.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(',')).join('\r\n');
   const a=document.createElement('a');
-  a.download=o.task+'-semi-infinite.csv';
+  a.download=filename;
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -1087,6 +1168,7 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original,first=
   $('sourceBanner').hidden=!source.mode;
   $('sourceBanner').textContent=source.mode?`Starting from ${sourceLabel(source)}. ${sourceDescription(source)}`:'';
   state.steps=mountSteps(task,state.matched?spectralRoute(task):state.staged?firstModel[task]:undefined);
+  configureTopology(task);
   state.familyMode=state.staged&&task==='family'?state.steps.at(-2):null;
   state.firstStep=state.steps.findIndex(s=>s.kind==='preliminary')+1;
   $('dispersionModel').value=state.matched||state.staged?'matched':'finite';
@@ -1239,6 +1321,7 @@ function goTo(step,options=null) {
     robust:'We need a nominal finite mode to track its response to errors in individual layers.'
   };
   $('stepHint').textContent=(step===1&&finiteReason[state.task]?finiteReason[state.task]+' ':'')+current.hint+saved;
+  $('topologyActions').hidden=!finished||!topology[state.task];
   $('continuePanel').hidden=!finished||state.noDesign;
   $('designInputs').hidden=finished;
   $('modeFields').hidden=!mode;
@@ -1272,7 +1355,7 @@ function goTo(step,options=null) {
 }
 function calculate(o){
   state.loadingModes=false;
-  status('Solving the waveguide and checking the design targets…');
+  status(topology[o.task]?'Calculating the crystal response…':'Solving the waveguide and checking the design targets…');
   solve(o,({result})=>{
     state.evaluatedOnly=!!o.dimer&&!o.refineFinite;
     state.variant=0;
@@ -1284,6 +1367,11 @@ function calculate(o){
 function optionsFor(next){
   if(state.matched)return finiteInputs();
   const guide=designGuide(),task=state.task,tool=tools[task];
+  if(topology[task]){
+    const {p,lambda,n}=guide;
+    if(!(p.nh>Math.max(p.nl,p.nc)&&lambda>0))throw Error('Check the wavelength and material indices.');
+    return {task,p,lambda,...(task==='bic'?{n}:{}),...tool.read(guide)};
+  }
   if(state.staged&&envelopes.includes(task))guide.stack=state.prepared.o.stack;
   validateGuide(task,guide);
   if (!guide.stack&&!pairs.includes(task))throw Error('Check the layer sequence and dimensions.');
@@ -1388,7 +1476,7 @@ export function mountDesign(source) {
       <p class="design-lead">Start with a design goal. Where a semi-infinite model applies, we use it to predict the response before solving the finite waveguide.</p>
       <section id="savedPredictions" hidden>
         <h2>Saved predictions</h2>
-        <div class="chain-panel"><label>Single-edge or interface result<select id="predictionList"></select></label>
+        <div class="chain-panel"><label>Saved calculation<select id="predictionList"></select></label>
           <p class="hint">Open a result to inspect it or continue with a finite waveguide. Results stay in this tab until reload.</p>
           <button type="button" id="openPrediction">Open result</button></div>
       </section>
@@ -1486,6 +1574,15 @@ export function mountDesign(source) {
         </section>
         <div id="designResults" class="design-results"></div>
       </div>
+      <div id="topologyActions" hidden>
+        <div class="chain-panel">
+          <div><h2>Continue with this design</h2><p id="topologySelection" class="hint" aria-live="polite"></p></div>
+          <label>Next calculation<select id="topologyNext"></select></label>
+          <button type="button" id="topologyUse"></button>
+        </div>
+        <button type="button" id="topologySave">Save result in this tab</button>
+        <button type="button" id="topologyCSV">Download CSV</button>
+      </div>
       <div class="design-actions">
         <button type="button" id="labBack">Back</button>
         <p id="designStatus" role="status"></p>
@@ -1499,6 +1596,9 @@ export function mountDesign(source) {
     for(const other of picker.querySelectorAll('[data-category]'))other.setAttribute('aria-pressed',String(other===tab));
     for(const group of picker.querySelectorAll('[data-group]'))group.hidden=tab.dataset.category!=='all'&&tab.dataset.category!==group.dataset.group;
   };
+  const category=new URLSearchParams(window.location.search).get('group');
+  const group=groups.findIndex(g=>g.id===category);
+  if(group>=0)picker.querySelector(`[data-category="${group}"]`).click();
   $('designSource').onchange=()=>{state.sourceId=Number($('designSource').value);updatePicker();};
   updatePicker();
   $('goalPicker').querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>chooseGoal(b.dataset.goal));

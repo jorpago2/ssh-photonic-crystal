@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {groups, fields} from './design-setup.js';
 import {tools} from './design-tools.js';
+import {topology} from './design-topology.js';
 import {routes} from './design-routes.js';
 import {firstModel,spectralRoute,spectralTasks,envelopes,pairs} from './design-model-routes.js';
 
@@ -115,7 +116,7 @@ test('every listed objective has a route that assigns its actual controls and he
     const at = positions(task);
     assert.ok(at.has('operating') && at.has('materials'),task);
     const searchesCount = ['minimum','coupling','couplingBand'].includes(task);
-    assert.equal(at.has('count'),!searchesCount,task);
+    assert.equal(at.has('count'),topology[task]?task==='bic':!searchesCount,task);
     if (searchesCount) assert.ok(at.has('minCells') && at.has('maxCells'),task);
     const searchesSpacer = ['penetration','coupling','couplingBand','topoInterface'].includes(task);
     assert.equal(at.has('layers') || at.has('spacer'),!searchesSpacer,task);
@@ -127,7 +128,7 @@ test('each picker is standalone and follows its geometry, with no finite picker 
   for (const task of objectives) {
     const at = positions(task);
     const isolated = ['minimum','coupling','couplingBand','penetration'].includes(task);
-    const automatic = ['topoInterface','coating','broadCoating'].includes(task);
+    const automatic = task in topology || ['topoInterface','coating','broadCoating'].includes(task);
     assert.equal(at.has('mode'),!isolated && !automatic,task);
     assert.equal(at.has('edge'),isolated,task);
     if (automatic) continue;
