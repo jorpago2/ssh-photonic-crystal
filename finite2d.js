@@ -83,14 +83,20 @@ function show(){if(!result?.modes.length || $('mode2d').value==='')return;const 
 }
 function updateModeOptions(){
  if(!result)return;
- const filter=$('modeFilter').value, modes=result.modes;
+ const filter=$('modeFilter').value, polarization=$('polarizationFilter').value, modes=result.modes;
+ const previous=$('mode2d').value;
  $('mode2d').innerHTML='';
  for(let i=0;i<modes.length;i++){
-  const m=modes[i];if(filter!=='all'&&m.localization.kind!==filter)continue;
-  const opt=document.createElement('option');opt.value=i;opt.textContent=`Mode ${i+1} · ${m.localization.kind} · nₑff ${m.neff.toFixed(5)}`;$('mode2d').append(opt);
+  const m=modes[i],matches=(filter==='all'||m.localization.kind===filter)&&(polarization==='all'||m.polarization===polarization);
+  const row=$('results2d').querySelector('[data-mode-index="'+i+'"]');if(row)row.hidden=!matches;
+  if(!matches)continue;
+  const opt=document.createElement('option');opt.value=i;opt.textContent=`Mode ${i+1} · ${m.polarization} · ${m.localization.kind} · nₑff ${m.neff.toFixed(5)}`;$('mode2d').append(opt);
  }
+ if(Array.from($('mode2d').options).some(o=>o.value===previous))$('mode2d').value=previous;
+ const count=$('mode2d').options.length, summary=$('filterSummary');
+ if(summary)summary.textContent=`Showing ${count} of ${modes.length} calculated modes. Filters do not calculate additional modes.`;
  $('mode2d').disabled=!$('mode2d').options.length;
- if($('mode2d').disabled){$('map2d').className='map-placeholder';$('map2d').textContent=filter==='edge-localized'?'No edge-localized mode among the calculated modes. Select All calculated modes to inspect the others.':'No calculated modes in this category.';return;}
+ if($('mode2d').disabled){$('map2d').className='map-placeholder';$('map2d').textContent='No calculated modes match both filters. Change the filters or calculate more modes.';return;}
  show();
 }
 function showResults(){
@@ -98,9 +104,10 @@ function showResults(){
  for(const m of modes)m.localization=classifyLocalization(m,result.xEdgesUm,result.yEdgesUm,width,solved.height);
  const table=document.createElement('table'),head=document.createElement('tr');
  for(const t of ['Mode','nₑff','Polarization*','Localization','Edge / centre','Residual']){let th=document.createElement('th');th.textContent=t;head.append(th)}table.append(head);
- modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';for(const value of [i+1,m.neff.toFixed(6),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
+ modes.forEach((m,i)=>{const tr=document.createElement('tr'),ratio=m.localization.ratio===null?'—':Number.isFinite(m.localization.ratio)?m.localization.ratio.toFixed(2):'> 1000';tr.dataset.modeIndex=i;for(const value of [i+1,m.neff.toFixed(6),m.polarization,m.localization.kind,ratio,m.residual.toExponential(2)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}table.append(tr)});
  const scroller=document.createElement('div');scroller.className='table-scroll';scroller.append(table);$('results2d').replaceChildren(scroller);
- const note=document.createElement('p');note.className='hint';note.textContent='Localization is a field-profile diagnostic: we compare the mean |E|² in the two outer quarters of the finite structure with the central half, within the layer height. A ratio above 1 is labelled edge-localized; otherwise it is bulk-like. These labels do not establish an infinite 2D bandgap or a topological origin. * Polarization labels follow the original solver axes and indicate the dominant transverse electric component. The solver searches for both polarizations near the target; it does not filter TE or TM. A limited search can therefore return mainly one polarization.';$('results2d').append(note);
+ const summary=document.createElement('p');summary.id='filterSummary';summary.className='hint';$('results2d').append(summary);
+ const note=document.createElement('p');note.className='hint';note.textContent='Localization is a field-profile diagnostic: we compare the mean |E|² in the two outer quarters of the finite structure with the central half, within the layer height. A ratio above 1 is labelled edge-localized; otherwise it is bulk-like. These labels do not establish an infinite 2D bandgap or a topological origin. * Polarization labels are approximate and follow the original solver axes. Quasi-TE has dominant Eᶻ, while quasi-TM has dominant Eˣ, in the coordinates shown here. The solver searches both families near the target; filtering does not run another search.';$('results2d').append(note);
  const warnings=[...result.warnings],cellsAcross=Math.min(solved.d1,solved.d2,solved.d3)/result.dxUm;
  if(cellsAcross<4)warnings.push('The narrowest layer spans fewer than 4 horizontal grid cells. Treat the field and effective indices as qualitative.');
  $('warnings2d').textContent=warnings.length?warnings.join('\n'):'No eigenpair warnings. Mesh and boundary accuracy have not been verified by this calculation.';
@@ -111,6 +118,6 @@ function showResults(){
  }catch(e){$('limits').textContent=e.message;}};
 $('cancel2d').onclick=()=>{worker?.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Calculation cancelled.';$('results2d').textContent='No result.';$('map2d').textContent='No field available.';};
 for(const id of fields)$(id).addEventListener('change',()=>{geometry();if(result){$('status2d').textContent='Parameters changed. Solve again to update the results.';$('status2d').className='stale';}});
-$('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('component').onchange=show;geometry();
+$('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('polarizationFilter').onchange=updateModeOptions;$('component').onchange=show;geometry();
 
 

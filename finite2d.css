@@ -8,3 +8,6 @@ header a{color:white;text-decoration:none}.two-d{max-width:1450px;margin:auto;pa
 .two-results section{min-width:0}
 .field-controls{flex-wrap:wrap}
 #mode2d{max-width:60%;min-width:0}
+.field-controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.field-controls select{width:100%;min-width:0}
+@media(max-width:600px){.field-controls{grid-template-columns:max-content minmax(0,1fr);row-gap:8px}}
