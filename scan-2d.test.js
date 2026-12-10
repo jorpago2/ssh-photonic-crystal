@@ -94,4 +94,90 @@ test('full-vector scan follows a real WASM solution across a height and mesh cha
   assert.equal(rows[1].height,801);
   assert.ok(rows[1].overlap>.75,rows[1].reason);
   assert.ok(rows[1].residual<1e-6);
+  const map=await run2D({...options,method:'vector',v:guide,result,key:'height',values:[800,801],
+    keyY:'d3',valuesY:[199.5,200,200.5],dispersion:true});
+  assert.equal(map.length,6);
+  assert.equal(map[3].neff,rows[1].neff);
+  for(const sample of map.slice(0,4)){
+    assert.ok(sample.overlap>.75,sample.reason);
+    assert.ok(Number.isFinite(sample.D)&&Number.isFinite(sample.ng),sample.derivativeNote);
+  }
+  // Increasing d3 adds a horizontal mesh cell in this coarse example.
+  // The available candidates have insufficient overlap with the seed.
+  assert.match(map[4].reason,/overlap/);
+  assert.equal(map[4].D,null);
+});
+
+test('a geometry map matches a local spectrum, reuses the seed and reports one update per pixel',async t=>{
+  const calls=install(t,solveEIM),progress=[];
+  const scan={...options,key:'d2',values:[96,100,104],keyY:'d3',valuesY:[192,200],dispersion:true};
+  const rows=await run2D(scan,n=>progress.push(n));
+  assert.deepEqual(progress,[1,2,3,4,5,6]);
+  assert.equal(calls.length,6*5-1);
+  assert.deepEqual(rows.map(r=>[r.value,r.valueY]),[[96,192],[100,192],[104,192],[96,200],[100,200],[104,200]]);
+  const spectrum=await run2D({...options,key:'lambda',values:[998,999,1000,1001,1002]});
+  assert.equal(rows[4].D,spectrum[2].D);
+  assert.equal(rows[4].ng,spectrum[2].ng);
+  const reversed=await run2D({...scan,key:scan.keyY,values:scan.valuesY,keyY:scan.key,valuesY:scan.values});
+  for(const row of rows){
+    const other=reversed.find(r=>r.value===row.valueY&&r.valueY===row.value);
+    assert.ok(Number.isFinite(row.D),row.reason||row.derivativeNote);
+    assert.equal(row.D,other.D);
+    assert.equal(row.neff,other.neff);
+  }
+});
+
+test('a wavelength axis uses the map samples on either axis and never differentiates across holes',async t=>{
+  const calls=install(t,input=>{
+    if(input.height>.8&&Math.abs(input.lambda-.999)<1e-10)throw Error('Missing test mode');
+    return solveEIM(input);
+  });
+  const values=[998,999,1000,1001,1002];
+  const rows=await run2D({...options,key:'height',values:[800,802],keyY:'lambda',valuesY:values,dispersion:true});
+  assert.equal(calls.length,8);
+  assert.match(rows[3].reason,/Missing test mode/);
+  for(let i=0;i<rows.length;i+=2){
+    assert.ok(Number.isFinite(rows[i].D));
+    assert.equal(rows[i+1].D,null);
+    assert.equal(rows[i].lambda,values[i/2]);
+  }
+  const reversed=await run2D({...options,key:'lambda',values,keyY:'height',valuesY:[800,802]});
+  assert.deepEqual(reversed.slice(0,5).map(r=>r.D),rows.filter((_,i)=>!(i%2)).map(r=>r.D));
+});
+
+test('local derivatives preserve dispersive layers and freeze a swept index even at the seed',async t=>{
+  const calls=install(t,solveEIM);
+  const nh={kind:'table',min:995,max:1005,points:[[995,3.51],[1005,3.49]]};
+  const nl={kind:'table',min:995,max:1005,points:[[995,1.601],[1005,1.599]]};
+  const rows=await run2D({...options,v:{...v,materials:{nh,nl}},key:'nh',values:[3.5,3.501],
+    keyY:'height',valuesY:[800,801],dispersion:true});
+  assert.ok(rows.every(r=>Number.isFinite(r.D)));
+  assert.ok(calls.every(q=>q.nh===3.5||q.nh===3.501));
+  assert.ok(calls.every(q=>q.nc===q.nl));
+  assert.ok(calls.some(q=>q.nl>1.6)&&calls.some(q=>q.nl<1.6));
+});
+
+test('a local derivative failure preserves the centre mode and other map pixels',async t=>{
+  const calls=install(t,input=>{
+    if(input.height===.8&&input.lambda>1)throw Error('Missing side wavelength');
+    return solveEIM(input);
+  });
+  const scan={...options,key:'height',values:[800,802],keyY:'d3',valuesY:[199,201]};
+  const basic=await run2D(scan);
+  assert.ok(basic.every(r=>r.neff&&r.D===null));
+  assert.ok(calls.every(q=>q.lambda===1));
+  const map=await run2D({...scan,dispersion:true});
+  assert.deepEqual(map.map(r=>r.neff),basic.map(r=>r.neff));
+  assert.match(map[0].derivativeNote,/Missing side wavelength/);
+  assert.equal(map[0].D,null);
+  assert.ok(Number.isFinite(map[1].D));
+});
+
+test('aborting an auxiliary wavelength stops the map and its worker',async t=>{
+  const controller=new AbortController();
+  const calls=install(t,()=>{controller.abort();return new Promise(()=>{});});
+  const scan={...options,key:'d2',values:[100,102],keyY:'d3',valuesY:[200,202],dispersion:true};
+  await assert.rejects(run2D(scan,null,controller.signal),{name:'AbortError'});
+  assert.ok(calls[0].lambda<1);
+  assert.equal(calls.stopped,true);
 });

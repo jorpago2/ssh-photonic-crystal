@@ -4,7 +4,7 @@ import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=58';
+import {mountScan} from './scan-view.js?v=59';
 const $=id=>document.getElementById(id);
 const updateScan=mountScan($('vectorScan'));
 let worker=null, solved=null, result=null;

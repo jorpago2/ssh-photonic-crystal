@@ -2,18 +2,19 @@ import {tau,period,spectrum,edges,finiteResidual,finiteProfile,classifyBandAndFi
 import {periodicStack} from './design-physics.js?v=2';
 import {guidedLevel,guidedRange} from './design-boundary-field.js?v=34';
 import {indicesAt} from './material-laws.js?v=57';
-import {currentValue,directions,planarAt} from './scan-input.js?v=58';
+import {currentValue,directions,planarAt} from './scan-input.js?v=59';
 
 const parity=level=>level%2?'even':'odd';
 const sameEnd=(a,b)=>a.parity===b.parity&&a.cut===b.cut;
 const family=(spec,m)=>spec.roots.filter(e=>sameEnd(e,m)).reverse();
 const internalGap=(spec,x)=>spec.gaps.find(g=>g.l.parity&&g.h.parity&&x>g.l.x&&x<g.h.x);
+const gapOrder=(spec,gap)=>spec.bands.filter(b=>b.l.x>=gap.h.x-1e-9).length;
 const wavelength=p=>period(p)/p.f;
 
 // With reflection symmetry, each pair of half-cell boundary conditions
 // defines a simple ordered spectrum. The band number can change when a gap
 // closes, while parity and order within this family still identify the root.
-function identify({view,p,n,mode,key}){
+function identify({view,p,n,mode,key,keyY}){
   if(!mode||!Number.isFinite(mode.x))throw Error('Select a reference solution before starting the sweep.');
   if(view==='edge')return mode;
   const spec=spectrum(p,p.f);
@@ -24,14 +25,14 @@ function identify({view,p,n,mode,key}){
   }
   if(view!=='finite')throw Error('Choose a planar model.');
   const gap=internalGap(spec,mode.x);
-  if(key==='n'&&!gap)throw Error('For a cell-count sweep, select a mode in an internal bandgap. The number of bulk modes changes with N.');
+  if((key==='n'||keyY==='n')&&!gap)throw Error('For a cell-count sweep, select a mode in an internal bandgap. The number of bulk modes changes with N.');
   // The plot may miss closely spaced roots, so recover the actual Sturm
   // level instead of using the row number in the guided-mode table.
   const centre=mode.x/p.f;
   const roots=guidedRange(p,periodicStack(p,n),wavelength(p),centre-1e-8,centre+1e-8)
     .filter(r=>parity(r.level)===mode.parity);
   if(roots.length!==1)throw Error('The reference mode could not be uniquely resolved by its parity and index.');
-  return {...roots[0],gap,parity:mode.parity};
+  return {...roots[0],gap,order:gap?gapOrder(spec,gap):null,parity:mode.parity};
 }
 
 function bandEdge(p,seed){
@@ -55,11 +56,11 @@ function surface(p,seed){
 // For fixed N, scalar guided modes in this lossless symmetric guide are
 // ordered by node count. A change of N instead requires a new spectrum.
 // We then use the same gap and parity, even if the pair reverses order.
-function finiteRoot(p,n,seed,changeN=false){
+function finiteRoot(p,n,seed,gap=null){
   const stack=periodicStack(p,n),lambda=wavelength(p);
   let mode;
-  if(changeN){
-    const roots=guidedRange(p,stack,lambda,seed.gap.l.x/p.f,seed.gap.h.x/p.f)
+  if(gap){
+    const roots=guidedRange(p,stack,lambda,gap.l.x/p.f,gap.h.x/p.f)
       .filter(m=>parity(m.level)===seed.parity);
     if(roots.length!==1)throw Error('No unique guided mode of the selected parity was resolved in this gap.');
     mode=roots[0];
@@ -70,10 +71,10 @@ function finiteRoot(p,n,seed,changeN=false){
   return {...mode,parity:seed.parity};
 }
 
-function finiteMetrics(p,n,mode){
+function finiteMetrics(p,n,mode,spec){
   const x=mode.neff*p.f,left=-n/2,right=n/2;
   const field=finiteProfile(p,p.f,n,{x,parity:mode.parity});
-  const label=classifyBandAndField(spectrum(p,p.f),x,left,right,()=>field);
+  const label=classifyBandAndField(spec,x,left,right,()=>field);
   const {outer,middle}=label.outer==null?quarterIntegrals(field,left,right):label;
   const fraction=outer/(outer+middle);
   if(!Number.isFinite(fraction))throw Error('The field profile could not be resolved.');
@@ -96,21 +97,36 @@ function dispersion(p,n,mode,seed,view){
 }
 
 export function runPlanar(options,onProgress){
-  const {view,key,values}=options,reference=currentValue(options),seed=identify(options);
-  const rows=values.map(value=>({value,neff:null,beta:null,ng:null,D:null,reason:'',note:''}));
+  const {view,key,values,keyY,valuesY}=options,seed=identify(options);
+  const changeN=key==='n'||keyY==='n';
+  const point=coords=>({...coords,neff:null,beta:null,ng:null,D:null,reason:'',note:''});
+  const rows=keyY?valuesY.flatMap(valueY=>values.map(value=>point({value,valueY}))):values.map(value=>point({value}));
   let done=0;
   function sample(i,stopped){
     const row=rows[i];
     try{
-      const {p,n}=planarAt(options,row.value);
+      const {p,n}=planarAt(options,row.value,row.valueY);
       const {f,nh,nl,nc,d1,d2,d3,pol}=p,lambda=wavelength(p);
       Object.assign(row,{lambda,f,nh,nl,nc,d1,d2,d3,n,pol});
       if(stopped){
         row.reason='Tracking stopped at an earlier sample in this direction.';
         return;
       }
-      const m=view==='bulk'?bandEdge(p,seed):view==='edge'?surface(p,seed):finiteRoot(p,n,seed,key==='n');
-      if(view==='finite')Object.assign(row,finiteMetrics(p,n,m));
+      let m;
+      if(view==='finite'){
+        const spec=spectrum(p,p.f);
+        let gap=null;
+        if(changeN){
+          // Both band edges move when the other axis changes. Match the
+          // gap by order and symmetry before solving the finite guide.
+          gap=spec.gaps.find(g=>g.l.parity&&g.h.parity&&gapOrder(spec,g)===seed.order&&
+            sameEnd(g.h,seed.gap.h)&&sameEnd(g.l,seed.gap.l));
+          if(!gap)throw Error('The reference gap is closed or its band edges no longer match the reference symmetries.');
+          row.gap=seed.order;
+        }
+        m=finiteRoot(p,n,seed,gap);
+        Object.assign(row,finiteMetrics(p,n,m,spec));
+      }else m=view==='bulk'?bandEdge(p,seed):surface(p,seed);
       Object.assign(row,m,{beta:tau*m.neff*1000/lambda});
       if(view!=='bulk'){
         try{Object.assign(row,dispersion(p,n,m,seed,view));}
@@ -119,6 +135,13 @@ export function runPlanar(options,onProgress){
     }catch(error){row.reason=error.message;}
     finally{onProgress?.(++done);}
   }
+  // The symmetry and order labels identify each point independently.
+  // In a map, a missing neighbour need not block an entire row or column.
+  if(keyY){
+    for(let i=0;i<rows.length;i++)sample(i,false);
+    return rows;
+  }
+  const reference=currentValue(options);
   values.forEach((v,i)=>{if(v===reference)sample(i,false);});
   for(const side of directions(values,reference)){
     let stopped=false;

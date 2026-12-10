@@ -1,4 +1,4 @@
-import {currentValue,directions,vectorAt} from './scan-input.js?v=58';
+import {currentValue,directions,vectorAt} from './scan-input.js?v=59';
 import {makeSession} from './dispersion2d-run.js?v=54';
 import {differentiate} from './dispersion2d-physics.js?v=48';
 import {matchGeometry} from './design2d-match.js?v=49';
@@ -69,77 +69,133 @@ function accept(row,v,result,index){
     candidates:result.modes.length,warnings:warnings.join(' ')});
 }
 
+function emptyRow(){
+  return {neff:null,beta:null,overlap:null,runnerUp:null,fraction:null,kind:null,
+    polarization:null,parity:null,residual:null,ng:null,D:null,reason:''};
+}
+
+function spectralDerivatives(rows,wavelengths){
+  const step=wavelengths[1]-wavelengths[0];
+  const uniform=step>0&&wavelengths.every((x,i)=>!i||
+    Math.abs(x-wavelengths[i-1]-step)<=1e-9*step+16*Number.EPSILON*x);
+  if(!uniform)return rows.map(r=>({...r,derivativeNote:'Dispersion requires equally spaced wavelengths.'}));
+  // Keep failed matches in place so the stencil cannot bridge a gap.
+  // Invalid nonpositive wavelengths must not suppress the rest of the line.
+  const first=wavelengths.findIndex(l=>l>0);
+  if(first<0)return rows;
+  const positive=rows.slice(first).map((r,i)=>({...r,lambda:wavelengths[first+i]}));
+  return [...rows.slice(0,first),...differentiate(positive)];
+}
+
 export async function run2D(options,onProgress,signal){
-  const {v,method,result,index,key,values}=options;
+  const {v,method,result,index,key,values,keyY,valuesY}=options;
   const cancelled=()=>{if(signal?.aborted)throw new DOMException('Sweep cancelled.','AbortError');};
   cancelled();
   if(!result?.modes?.[index])throw Error('Select a solved 2D mode before running a sweep.');
-  const start=currentValue(options),seed=reference(v,result,index);
+  const seed=reference(v,result,index);
   const check=matchGeometry(seed.grid,0,seed.grid);
   if(check.index<0)throw Error(check.reason);
-  const settings=[];
-  const rows=values.map((value,i)=>{
-    const row={value,neff:null,beta:null,overlap:null,runnerUp:null,fraction:null,kind:null,
-      polarization:null,parity:null,residual:null,reason:''};
-    try{
-      settings[i]=value===start?v:vectorAt(options,value);
-      Object.assign(row,parameters(settings[i]));
-    }
-    catch(error){row.reason=error.message;}
-    return row;
-  });
+  const initial={ref:seed,row:{...emptyRow(),...parameters(v),overlap:1}};
+  accept(initial.row,v,result,index);
+  const x={key,values,start:currentValue(options)};
+  const y=keyY?{key:keyY,values:valuesY,start:currentValue({...options,key:keyY})}:null;
+  // Use the same physical path when the axes are interchanged. Keep
+  // wavelength on the inner loop so derivatives follow a single branch.
+  const order=['lambda','d2','d3','d1','height','nh','nl','nc','n'];
+  const swap=y&&order.indexOf(y.key)<order.indexOf(x.key);
+  const inner=swap?y:x,outer=swap?x:y;
+  const at=(a,b)=>swap?vectorAt(options,b,a):vectorAt(options,a,b);
+  const rows=new Array(values.length*(y?valuesY.length:1));
   let done=0;
-  for(const row of rows)if(row.value===start){
-    accept(row,v,result,index);
-    row.overlap=1;
-    onProgress?.(++done);
-  }
-  cancelled();
   const session=makeSession(method),stop=()=>session.stop();
   signal?.addEventListener('abort',stop,{once:true});
-  try{
+
+  // The prediction only centres the eigensolver search. The field overlap
+  // decides whether a candidate belongs to the branch.
+  async function advance(previous,next,predicted,row){
+    cancelled();
+    const settings={...next,target:Math.max(next.nc,Math.min(next.nh,predicted))};
+    if(method==='eim')settings.family=seed.mode.polarization;
+    const solved=await session.solve(settings);
+    cancelled();
+    const match=compare(previous,next,solved);
+    row.candidates=solved.modes.length;
+    row.overlap=match.overlap;
+    row.runnerUp=match.runnerUp;
+    if(match.index<0)throw Error(match.reason);
+    accept(row,next,solved,match.index);
+    return reference(next,solved,match.index);
+  }
+
+  // Retain only the previous field in each direction and the line anchor.
+  // Invalid points on one side leave the opposite side available.
+  async function trace(axis,anchor,settingsAt,visit){
+    const {start,values}=axis,centre=values.indexOf(start);
+    if(centre>=0)await visit(centre,anchor);
     for(const indices of directions(values,start)){
-      let previous=seed,lastValue=start,slope=0,stopped=false;
+      let previous=anchor.ref,last=start,slope=0;
       for(const i of indices){
         cancelled();
-        const row=rows[i];
-        if(stopped)row.reason||='Not sampled after tracking stopped on this side of the reference.';
-        else if(!row.reason){
-          try{
-            const next=settings[i];
-            // The predictor centres the eigensolver search. Only the field
-            // overlap determines which candidate continues the branch.
-            const predicted=previous.mode.neff+slope*(row.value-lastValue);
-            next.target=Math.max(next.nc,Math.min(next.nh,predicted));
-            if(method==='eim')next.family=seed.mode.polarization;
-            const solved=await session.solve(next);
-            cancelled();
-            const match=compare(previous,next,solved);
-            row.candidates=solved.modes.length;
-            row.overlap=match.overlap;
-            row.runnerUp=match.runnerUp;
-            if(match.index<0)row.reason=match.reason;
-            else{
-              accept(row,next,solved,match.index);
-              slope=(row.neff-previous.mode.neff)/(row.value-lastValue);
-              lastValue=row.value;
-              previous=reference(next,solved,match.index);
-            }
-          }catch(error){
-            if(error.name==='AbortError')throw error;
-            row.reason=error.message||'The 2D calculation failed.';
-          }
+        const value=values[i],row=emptyRow();
+        let ref=null;
+        try{
+          const next=settingsAt(value);
+          Object.assign(row,parameters(next));
+          if(previous){
+            const predicted=previous.mode.neff+slope*(value-last);
+            ref=await advance(previous,next,predicted,row);
+            slope=(row.neff-previous.mode.neff)/(value-last);
+            last=value;
+          }else row.reason=anchor.row.reason||'Not sampled after tracking stopped on this side of the reference.';
+        }catch(error){
+          if(error.name==='AbortError')throw error;
+          row.reason=error.message||'The 2D calculation failed.';
         }
-        stopped=!!row.reason;
-        onProgress?.(++done);
+        await visit(i,{ref,row});
+        previous=ref;
       }
     }
-    cancelled();
-    if(key==='lambda'&&rows.length>=5){
-      const step=values[1]-values[0];
-      if(step>0&&values.every((x,i)=>!i||Math.abs(x-values[i-1]-step)<=1e-9*step+16*Number.EPSILON*x))
-        return differentiate(rows.map(r=>({...r,lambda:r.value})));
+  }
+
+  // Local dispersion keeps both swept coordinates fixed. Recreate the
+  // material assignment even at the seed, where a swept index may have
+  // replaced a wavelength-dependent law by a constant.
+  async function localDispersion(row,ref,geometry){
+    const lambda=row.lambda,h=.001*lambda;
+    const wavelengths=[-2,-1,0,1,2].map(j=>lambda+j*h);
+    const line={start:lambda,values:wavelengths},samples=[];
+    await trace(line,{ref,row},l=>vectorAt({v:geometry,linked:geometry.linked,key:'lambda'},l),
+      (i,s)=>{samples[i]=s.row;});
+    const failed=[1,3,0,4].find(i=>samples[i].reason);
+    if(failed!==undefined){
+      row.derivativeNote='Local dispersion unavailable at '+Number(wavelengths[failed].toPrecision(7))+
+        ' nm. '+samples[failed].reason;
+      return;
     }
+    const {ng,D,derivativeNote}=spectralDerivatives(samples,wavelengths)[2];
+    Object.assign(row,{ng,D,derivativeNote});
+  }
+
+  async function line(j,anchor){
+    const b=outer?.values[j],lineRows=[];
+    const position=i=>swap?i*values.length+j:j*values.length+i;
+    await trace(inner,anchor,a=>at(a,b),async(i,sample)=>{
+      cancelled();
+      const a=inner.values[i];
+      const row={...sample.row,value:swap?b:a};
+      if(y)row.valueY=swap?a:b;
+      if(y&&options.dispersion&&inner.key!=='lambda'&&sample.ref)
+        await localDispersion(row,sample.ref,at(a,b));
+      lineRows[i]=row;
+      onProgress?.(++done);
+    });
+    const output=inner.key==='lambda'?spectralDerivatives(lineRows,inner.values):lineRows;
+    output.forEach((row,i)=>{rows[position(i)]=row;});
+  }
+  try{
+    if(outer)await trace(outer,initial,b=>at(inner.start,b),line);
+    else await line(0,initial);
+    cancelled();
     return rows;
   }finally{
     signal?.removeEventListener('abort',stop);

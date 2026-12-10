@@ -62,32 +62,48 @@ function applyIndex(q,key,value){
  if(key==='nc')q.linked=false;
  q[key]=value;
 }
-export function planarAt({p,n=1,key,hold,view},value){
- const q={...p},L=period(p);
- let lambda=L/p.f;
- if(key==='n')n=value;
- else if(key==='lambda')lambda=value;
- else if(key==='f')lambda=L/value;
- else if(key==='delta'){
-   const mid=(p.d1+p.d3)/2;
-   q.d1=mid-2*L*value;
-   q.d3=mid+2*L*value;
- }else if(['d1','d2','d3'].includes(key)){
-   q[key]=value;
-   if(hold==='f')lambda=period(q)/p.f;
- }else applyIndex(q,key,value);
+export function compatibleAxes(a,b){
+ return a!==b&&!(a==='lambda'&&b==='f'||a==='f'&&b==='lambda');
+}
+function coordinates(key,x,keyY,y){
+ if(!keyY)return {[key]:x};
+ if(!compatibleAxes(key,keyY))throw Error('Choose two independent parameters.');
+ if(!Number.isFinite(y))throw Error('Enter a finite value for the second parameter.');
+ return {[key]:x,[keyY]:y};
+}
+
+export function planarAt({p,n=1,key,keyY,hold,view},value,valueY){
+ const t=coordinates(key,value,keyY,valueY),q={...p};
+ n=t.n??n;
+ for(const k of ['d1','d2','d3'])if(k in t)q[k]=t[k];
+ for(const k of indices)if(k in t)applyIndex(q,k,t[k]);
+ // Impose 4Δ/Λ = (d3-d1)/Λ after applying the other dimension.
+ if('delta' in t){
+   const a=4*t.delta;
+   if('d1' in t)q.d3=((1+a)*q.d1+2*a*q.d2)/(1-a);
+   else if('d3' in t)q.d1=((1-a)*q.d3-2*a*q.d2)/(1+a);
+   else{
+     const mid=(p.d1+p.d3)/2,shift=a*(mid+q.d2);
+     q.d1=mid-shift;
+     q.d3=mid+shift;
+   }
+ }
  if(![q.d1,q.d2,q.d3].every(x=>x>=10-1e-10&&x<=800+1e-10))throw Error('Layer thicknesses must lie between 10 and 800 nm.');
+ // Evaluate all material laws only once, at the wavelength of the final cell.
+ const lambda=t.lambda??('f' in t?period(q)/t.f:hold==='f'?period(q)/p.f:period(p)/p.f);
  q.f=period(q)/lambda;
  if(!(q.f>=.08-1e-12&&q.f<=.85+1e-12))throw Error('Λ/λ is outside the 1D range of 0.08 to 0.85.');
  const updated=indicesAt(q,lambda);
  check(updated,n,view==='bulk');
  return {p:updated,n};
 }
-export function vectorAt({v,linked,key},value){
+export function vectorAt({v,linked,key,keyY},value,valueY){
  const q={...v,linked};
- if(lengths.includes(key))q[key]=value/1000;
- else if(key==='n')q.n=value;
- else applyIndex(q,key,value);
+ for(const [k,x] of Object.entries(coordinates(key,value,keyY,valueY))){
+   if(lengths.includes(k))q[k]=x/1000;
+   else if(k==='n')q.n=x;
+   else applyIndex(q,k,x);
+ }
  if(![q.d1,q.d2,q.d3].every(x=>x>=.01&&x<=10))throw Error('Layer thicknesses must lie between 10 and 10 000 nm.');
  if(!(q.height>=.05&&q.height<=1000&&q.lambda>=.2&&q.lambda<=1000))throw Error('Use the height and wavelength ranges of the 2D solver.');
  const updated=indicesAt(q,q.lambda*1000);

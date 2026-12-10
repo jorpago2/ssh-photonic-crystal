@@ -1,5 +1,6 @@
-import {parameters,keysFor,currentValue,sampleValues,suggestedRange} from './scan-input.js?v=58';
+import {parameters,keysFor,currentValue,sampleValues,suggestedRange,compatibleAxes} from './scan-input.js?v=59';
 import {scanPlot} from './scan-plot.js?v=58';
+import {scanMap} from './scan-map.js?v=59';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
@@ -15,7 +16,7 @@ const csvNames={lambda:'lambda_nm',d1:'d1_nm',d2:'d2_nm',d3:'d3_nm',height:'heig
  beta:'beta_per_um',depth:'amplitude_depth_um',D:'D_fs_per_nm_cm',fraction:'outer_quarters_fraction',f:'period_over_lambda'};
 function planarWorker(options,progress,signal){
  return new Promise((resolve,reject)=>{
-   const worker=new Worker(new URL('./scan-worker.js?v=58',import.meta.url),{type:'module'});
+   const worker=new Worker(new URL('./scan-worker.js?v=59',import.meta.url),{type:'module'});
    const stop=()=>{worker.terminate();signal.removeEventListener('abort',cancel);};
    const cancel=()=>{stop();reject(new DOMException('Sweep cancelled.','AbortError'));};
    signal.addEventListener('abort',cancel,{once:true});
@@ -35,21 +36,25 @@ function modeLabel(o,m,i){
    o.view==='finite'?'Mode '+m.number+', '+m.parity+', '+m.kind:'Gap '+m.order;
  return label+', effective index '+fmt(n);
 }
+const variesPeriod=keys=>keys.some(k=>['d1','d2','d3'].includes(k));
+const spectral=keys=>keys.includes('lambda')||keys.includes('f');
 function description(o){
- const key=o.key,linked=o.v?o.linked:o.p.linked;
+ const keys=[o.key,o.keyY],linked=o.v?o.linked:o.p.linked;
  const notes=[];
- if(['d1','d2','d3'].includes(key)&&o.hold==='f'&&!o.v)
-   notes.push('The period changes, so λ changes with it to keep Λ/λ fixed.');
- else if(!['lambda','f'].includes(key))
+ if(!spectral(keys)&&variesPeriod(keys)&&o.hold==='f'&&!o.v)
+   notes.push('As the period changes, λ changes with it to keep Λ/λ at '+fmt(o.p.f)+'.');
+ else if(!spectral(keys))
    notes.push('The vacuum wavelength stays at '+fmt(currentValue({...o,key:'lambda'}))+' nm.');
- if(key==='delta')notes.push('The two spacers change in opposite directions at fixed period and film thickness.');
- if(key==='nl'&&linked&&o.view!=='bulk')notes.push('The cladding follows the spacer index.');
- if(key==='nc'&&linked)notes.push('Only the cladding changes. We release the index match for this sweep.');
- if((o.v??o.p).materials?.[key]||key==='nc'&&linked&&(o.v??o.p).materials?.nl)
-   notes.push('The swept index replaces its material law with a constant at each point.');
- if(key==='n')notes.push('We round the sample positions to whole cells.'+(o.view==='finite'?' Choose a starting mode in an internal bandgap.':''));
+ if(keys.includes('delta'))notes.push(keys.includes('d1')?'We adjust d₃ to obtain each Δ/Λ.':
+   keys.includes('d3')?'We adjust d₁ to obtain each Δ/Λ.':'We vary the two spacers at fixed d₁ + d₃.');
+ if(keys.includes('nc')&&linked)notes.push('We release the cladding match for this sweep.');
+ else if(keys.includes('nl')&&linked&&o.view!=='bulk')notes.push('The cladding follows the spacer index.');
+ const materials=(o.v??o.p).materials;
+ if(keys.some(k=>materials?.[k]||k==='nc'&&linked&&materials?.nl))
+   notes.push('Each swept index replaces its material law with a constant at that point.');
+ if(keys.includes('n'))notes.push('We round the sample positions to whole cells.'+(o.view==='finite'?' Choose a starting mode in an internal bandgap.':''));
  if(o.v&&o.v.count===1)notes.push('With one candidate, the solver cannot check for competing modes.');
- if(o.v&&o.method==='vector')notes.push('Each point requires a full-vector solve. Start with a short range and a few points.');
+ if(o.method==='vector')notes.push('Full-vector calculations can take time. Start with a coarse grid.');
  return notes.join(' ');
 }
 const tracking={
@@ -60,22 +65,32 @@ const tracking={
 };
 const derivatives=' We estimate group index and dispersion from five nearby wavelengths at each point, keeping the geometry fixed.';
 
+function axisInputs(suffix){
+ const axis=suffix?'Y':'X';
+ return `<div class="scan-grid" ${suffix?'data-s="second" hidden':''}>
+   <label><span data-s="label${suffix}">${axis} parameter</span><select data-s="key${suffix}"></select></label>
+   <label>Start<input data-s="lo${suffix}" aria-label="${axis} start" type="number" step="any"></label>
+   <label>End<input data-s="hi${suffix}" aria-label="${axis} end" type="number" step="any"></label>
+   <label>Points<input data-s="count${suffix}" aria-label="${axis} points" type="number" min="2" max="501" step="1"></label>
+ </div>`;
+}
+
 export function mountScan(host){
  host.classList.add('parameter-scan');
  host.innerHTML=`<summary>Parameter sweep</summary>
  <div class="scan-body">
   <p data-s="empty" class="hint"></p>
   <div data-s="setup" hidden>
-   <div class="scan-grid">
-    <label>Parameter<select data-s="key"></select></label>
-    <label>Start<input data-s="lo" type="number" step="any"></label>
-    <label>End<input data-s="hi" type="number" step="any"></label>
-    <label>Points<input data-s="count" type="number" min="2" max="501" step="1"></label>
+   <div class="scan-type" role="group" aria-label="Sweep dimensions">
+    <button type="button" data-s="line" aria-pressed="true">One parameter</button>
+    <button type="button" data-s="map" aria-pressed="false">Two parameters</button>
    </div>
+   ${axisInputs('')}${axisInputs('Y')}
    <div class="scan-branch">
     <label>Starting solution<select data-s="mode"></select></label>
     <label data-s="lock">Keep fixed<select data-s="hold"><option value="lambda">Wavelength λ</option><option value="f">Normalized frequency Λ/λ</option></select></label>
    </div>
+   <label class="scan-derivative" data-s="extra" hidden><input type="checkbox" data-s="dispersion">Calculate group index and dispersion</label>
    <p class="hint" data-s="hint"></p>
    <details class="scan-method"><summary>How we follow the mode</summary><p data-s="method"></p></details>
    <div class="scan-actions"><button type="button" class="scan-run" data-s="run">Run sweep</button>
@@ -88,7 +103,8 @@ export function mountScan(host){
    <div class="scan-display">
     <div data-s="figure"></div>
     <div class="scan-inspect">
-     <label>Inspect point <strong data-s="position"></strong><input data-s="point" type="range" min="0" step="1"></label>
+     <label><span data-s="inspectX">Inspect point</span> <strong data-s="position"></strong><input data-s="point" type="range" min="0" step="1"></label>
+     <label data-s="inspectY" hidden>Y sample <strong data-s="positionY"></strong><input data-s="pointY" type="range" min="0" step="1"></label>
      <dl data-s="values"></dl><p data-s="note"></p>
     </div>
    </div>
@@ -96,8 +112,9 @@ export function mountScan(host){
   </div>
  </div>`;
  const ui=Object.fromEntries([...host.querySelectorAll('[data-s]')].map(e=>[e.dataset.s,e]));
- let base=null,signature='',rows=[],active=null,reference=0,selected=0;
- const options=()=>({...base,key:ui.key.value,hold:ui.hold.value});
+ let base=null,signature='',rows=[],active=null,reference=0,referenceY=0,selected=0;
+ let map=false,nx=0,first=true;
+ const options=()=>({...base,key:ui.key.value,keyY:map?ui.keyY.value:undefined,hold:ui.hold.value});
  const modes=()=>base.v?base.result.modes:base.modes;
  const running=on=>{ui.run.disabled=on;ui.cancel.hidden=!on;};
  function reset(){
@@ -105,65 +122,130 @@ export function mountScan(host){
    rows=[];ui.figure.replaceChildren();ui.output.hidden=true;ui.status.textContent='';
  }
  function explain(){
-   const o=options();
-   ui.lock.hidden=!!o.v||!['d1','d2','d3'].includes(o.key);
-   ui.hint.textContent='Starting value '+fmt(currentValue(o))+(lengths.has(o.key)?' nm. ':'. ')+description(o);
-   ui.method.textContent=tracking[o.view]+(['edge','finite'].includes(o.view)?derivatives:
-     o.v?' For wavelength sweeps, we estimate group index and dispersion from five consecutive matched points. Near the ends we use off-centre or one-sided differences.':'')+
+   const o=options(),axes=[o.key,o.keyY].filter(Boolean),wave=axes.includes('lambda');
+   ui.lock.hidden=!!o.v||!variesPeriod(axes)||spectral(axes);
+   ui.extra.hidden=!map||!o.v||wave;
+   const start=axes.map(key=>fmt(currentValue({...o,key}))+(lengths.has(key)?' nm':'')).join(' and ');
+   const total=ui.count.valueAsNumber*(map?ui.countY.valueAsNumber:1);
+   const detail=['Starting '+(map?'values ':'value ')+start+'.',description(o)];
+   if(map&&Number.isInteger(total)&&total>0){
+     detail.push(total.toLocaleString('en-US')+' parameter pairs.');
+     if(!ui.extra.hidden&&ui.dispersion.checked)detail.push('Dispersion requires four additional wavelength solves per matched point.');
+     if(o.v&&wave)detail.push('Dispersion requires at least five consecutive matched wavelengths.');
+     if(total>10000)detail.push('This grid can take substantial time and memory, especially on mobile.');
+   }
+   ui.hint.textContent=detail.join(' ');
+   ui.method.textContent=tracking[o.view]+(['edge','finite'].includes(o.view)||!ui.extra.hidden&&ui.dispersion.checked?derivatives:
+     o.v&&wave?' We estimate group index and dispersion from five consecutive matched wavelengths. Near the ends we use off-centre or one-sided differences.':'')+
+     (map&&o.v?' We track the mode along one parameter and use those solutions to start sweeps along the other. Near crossings, check the overlap and reduce the step if necessary.':'')+
      ' If a point is missing, inspect it for the reason. A failed match alone does not establish cutoff.';
+   ui.run.textContent=map?'Calculate map':'Run sweep';
  }
- function defaults(){
-   reset();
-   const o=options(),[lo,hi]=suggestedRange(o);
-   setParameter(ui.lo,lo);setParameter(ui.hi,hi);
-   if(ui.lo.value===ui.hi.value&&lo!==hi){setParameter(ui.lo,lo,true);setParameter(ui.hi,hi,true);}
-   ui.count.value=o.key==='n'?hi-lo+1:o.method==='vector'?5:o.v?11:31;
-   ui.lo.step=ui.hi.step=o.key==='n'?'1':'any';
+ function defaultAxis(suffix){
+   const key=ui['key'+suffix].value,o={...base,key},x=currentValue(o);
+   const loInput=ui['lo'+suffix],hiInput=ui['hi'+suffix];
+   let [lo,hi]=suggestedRange(o);
+   // A wider planar example includes both dispersion signs. Vector mode
+   // tracking needs smaller steps when the search returns few candidates.
+   if(map&&!base.v&&['d2','d3'].includes(key)){
+     lo=Math.max(10,.5*x);hi=Math.min(800,1.5*x);
+   }
+   if(map&&base.method==='vector'&&key!=='n'){
+     lo=Math.max(lo,.98*x);hi=Math.min(hi,1.02*x);
+   }
+   setParameter(loInput,lo);setParameter(hiInput,hi);
+   if(loInput.value===hiInput.value&&lo!==hi){setParameter(loInput,lo,true);setParameter(hiInput,hi,true);}
+   const count=map?(base.method==='vector'?3:base.v?11:21):(base.method==='vector'?5:base.v?11:31);
+   ui['count'+suffix].value=key==='n'?hi-lo+1:key==='lambda'&&base.v?Math.max(count,5):count;
+   loInput.step=hiInput.step=key==='n'?'1':'any';
+ }
+ function secondAxis(preferred){
+   const available=keysFor(base.view).filter(k=>compatibleAxes(ui.key.value,k));
+   ui.keyY.replaceChildren(...available.map(k=>new Option(parameters[k],k)));
+   ui.keyY.value=[preferred,'d3','d2'].find(k=>available.includes(k));
+ }
+ function configure(two,x,y){
+   reset();map=two;
+   ui.line.setAttribute('aria-pressed',String(!map));
+   ui.map.setAttribute('aria-pressed',String(map));
+   ui.second.hidden=ui.inspectY.hidden=!map;
+   ui.label.textContent=map?'X parameter':'Parameter';
+   ui.inspectX.textContent=map?'X sample':'Inspect point';
+   ui.key.value=keysFor(base.view).includes(x)?x:map?'d2':'d1';
+   secondAxis(y);
+   defaultAxis('');defaultAxis('Y');
    explain();
  }
  function draw(){
-   if(!rows.length||!host.open||ui.figure.clientWidth<1)return;
+   if(!rows.length||!host.open||ui.figure.hidden||ui.figure.clientWidth<1)return;
    const key=ui.metric.value,series=key==='fraction'?rows.map(r=>({...r,fraction:r.fraction==null?null:100*r.fraction})):rows;
-   const plot=scanPlot({rows:series,key,xlabel:parameters[ui.key.value],ylabel:metrics[key],
-     width:ui.figure.clientWidth,selected,reference,onSelect:inspect});
+   const args={rows:series,key,xlabel:parameters[ui.key.value],width:ui.figure.clientWidth,selected,reference,onSelect:inspect};
+   const plot=map?scanMap({...args,ylabel:parameters[ui.keyY.value],zlabel:metrics[key],referenceY}):
+     scanPlot({...args,ylabel:metrics[key]});
    ui.figure.replaceChildren(plot);
  }
  function inspect(index){
-   selected=index;ui.point.value=index;
-   const r=rows[index];
-   ui.position.textContent=(index+1)+' / '+rows.length;
+   selected=index;
+   const i=index%nx,j=Math.floor(index/nx),r=rows[index];
+   ui.point.value=i;ui.pointY.value=j;
+   ui.position.textContent=(i+1)+' / '+nx;
+   ui.positionY.textContent=(j+1)+' / '+(rows.length/nx);
    ui.values.replaceChildren();
    const add=(name,value)=>{
      const dt=document.createElement('dt'),dd=document.createElement('dd');
      dt.textContent=name;dd.textContent=value;ui.values.append(dt,dd);
    };
    add(parameters[ui.key.value],fmt(r.value));
-   for(const k of Object.keys(metrics)){
-     if(k===ui.key.value||!Number.isFinite(r[k]))continue;
-     if(['lambda','f'].includes(k)&&!rows.some(t=>Number.isFinite(t[k])&&Math.abs(t[k]-r[k])>1e-10))continue;
+   if(map)add(parameters[ui.keyY.value],fmt(r.valueY));
+   for(const option of ui.metric.options){
+     const k=option.value;
+     if(!Number.isFinite(r[k]))continue;
      add(metrics[k],fmt(k==='fraction'?100*r[k]:r[k]));
    }
    for(const [k,label] of [['band','Band'],['zak','Zak phase'],['gap','Gap'],['parity','Parity'],['kind','Localization'],['polarization','Polarization']])
      if(r[k]!=null)add(label,r[k]);
    ui.note.textContent=[r.reason,r.note,r.derivativeNote,r.warnings].filter(Boolean).join(' ');
-   draw();
+   const svg=ui.figure.firstElementChild;
+   if(map&&svg?.selectCell)svg.selectCell(index);
+   else draw();
+ }
+ function caption(){
+   const key=ui.metric.value;
+   const count=rows.filter(r=>Number.isFinite(r.neff)&&Number.isFinite(r[key])).length;
+   if(map){
+     ui.caption.textContent='Select a cell or use the two sliders. '+count+' of '+rows.length+' cells have a value for this quantity.'+
+       (count<rows.length?' Inspect a hatched cell to see why its value is unavailable.':'')+
+       (key==='D'?' Positive D indicates anomalous dispersion and negative D indicates normal dispersion. The black contour estimates D = 0 where the samples bracket a zero.':'');
+   }else{
+     const issue=rows.find(r=>r.reason&&!/^Not sampled|^Tracking stopped at an earlier/.test(r.reason))?.reason;
+     ui.caption.textContent=(count?'Select a point on the curve or move the slider. The grey dashed line marks the starting value when it lies in range. ':'')+
+       (issue?'Some points are missing. '+issue:'');
+   }
  }
  function present(){
    const valid=rows.filter(r=>Number.isFinite(r.neff));
    ui.status.textContent=valid.length+' of '+rows.length+' points resolved.';
-   const keys=Object.keys(metrics).filter(k=>k!==ui.key.value&&rows.some(r=>Number.isFinite(r[k]))&&
-     (!['lambda','f'].includes(k)||rows.some(r=>Number.isFinite(r[k])&&Math.abs(r[k]-valid[0]?.[k])>1e-10)));
+   const keys=Object.keys(metrics).filter(k=>k!==ui.key.value&&(!map||k!==ui.keyY.value)&&valid.some(r=>Number.isFinite(r[k]))&&
+     (!['lambda','f'].includes(k)||valid.some(r=>Number.isFinite(r[k])&&Math.abs(r[k]-valid[0]?.[k])>1e-10)));
+   const expectsD=map&&(base.view==='edge'||base.view==='finite'||base.v&&
+     (ui.key.value==='lambda'||ui.keyY.value==='lambda'||!ui.extra.hidden&&ui.dispersion.checked));
+   if(expectsD&&!keys.includes('D'))ui.status.textContent+=' Dispersion is unavailable on this grid. Inspect a point for details.';
    const previous=ui.metric.value;
    ui.metric.replaceChildren(...keys.map(k=>new Option(metrics[k],k)));
-   if(keys.includes(previous))ui.metric.value=previous;
+   if(map&&keys.includes('D'))ui.metric.value='D';
+   else if(keys.includes(previous))ui.metric.value=previous;
    ui.output.hidden=false;
    ui.metric.disabled=ui.svg.disabled=ui.figure.hidden=!valid.length;
-   ui.point.max=rows.length-1;
-   const firstIssue=rows.find(r=>r.reason&&!/^Not sampled|^Tracking stopped at an earlier/.test(r.reason))?.reason;
-   ui.caption.textContent=(valid.length?'Select a point on the curve or move the slider. The grey dashed line marks the starting value when it lies in range. ':'')+
-     (firstIssue?'Some points are missing. '+firstIssue:'');
+   ui.point.max=nx-1;
+   ui.pointY.max=rows.length/nx-1;
+   const dx=rows[nx-1].value-rows[0].value,dy=map?rows.at(-1).valueY-rows[0].valueY:1;
+   const distance=r=>Math.hypot((r.value-reference)/dx,map?(r.valueY-referenceY)/dy:0);
    const pool=valid.length?valid:rows;
-   inspect(rows.indexOf(pool.reduce((a,b)=>Math.abs(a.value-reference)<=Math.abs(b.value-reference)?a:b)));
+   inspect(rows.indexOf(pool.reduce((a,b)=>distance(a)<=distance(b)?a:b)));
+   caption();
+ }
+ function samples(suffix,ref){
+   return sampleValues(ui['key'+suffix].value,readParameter(ui['lo'+suffix]),readParameter(ui['hi'+suffix]),ui['count'+suffix].valueAsNumber,ref);
  }
  async function run(){
    reset();
@@ -171,28 +253,42 @@ export function mountScan(host){
    try{
      const o=options(),i=Number(ui.mode.value);
      reference=currentValue(o);
-     const values=sampleValues(o.key,readParameter(ui.lo),readParameter(ui.hi),ui.count.valueAsNumber,reference);
+     referenceY=map?currentValue({...o,key:o.keyY}):0;
+     const values=samples('',reference),valuesY=map?samples('Y',referenceY):undefined;
+     nx=values.length;
+     const total=nx*(valuesY?.length??1);
      running(true);
-     const progress=n=>{if(active===job)ui.status.textContent='Calculating '+n+' / '+values.length+' points…';};
+     const progress=n=>{if(active===job)ui.status.textContent='Calculating '+n+' / '+total+' points…';};
      progress(0);
-     const data=o.v?await (await import('./scan-2d.js?v=58')).run2D({...o,index:i,values},progress,job.signal):
-       await planarWorker({view:o.view,p:o.p,n:o.n,key:o.key,hold:o.hold,mode:modes()[i],values},progress,job.signal);
+     const grid={key:o.key,keyY:o.keyY,values,valuesY};
+     const data=o.v?await (await import('./scan-2d.js?v=59')).run2D({...o,...grid,index:i,dispersion:!ui.extra.hidden&&ui.dispersion.checked},progress,job.signal):
+       await planarWorker({...grid,view:o.view,p:o.p,n:o.n,hold:o.hold,mode:modes()[i]},progress,job.signal);
      if(active!==job)return;
      rows=data;present();
    }catch(error){if(active===job)ui.status.textContent=error.message;}
    finally{if(active===job){active=null;running(false);}}
  }
- ui.key.onchange=defaults;
- for(const el of [ui.lo,ui.hi,ui.count,ui.mode,ui.hold])el.oninput=()=>{reset();explain();};
+ ui.line.onclick=()=>{if(map){ui.hold.value=base.hold??'lambda';configure(false);}};
+ ui.map.onclick=()=>{if(!map){ui.hold.value='lambda';configure(true);}};
+ ui.key.onchange=()=>{
+   reset();
+   const y=ui.keyY.value;
+   secondAxis(y);defaultAxis('');
+   if(y!==ui.keyY.value)defaultAxis('Y');
+   explain();
+ };
+ ui.keyY.onchange=()=>{reset();defaultAxis('Y');explain();};
+ for(const el of [ui.lo,ui.hi,ui.count,ui.loY,ui.hiY,ui.countY,ui.mode,ui.hold,ui.dispersion])
+   el.oninput=()=>{reset();explain();};
  ui.run.onclick=run;
  ui.cancel.onclick=()=>{reset();ui.status.textContent='Sweep cancelled.';};
- ui.point.oninput=()=>inspect(ui.point.valueAsNumber);
- ui.metric.onchange=draw;
- const filename=()=>'ssh-'+base.view+'-'+ui.key.value;
+ ui.point.oninput=ui.pointY.oninput=()=>inspect(ui.pointY.valueAsNumber*nx+ui.point.valueAsNumber);
+ ui.metric.onchange=()=>{draw();caption();};
+ const filename=()=>'ssh-'+base.view+'-'+ui.key.value+(map?'-'+ui.keyY.value:'');
  ui.csv.onclick=()=>{
    const o=options(),i=Number(ui.mode.value);
-   const meta={model:o.method??o.view,parameter:o.key,reference,starting_solution:modeLabel(o,modes()[i],i),
-     polarization:o.p?.pol,hold:ui.lock.hidden?'':o.hold};
+   const meta={model:o.method??o.view,parameter:o.key,reference,...(map?{parameter_y:o.keyY,reference_y:referenceY}:{}),
+     starting_solution:modeLabel(o,modes()[i],i),polarization:o.p?.pol,hold:ui.lock.hidden?'':o.hold};
    const data=rows.map(r=>({...meta,...Object.fromEntries(Object.entries(r).map(([k,v])=>[csvNames[k]??k,v]))}));
    downloadFile(filename()+'.csv',rowsCSV(data),'text/csv;charset=utf-8');
  };
@@ -210,14 +306,17 @@ export function mountScan(host){
      ui.empty.textContent=next?'No '+names[next.view]+' is available at this operating point. Change the starting parameters.':'Solve the cross-section and select a mode above the field map to start a sweep.';
      return;
    }
-   const requested=!old&&new URLSearchParams(location.search).get('sweep');
-   const key=requested||ui.key.value;
+   const query=new URLSearchParams(location.search);
+   const requested=first&&query.get('sweep'),against=first&&query.get('against');
+   const key=requested||ui.key.value,y=against||ui.keyY.value;
    if(keysFor(base.view).includes(requested))host.open=true;
+   if(against&&keysFor(base.view).includes(against)&&compatibleAxes(key,against))map=true;
    ui.key.replaceChildren(...keysFor(base.view).map(k=>new Option(parameters[k],k)));
-   if(keysFor(base.view).includes(key))ui.key.value=key;
    ui.mode.replaceChildren(...modes().map((m,i)=>new Option(modeLabel(base,m,i),i)));
    ui.mode.value=String(Math.max(0,base.index));
-   if(!old||old.hold!==base.hold)ui.hold.value=base.hold??'lambda';
-   defaults();
+   if(first||!map&&old?.hold!==base.hold)ui.hold.value=map?'lambda':base.hold??'lambda';
+   if(first||old?.method!==base.method)ui.dispersion.checked=base.method==='eim';
+   first=false;
+   configure(map,key,y);
  };
 }

@@ -13,6 +13,13 @@
 .scan-body :is(select,input,button) {min-width:0;font-size:14px;color:var(--fg);margin:0}
 .scan-body :is(select,input) {width:100%}
 .scan-grid,.scan-branch {display:grid;gap:14px;align-items:end;grid-template-columns:2fr repeat(3,minmax(80px,1fr))}
+.scan-type {display:flex;margin-bottom:16px}
+.scan-type button {padding:7px 15px;border-radius:4px 0 0 4px}
+.scan-type button+button {margin-left:-1px;border-radius:0 4px 4px 0}
+.scan-type button[aria-pressed=true] {background:var(--soft);color:var(--accent);border-color:var(--accent);font-weight:600;position:relative}
+.scan-grid+.scan-grid {margin-top:12px}
+.scan-body .scan-derivative {display:flex;align-items:center;margin-top:12px;gap:8px;color:var(--fg)}
+.scan-body .scan-derivative input {width:auto;accent-color:var(--accent)}
 .scan-branch {grid-template-columns:1.55fr 1fr;margin-top:12px}
 .scan-body .hint,.scan-method p {margin:10px 0}
 .scan-body > .hint {margin:0}
@@ -45,5 +52,6 @@
   .scan-display {gap:12px}
 }
 @container (max-width:520px) {
+  .scan-type button {flex:1;padding:8px 4px}
   .scan-tools label {width:100%}
 }
