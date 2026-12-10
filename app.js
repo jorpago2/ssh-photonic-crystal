@@ -56,7 +56,64 @@ let p = { ...defaults },
   key = "",
   timer;
 const url = new URLSearchParams(location.hash.slice(1));
-$("open2d").onclick = () => { location.href = "finite2d.html" + location.hash; };
+const initial2DSource = url.get("view") === "2d" ? location.hash : null;
+let twoDModule, twoDSourceKey = "";
+async function show2d(sourceHash = location.hash) {
+  const button = $("open2d");
+  button.disabled = true;
+  try {
+    const source = new URLSearchParams(sourceHash.replace(/^#/, ""));
+    source.delete("view");
+    const key = source.toString();
+    if (!twoDModule) {
+      const response = await fetch("finite2d.html?panel=13");
+      if (!response.ok) throw new Error("Unable to load the 2D panel.");
+      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+      const panel = doc.querySelector("main.two-d");
+      if (!panel) throw new Error("The 2D panel is unavailable.");
+      const nav = document.createElement("nav");
+      nav.setAttribute("aria-label", "Crystal model");
+      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite guide</button><button aria-pressed="true" type="button">Finite 2D</button>';
+      nav.querySelectorAll("[data-return]").forEach(b => {
+        b.onclick = () => {
+          $("twodView").hidden = true;
+          document.querySelector(".layout").hidden = false;
+          $("help").hidden = false;
+          $("share").hidden = false;
+          if (tab !== b.dataset.return) pick = 0;
+          tab = b.dataset.return;
+          render();
+          window.scrollTo(0, 0);
+        };
+      });
+      panel.prepend(nav);
+      $("twodView").append(panel);
+      // The module initializes itself from the current 1D state once.
+      twoDModule = await import("./finite2d.js?v=13");
+      twoDSourceKey = new URLSearchParams(location.hash.slice(1));
+      twoDSourceKey.delete("view");
+      twoDSourceKey = twoDSourceKey.toString();
+    }
+    if (key !== twoDSourceKey) {
+      twoDModule.setSource(sourceHash);
+      twoDSourceKey = key;
+    }
+    document.body.classList.remove("editing");
+    document.querySelector(".layout").hidden = true;
+    $("twodView").hidden = false;
+    $("help").hidden = true;
+    $("share").hidden = true;
+    source.set("view", "2d");
+    history.replaceState(null, "", "#" + source);
+    window.scrollTo(0, 0);
+  } catch (error) {
+    if (!twoDModule) $("twodView").replaceChildren();
+    $("error").textContent = error instanceof Error ? error.message : "Unable to open the 2D view.";
+  } finally {
+    button.disabled = false;
+  }
+}
+$("open2d").onclick = () => show2d();
 for (const k in defaults)
   if (url.has(k)) {
     const v = url.get(k);
@@ -1090,3 +1147,4 @@ new ResizeObserver(() => {
   }
 }).observe($("stack"));
 render();
+if (initial2DSource) show2d(initial2DSource);

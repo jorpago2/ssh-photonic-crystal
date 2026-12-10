@@ -1,26 +1,37 @@
 import {defaults,period,spectrum,finiteModes,classifyFiniteMode} from './physics.js?v=7';
 import {classifyLocalization} from './finite2d-classify.js?v=1';
-const $=id=>document.getElementById(id), q=new URLSearchParams(location.hash.slice(1));
-$('reset2d').onclick=()=>{location.href='finite2d.html';};
-const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
-let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);one.pol=q.get('pol')==='TE'?'TE':'TM';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
-const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
-for(const k of ['nh','nl','nc'])$(k).value=one[k];for(const k of ['d1','d2','d3'])$(k).value=one[k]/1000;
-$('n').value=initialN;$('lambda').value=+(period(one)/one.f/1000).toFixed(4);
-const spec=spectrum(one,one.f), edges=finiteModes(one,one.f,initialN).map(m=>classifyFiniteMode(one,one.f,initialN,m,spec)).filter(m=>m.kind==='edge-localized');
-const modeIndex=Math.min(edges.length-1,Math.max(0,parseInt(q.get('mode'))||0));
-$('target').value=+(edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2).toFixed(4);
-$('oneDReference').textContent=edges.length
- ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>(m.x/one.f).toFixed(4)+' ('+m.parity+')').join(', ')+'. The 1D value seeds the 2D search; it does not identify a corresponding 2D mode.'
- : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
-
-$('back').href='index.html'+(location.hash||'#view=finite');
+const $=id=>document.getElementById(id);
+let worker=null, solved=null, result=null;
+export function setSource(hash, resetExtras=false){
+ const q=new URLSearchParams((hash||'').replace(/^#/,''));
+ const get=(key,fallback)=>{const a=Number(q.get(key));return q.has(key)&&Number.isFinite(a)?a:fallback};
+ let one={...defaults};for(const k of ['d1','d2','d3','nh','nl','nc','f'])one[k]=get(k,one[k]);
+ one.pol=q.get('pol')==='TE'?'TE':'TM';one.linked=q.get('linked')!=='false';if(one.linked)one.nc=one.nl;
+ const initialN=Math.min(40,Math.max(1,Math.trunc(get('cells',9))));
+ for(const k of ['nh','nl','nc'])$(k).value=one[k];for(const k of ['d1','d2','d3'])$(k).value=one[k]/1000;
+ $('n').value=initialN;$('lambda').value=+(period(one)/one.f/1000).toFixed(4);
+ const spec=spectrum(one,one.f), edges=finiteModes(one,one.f,initialN).map(m=>classifyFiniteMode(one,one.f,initialN,m,spec)).filter(m=>m.kind==='edge-localized');
+ const modeIndex=Math.min(edges.length-1,Math.max(0,parseInt(q.get('mode'))||0));
+ $('target').value=+(edges[modeIndex]?.x/one.f || (one.nl+one.nh)/2).toFixed(4);
+ $('oneDReference').textContent=edges.length
+  ? 'Initial 1D edge indices for '+initialN+' cells: '+edges.map(m=>(m.x/one.f).toFixed(4)+' ('+m.parity+')').join(', ')+'. The 1D value seeds the 2D search; it does not identify a corresponding 2D mode.'
+  : 'No 1D edge mode was identified for the initial design. The search target starts between the film and spacer indices.';
+ if(resetExtras){for(const [id,value] of Object.entries({height:.8,padding:1,dz:.02,dx:.02,count:2}))$(id).value=value;$('component').value='Ex';$('modeFilter').value='edge-localized';$('polarizationFilter').value='all';}
+ if(worker){worker.terminate();worker=null;}
+ solved=null;result=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').className='';$('status2d').textContent='Ready to solve.';
+ $('mode2d').innerHTML='';$('mode2d').disabled=true;$('results2d').textContent='No calculation yet.';$('warnings2d').textContent='';$('map2d').className='map-placeholder';$('map2d').textContent='Calculate a mode to view its real field.';
+ if($('back'))$('back').href='index.html'+(hash||'#view=finite');
+ geometry();
+}
+$('reset2d').onclick=()=>{
+ if($('back'))history.replaceState(null,'',location.pathname+location.search);
+ setSource('',true);
+};
 const fields=['n','height','lambda','padding','d1','d2','d3','nh','nl','nc','dz','dx','count','target'];
 for (const id of fields) {
   $(id).required = true;
   if (!['n','count'].includes(id)) $(id).step='any';
 }
-let worker=null, solved=null, result=null;
 const vals=()=>Object.fromEntries(fields.map(k=>[k,Number($(k).value)]));
 function makeConfig(v, allowOversizedMesh=false){
  for(const k of fields){
@@ -48,7 +59,7 @@ const el=(tag,attrs={})=>{const x=document.createElementNS('http://www.w3.org/20
 function frame(v) {
  const c=makeConfig(v,true), pad=v.padding, w=c.widthUm+2*pad, h=v.height+2*pad;
  const scale=500/w, H=h*scale;
- const svg=el('svg',{viewBox:`-70 -20 590 ${H+75}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
+ const svg=el('svg',{viewBox:`-90 -20 610 ${H+75}`,role:'img','aria-label':'Cross-section with horizontal z and vertical x axes, same physical scale'});
  svg.append(el('rect',{x:0,y:0,width:500,height:H,fill:'#e8e2f2'}));
  for(const r of c.polygonRegions){const v0=r.vertices[0],v2=r.vertices[2];svg.append(el('rect',{x:(v0.xUm+w/2)*scale,y:(h/2-v2.yUm)*scale,width:(v2.xUm-v0.xUm)*scale,height:v.height*scale,fill:Math.abs(r.index-v.nh)<1e-8?'#2e608d':'#b5d3e6'}));}
  svg.append(el('rect',{x:pad*scale,y:pad*scale,width:c.widthUm*scale,height:v.height*scale,fill:'none',stroke:'#9d3f27','stroke-width':1}));
@@ -118,6 +129,6 @@ function showResults(){
  }catch(e){$('limits').textContent=e.message;}};
 $('cancel2d').onclick=()=>{worker?.terminate();worker=null;$('solve2d').disabled=false;$('cancel2d').disabled=true;$('status2d').textContent='Calculation cancelled.';$('results2d').textContent='No result.';$('map2d').textContent='No field available.';};
 for(const id of fields)$(id).addEventListener('change',()=>{geometry();if(result){$('status2d').textContent='Parameters changed. Solve again to update the results.';$('status2d').className='stale';}});
-$('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('polarizationFilter').onchange=updateModeOptions;$('component').onchange=show;geometry();
+$('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('polarizationFilter').onchange=updateModeOptions;$('component').onchange=show;setSource(location.hash);
 
 

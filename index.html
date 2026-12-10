@@ -10,6 +10,7 @@
     <title>SSH photonic crystal · Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="finite2d.css?v=5" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -91,7 +92,7 @@
           <button data-tab="bulk">Infinite crystal</button
           ><button data-tab="edge">Semi-infinite guide</button
           ><button data-tab="finite">Finite guide</button
-          ><button id="open2d" type="button">Finite 2D ↗</button>
+          ><button id="open2d" type="button" aria-pressed="false">Finite 2D</button>
         </nav>
         <section class="geometry">
           <div class="row">
@@ -174,6 +175,7 @@
         </footer>
       </main>
     </div>
+    <div id="twodView" hidden></div>
     <dialog id="about">
       <form method="dialog"><button aria-label="Close">Close</button></form>
       <h2>How to read the model</h2>
@@ -235,6 +237,6 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=11"></script>
+    <script type="module" src="app.js?v=12"></script>
   </body>
 </html>

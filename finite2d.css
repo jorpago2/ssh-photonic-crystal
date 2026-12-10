@@ -11,3 +11,9 @@ header a{color:white;text-decoration:none}.two-d{max-width:1450px;margin:auto;pa
 .field-controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
 .field-controls select{width:100%;min-width:0}
 @media(max-width:600px){.field-controls{grid-template-columns:max-content minmax(0,1fr);row-gap:8px}}
+#twodView nav button{margin:0}
+#twodView nav{margin-bottom:20px}
+.two-d .intro p,.two-controls label,.two-d .parameter-help{color:var(--muted)}
+body.dark .two-d .notice{color:#ffc480}
+body.dark .two-d .parameter-help summary{color:var(--accent)}
+.two-d #geometry2d svg,.two-d #map2d svg{background:white}
