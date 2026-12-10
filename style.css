@@ -304,8 +304,9 @@ section,
 }
 .plots {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.5fr);
   gap: 14px;
+  align-items: start;
 }
 .metrics {
   display: grid;
@@ -443,9 +444,6 @@ dialog p {
   }
 }
 @media (max-width: 1150px) {
-  .plots {
-    grid-template-columns: 1fr;
-  }
   .by {
     display: none;
   }
@@ -457,6 +455,7 @@ dialog p {
   }
 }
 @media (max-width: 900px) {
+  .plots { grid-template-columns: 1fr; }
   .layout {
     display: block;
   }
@@ -575,3 +574,11 @@ dialog p {
 
 .hold-hint { margin: 6px 0 10px; padding: 8px 10px; border-left: 2px solid var(--accent); background: var(--soft); color: var(--fg); font-size: 12px; line-height: 1.4; }
 .hold-hint[hidden] { display: none; }
+
+.parameter-group { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.parameter-group summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.parameter-group summary span { color: var(--muted); font-weight: 400; }
+.parameter-group[open] summary { margin-bottom: 10px; }
+.additional-analysis { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; margin-bottom: 14px; }
+.additional-analysis > summary { cursor: pointer; font-weight: 600; padding: 14px 18px; }
+.additional-analysis > section { margin: 0; border: 0; border-top: 1px solid var(--line); }

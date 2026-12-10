@@ -15,9 +15,9 @@ import {
 } from "./physics.js?v=7";
 const $ = (id) => document.getElementById(id),
   B = "#1b639a",
-  G = "#00846d",
-  R = "#bf4928",
-  V = "#764896",
+  G = "#D55E00",
+  R = "#0072B2",
+  V = "#7B3294",
   K = "#203040",
   grey = "#c7d4df",
   film = "#2e608d",
@@ -68,14 +68,14 @@ async function show2d(sourceHash = location.hash) {
     source.delete("view");
     const key = source.toString();
     if (!twoDModule) {
-      const response = await fetch("finite2d.html?panel=14");
+      const response = await fetch("finite2d.html?panel=15");
       if (!response.ok) throw new Error("Unable to load the 2D panel.");
       const doc = new DOMParser().parseFromString(await response.text(), "text/html");
       const panel = doc.querySelector("main.two-d");
       if (!panel) throw new Error("The 2D panel is unavailable.");
       const nav = document.createElement("nav");
       nav.setAttribute("aria-label", "Crystal model");
-      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite guide</button><button aria-pressed="true" type="button">Finite 2D</button><button data-design type="button">Design tools</button>';
+      nav.innerHTML = '<button data-return="bulk">Infinite crystal</button><button data-return="edge">Semi-infinite guide</button><button data-return="finite">Finite waveguide</button><button aria-pressed="true" type="button">Finite 2D</button><button data-design type="button">Design tools</button>';
       nav.querySelector("[data-design]").onclick = () => showDesign();
       nav.querySelectorAll("[data-return]").forEach(b => {
         b.onclick = () => {
@@ -93,7 +93,7 @@ async function show2d(sourceHash = location.hash) {
       panel.insertBefore(nav, panel.querySelector(".intro"));
       $("twodView").append(panel);
       // The module initializes itself from the current 1D state once.
-      twoDModule = await import("./finite2d.js?v=14");
+      twoDModule = await import("./finite2d.js?v=15");
       twoDSourceKey = new URLSearchParams(location.hash.slice(1));
       twoDSourceKey.delete("view");
       twoDSourceKey = twoDSourceKey.toString();
@@ -121,7 +121,7 @@ async function show2d(sourceHash = location.hash) {
 $("open2d").onclick = () => show2d();
 async function showDesign() {
   try {
-    if (!designModule) designModule = await import("./design.js?v=5");
+    if (!designModule) designModule = await import("./design.js?v=6");
     const source = {p: {...p}, n: cells, lambda: wave()};
     designModule.mountDesign(source);
     $("designView").querySelectorAll("[data-return]").forEach(button => {
@@ -716,11 +716,12 @@ function projected() {
       }
       s += line(l, Y(p.f), r, Y(p.f), K, 1.35, "5 4");
       if (isEdge()) for (const m of ms) s += dot(X(m.x), Y(p.f), R, 5);
-      else if (isFiniteGuide()) for (const m of finiteAll) s += dot(X(m.x),Y(p.f),m.kind==="edge-localized"?R:m.kind==="bulk-like"?K:"#b67d1e",4);
+      else if (isFiniteGuide()) for (const m of finiteAll) s += dot(X(m.x),Y(p.f),m.kind==="edge-localized"?R:m.kind==="bulk-like"?K:"#7B3294",4);
       else if (modeData[pick]) s += dot(X(modeData[pick].x), Y(p.f), B, 5);
       return s;
     },
     {
+      h: Math.min(570, Math.max(390, $("project").clientWidth * 1.6)),
       click: (x, y) => {
         change("f", Math.min(0.85, Math.max(0.08, +y.toFixed(3))));
         if (modeData.length) {
@@ -740,7 +741,7 @@ function projected() {
     (isEdge()
       ? sw(R, "Guided edge modes") +
         (p.nc !== p.nl ? sw(V, "Cladding light line") : "")
-      : isFiniteGuide() ? sw(R,"Edge-localized") + sw(K,"Bulk-like") + sw("#b67d1e","Other or unclassified") : "");
+      : isFiniteGuide() ? sw(R,"Edge-localized") + sw(K,"Bulk-like") + sw("#7B3294","Other or unclassified") : "");
 }
 function requestSweep() {
   const next = [p.d1, p.d2, p.d3, p.nl, p.nh, p.nc, p.pol].join("/");
@@ -993,7 +994,7 @@ function drawField() {
     $("field").innerHTML =
       '<div class="empty">' +
       (edge
-        ? "No guided edge field at the selected frequency. Select a red branch in the projected bands or try the reference design."
+        ? "No guided edge field at the selected frequency. Select a blue branch in the projected bands or try the reference design."
         : "No band endpoint in this slice.") +
       "</div>";
     $("fieldText").textContent = "";
@@ -1066,10 +1067,10 @@ function finiteView() {
       const points=Array.from({length:501},(_,i)=>{const n=lo+(hi-lo)*i/500; return [X(n),Y(finiteResidual(p,p.f,n*p.f,cells,parity))]});
       s+=path(points,c,2);
     }
-    for(const v of finiteAll)s+=dot(X(v.x/p.f),Y(0),v.kind==="edge-localized"?R:v.kind==="bulk-like"?K:"#b67d1e",4);
+    for(const v of finiteAll)s+=dot(X(v.x/p.f),Y(0),v.kind==="edge-localized"?R:v.kind==="bulk-like"?K:"#7B3294",4);
     return s;
   });
-  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Red markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
+  $("detailText").innerHTML=sw(G,"Even")+ " &nbsp; "+sw(V,"Odd")+"<br>Each zero matches the tangential fields at the right cladding interface. Blue markers indicate edge-localized modes. The left interface is satisfied by symmetry.<br><br>The normalized mismatch at the right interface is" +
     '<div class="formula">' + math(String.raw`\frac{v_2+g v_1}{\sqrt{v_1^2+v_2^2}\sqrt{1+g^2}}`, true) + '</div>' +
     "Here " + math(String.raw`v_1=H_x`) + " for TE or " + math(String.raw`v_1=E_x`) + " for TM, with " + math(String.raw`v_2=s\,\partial v_1/\partial(z/\Lambda)`) + " and " + math(String.raw`g=s_c\Lambda\sqrt{\beta^2-k_0^2 n_c^2}`) + ". We use " + math(String.raw`s=1/n^2`) + " for TE and " + math(String.raw`s=1`) + " for TM. The semi-infinite view uses the same field continuity, displayed as an intersection of surface field ratios.";
   $("results").innerHTML=finiteAll.length?table(["Mode","nₑff","Symmetry","Classification"],finiteAll.map((v,i)=>[i+1,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
@@ -1097,6 +1098,7 @@ function drawFiniteField() {
 }
 function render() {
   $("error").textContent = "";
+  $("additionalTitle").textContent = isEdge() ? "Field matching at the interface" : isFiniteGuide() ? "Field matching" : "Bloch bands at the selected frequency";
   sp = spectrum(p, p.f);
   ms = edges(p, p.f, sp);
   finiteAll = isFiniteGuide() ? finiteModes(p,p.f,cells).map(m=>classifyFiniteMode(p,p.f,cells,m,sp)) : [];
@@ -1174,6 +1176,7 @@ $("csv").onclick = () => {
     "text/csv",
   );
 };
+$("additionalAnalysis").addEventListener("toggle", () => { if ($("additionalAnalysis").open) render(); });
 let previous = 0;
 new ResizeObserver(() => {
   const w = $("stack").clientWidth;

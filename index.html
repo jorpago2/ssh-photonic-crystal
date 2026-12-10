@@ -9,8 +9,8 @@
     />
     <title>SSH photonic crystal · Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=5" />
-    <link rel="stylesheet" href="finite2d.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="finite2d.css?v=7" />
     <link rel="stylesheet" href="design.css?v=4" />
     <link rel="icon" href="mark.svg" />
   </head>
@@ -48,15 +48,17 @@
           <button data-pol="TE">TE · Hₓ</button
           ><button data-pol="TM">TM · Eₓ</button>
         </div>
-        <h3>Refractive indices</h3>
+        <details class="parameter-group"><summary>Refractive indices</summary>
         <div id="materials"></div>
         <label class="check" id="lock"
           ><input id="linked" type="checkbox" />Match cladding to spacer</label
         >
         <div id="external"></div>
         <small id="cladHint"></small>
-        <h3>Layer thicknesses <span>nm</span></h3>
+        </details>
+        <details class="parameter-group"><summary>Layer thicknesses <span>nm</span></summary>
         <div id="dims"></div>
+        </details>
         <div class="control" id="finiteControls" hidden>
           <label for="cells">Number of unit cells N</label>
           <input id="cells" type="number" min="1" max="40" step="1" value="9" />
@@ -94,7 +96,7 @@
         <nav aria-label="Crystal model">
           <button data-tab="bulk">Infinite crystal</button
           ><button data-tab="edge">Semi-infinite guide</button
-          ><button data-tab="finite">Finite guide</button
+          ><button data-tab="finite">Finite waveguide</button
           ><button id="open2d" type="button" aria-pressed="false">Finite 2D</button><button id="openDesign" type="button">Design tools</button>
         </nav>
         <section class="geometry">
@@ -119,6 +121,20 @@
               Select a frequency in the diagram to move the dashed line.
             </p>
           </section>
+          <section class="field">
+          <div class="row">
+            <h2 id="fieldTitle"></h2>
+            <div class="tools">
+              <select id="mode" aria-label="Field solution"></select
+              ><button class="save" data-save="field">SVG ↓</button>
+            </div>
+          </div>
+          <div id="field" class="graph"></div>
+          <p id="fieldText" class="hint"></p>
+          </section>
+        </div>
+        <details class="additional-analysis" id="additionalAnalysis">
+          <summary id="additionalTitle">Additional analysis</summary>
           <section>
             <div class="row">
               <h2 id="rightTitle"></h2>
@@ -147,18 +163,7 @@
               <p>At the crossing, the tangential electric and magnetic fields match. Equivalently, the evanescent-wave reflection coefficient has a pole. Its magnitude squared is not the usual power reflectance in this regime.</p>
             </div>
           </section>
-        </div>
-        <section class="field">
-          <div class="row">
-            <h2 id="fieldTitle"></h2>
-            <div class="tools">
-              <select id="mode" aria-label="Field solution"></select
-              ><button class="save" data-save="field">SVG ↓</button>
-            </div>
-          </div>
-          <div id="field" class="graph"></div>
-          <p id="fieldText" class="hint"></p>
-        </section>
+        </details>
         <section class="bottom">
           <div class="row">
             <h2>Numerical results</h2>
@@ -222,7 +227,7 @@
         the same axes on both sides, using exp(−iωt).
       </p>
       <h3>Try changing the spacer</h3>
-      <h3>Finite guide</h3>
+      <h3>Finite waveguide</h3>
       <p>The finite structure contains N complete unit cells and identical homogeneous claddings at both ends. The cell runs from the middle of one d₁ spacer to the next. Modes are found from the continuity of the tangential fields and decay in both claddings. Their parity is taken about the centre of the structure. Grey regions in the projected plot refer to the infinite crystal, shown as a reference. The finite guided modes are calculated at the selected frequency. The calculation uses real indices and excludes leaky modes.</p>
       <p>
         Choose the semi-infinite guide, keep the vacuum wavelength fixed and
@@ -241,7 +246,7 @@
       </p>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=19"></script>
+    <script type="module" src="app.js?v=20"></script>
   </body>
 </html>
 

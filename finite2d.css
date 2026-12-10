@@ -31,3 +31,17 @@ body.dark .two-d .parameter-help summary{color:var(--accent)}
  .two-run #solve2dMain{background:#1b639a;color:white}
  .two-run p{margin:8px 0}
 }
+
+/* Keep the cross-section and field together on wide screens. */
+.two-results{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.two-run,.two-mode-results{grid-column:1/-1}
+.two-parameter-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.two-parameter-heading h2{margin:0}.two-parameter-heading button{margin:0}
+.parameter-group{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.parameter-group>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--fg)}
+.parameter-group>.two-controls{margin-top:10px}
+.two-field .field-controls{grid-template-columns:max-content minmax(0,1fr);gap:7px}
+.two-field .row{flex-wrap:wrap}
+.two-field #mode2d{max-width:100%;width:100%}
+.two-results .parameter-help{margin-bottom:0}
+@media(max-width:900px){.two-results{grid-template-columns:1fr}.two-run,.two-mode-results{grid-column:auto}}
