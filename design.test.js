@@ -57,3 +57,49 @@ test('fabrication samples use consecutive blocks of one reproducible random stre
   });
  }
 });
+
+const targetDesign={
+ task:'optimize',p,n:1,mode:2,lambda,objective:'point',
+ d2min:70,d2max:130,d3min:140,d3max:260
+};
+test('point design resolves positive, negative and zero targets on the same mode',()=>{
+ for(const targetD of [-5,0,5]){
+  const {best,selected}=runTask({...targetDesign,targetD});
+  assert.equal(selected.level,2);
+  assert.deepEqual(best.samples,[{lambda,D:best.D}]);
+  assert.equal(best.score,Math.abs(best.D-targetD));
+  assert.ok(best.score<1e-4);
+  // Compare with the independent wavelength sweep on the returned geometry.
+  const q={...p,d2:best.d2,d3:best.d3};
+  const sweep=runTask({task:'dispersion',p:q,n:1,mode:2,lambda,start:996,end:1004,points:9});
+  assert.ok(Math.abs(sweep.data[4].D-best.D)<1e-5);
+ }
+});
+test('band design reports the signed target error over the full plotted interval',()=>{
+ const targetD=5,band=100;
+ const {best}=runTask({...targetDesign,objective:'band',targetD,band});
+ assert.equal(best.searchSamples,5);
+ assert.equal(best.samples.length,17);
+ assert.equal(best.samples[0].lambda,lambda-band/2);
+ assert.equal(best.samples.at(-1).lambda,lambda+band/2);
+ assert.deepEqual(best.samples[8],{lambda,D:best.D});
+ assert.ok(best.samples.every((s,i)=>Number.isFinite(s.D)&&(!i||s.lambda>best.samples[i-1].lambda)));
+ const rms=Math.sqrt(best.samples.reduce((sum,s)=>sum+(s.D-targetD)**2,0)/best.samples.length);
+ assert.ok(Math.abs(best.score-rms)<1e-12);
+ assert.ok(best.score<1);
+ assert.throws(()=>runTask({...targetDesign,objective:'band',band:2*lambda}),/positive wavelengths/);
+});
+test('an unreachable target returns the achieved dispersion and its nonzero error',()=>{
+ const {best}=runTask({...targetDesign,n,mode:9});
+ assert.equal(best.targetD,0);
+ assert.ok(best.D<0);
+ assert.equal(best.score,Math.abs(best.D));
+ assert.throws(()=>runTask({...targetDesign,targetD:NaN}),/finite dispersion target/);
+});
+test('the initial geometry competes even off grid, and the point derivative ignores the bandwidth',()=>{
+ const exact=runTask({...targetDesign,d2min:p.d2,d2max:p.d2,d3min:p.d3,d3max:p.d3}).best;
+ const {best}=runTask({...targetDesign,d2min:79,d3min:147,targetD:exact.D,band:777});
+ assert.equal(best.d2,p.d2);
+ assert.equal(best.d3,p.d3);
+ assert.equal(best.score,0);
+});

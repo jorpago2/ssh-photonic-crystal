@@ -10,80 +10,46 @@ const label = (x, y, text) =>
   `<text x="${x}" y="${y}" text-anchor="middle" fill="${ink}">${text}</text>`;
 const sub = text => `<tspan baseline-shift="-0.28em" font-size="10">${text}</tspan>`;
 const axes = (y, x = 'λ') =>
-  path('M36 9H230V62H36Z', ink, 1.1) + label(17, 39, y) + label(133, 77, x);
-const films = (positions, y, height, width = 7) =>
-  positions.map(x => box(x - width / 2, y, width, height, '#2e608d')).join('');
-
-function apodization() {
-  const starts = [24, 50, 82, 122, 172, 229];
-  let s = box(12, 31, 246, 34, pale);
-  for (const [i, x] of starts.entries()) {
-    s += films([x, x + 12], 31, 34);
-    if (!i) continue;
-    const left = starts[i - 1] + 15.5, right = x - 3.5;
-    s += path(`M${left} 18v9m0 -4.5H${right}m0 -4.5v9`, orange, 1.7);
-  }
-  return s;
-}
-
-function envelope() {
-  let s = box(12, 58, 246, 15, pale);
-  const amplitude = x => 52 - 43 * Math.exp(-(((x - 135) / 47) ** 2));
-  const curve = Array.from({length: 111}, (_, i) => {
-    const x = 25 + i * 2;
-    return `${x} ${amplitude(x).toFixed(2)}`;
-  });
-  s += path('M' + curve.join('L'), orange, 2, true);
-  for (let x = 25; x <= 245; x += 22) {
-    const y = amplitude(x).toFixed(2);
-    s += films([x - 4, x + 4], 58, 15, 4) + path(`M${x} 54V${y}`, blue, 1.6) + dot(x, y);
-  }
-  return s;
-}
-
-function disorder() {
-  const shifts = [28, 42, 19, 34, 51, 24, 39, 45, 28, 15, 43, 32, 54, 29, 37, 22];
-  return path('M41 35H237', orange, 1.6, true) +
-    path('M41 9H237V62H41Z', ink, 1.1) +
-    label(19, 38, 'Δn' + sub('eff')) + label(139, 77, 'Sample') +
-    shifts.map((y, i) => dot(49 + 12 * i, y)).join('');
-}
+  path('M24 10H118V64H24Z',ink,1.25) + label(11,40,y) + label(71,80,x);
+const films = (positions,y,height) =>
+  positions.map(x=>box(x-2,y,4,height,'#2e608d')).join('');
 
 export function goalGraphic(task) {
   let drawing;
   switch (task) {
     case 'dispersion':
-      drawing = axes('D') + path('M37 37H229', '#8ba1b4', 1.2, true) +
-        path('M37 54C79 55 109 49 137 37S200 12 229 16');
+      drawing=axes('D')+path('M25 37H117','#8598aa',1.2,true)+
+        path('M25 57C65 56 73 18 117 17');
       break;
     case 'optimize':
-      drawing = box(91, 10, 84, 51, pale) + axes('D') +
-        path('M37 36H229', '#8ba1b4', 1.2) +
-        path('M37 17Q136 12 229 53', orange, 1.8, true) +
-        path('M37 50C78 35 108 36 133 36S195 36 229 21') + dot(133, 36);
+      drawing=box(48,11,45,52,pale)+axes('D')+path('M25 25H117',orange,2,true)+
+        path('M25 56C45 22 57 25 72 25S99 22 117 45')+dot(72,25);
       break;
     case 'cutoff':
-      drawing = box(37, 48, 192, 13, pale) + axes('n' + sub('eff')) +
-        path('M37 48H229', orange, 1.8, true) + label(213, 39, 'n' + sub('c')) +
-        path('M37 13C103 19 124 48 172 48') + dot(172, 48);
+      drawing=box(25,49,92,14,pale)+axes('n'+sub('eff'))+
+        path('M25 49H117',orange,1.8,true)+label(105,41,'n'+sub('c'))+
+        path('M25 16C65 17 70 49 90 49')+dot(90,49);
       break;
     case 'apodization':
-      drawing = apodization();
+      drawing=box(4,32,118,35,pale)+films([10,18,31,39,58,66,95,103],32,35)+
+        path('M20 17v10m0 -5h9m0 -5v10M41 17v10m0 -5h15m0 -5v10M68 17v10m0 -5h25m0 -5v10',orange,1.7);
       break;
-    case 'inverse':
-      drawing = envelope();
+    case 'inverse': {
+      const centres=[15,39,63,87,111];
+      drawing=box(4,60,118,17,pale)+films(centres.flatMap(x=>[x-4,x+4]),60,17)+
+        path('M5 53C34 53 42 10 63 10S92 53 121 53',orange,2,true)+
+        centres.map((x,i)=>{const y=[51,30,10,30,51][i];return path(`M${x} 57V${y}`,blue,1.6)+dot(x,y);}).join('');
       break;
+    }
     case 'interface':
-      drawing = box(12, 49, 246, 23, pale) +
-        films([30, 53, 66, 89, 102, 125, 145, 158, 181, 194, 217, 230], 49, 23, 6) +
-        path('M135 5V77', orange, 1.8, true) +
-        path('M12 41C108 41 111 10 135 10S162 41 258 41');
+      drawing=box(4,51,118,23,pale)+films([10,27,35,52,74,82,99,107],51,23)+
+        path('M63 5V79',orange,1.8,true)+path('M4 43C44 43 48 10 63 10S82 43 122 43');
       break;
     case 'disorder':
-      drawing = disorder();
+      drawing=axes('Δn'+sub('eff'),'Sample')+path('M25 37H117',orange,1.6,true)+
+        [30,45,20,34,52,24,39,46,29,16,42,33].map((y,i)=>dot(31+7.25*i,y)).join('');
       break;
-    default:
-      return '';
+    default:return '';
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 82" aria-hidden="true" focusable="false" style="display:block;width:100%;height:76px;background:white" font-family="Arial, Helvetica, sans-serif" font-size="13">${drawing}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 86" aria-hidden="true" focusable="false" style="display:block;width:100%;background:white" font-family="Arial, Helvetica, sans-serif" font-size="13">${drawing}</svg>`;
 }

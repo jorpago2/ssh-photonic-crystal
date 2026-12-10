@@ -1,51 +1,70 @@
-import {apodized} from './design-engine.js?v=3';
+import {apodized} from './design-engine.js?v=4';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
 const value = id => readParameter($(id));
 const round = x => Number(x.toPrecision(8));
 
+export const groups = [
+  {title:'Dispersion and guidance', tools:['dispersion','optimize','cutoff']},
+  {title:'Field profile and localization', tools:['apodization','inverse','interface']},
+  {title:'Fabrication tolerances', tools:['disorder']}
+];
+
 export const goals = {
   dispersion: {
-    title: 'Calculate mode dispersion', step: 'Wavelength sweep',
-    description: 'Track the effective index, group index and chromatic dispersion of a guided mode.',
-    hint: 'Choose a range that includes the operating wavelength. The solver tracks the mode in both directions. The refractive indices of the materials remain fixed.'
+    title:'Calculate mode dispersion', step:'Wavelength sweep',
+    description:'Follow the effective index, group index and dispersion as the wavelength changes.',
+    hint:'Include the operating wavelength in the sweep.',
+    method:'We follow the mode towards shorter and longer wavelengths by comparing field profiles. The slope of the effective index gives the group index, and its curvature gives the dispersion. Material indices stay fixed.',
+    mode:'Choose the guided mode at the operating wavelength. Its field provides the starting point for the sweep.'
   },
   optimize: {
-    title: 'Design for low dispersion', step: 'Dispersion target',
-    description: 'Find dimer dimensions that reduce dispersion at one wavelength or across a band.',
-    hint: 'The search varies the film thickness and the gap within each dimer over the ranges below. The spacing between dimers stays fixed.'
+    title:'Design for a target dispersion', step:'Dispersion target',
+    description:'Set a normal, zero or anomalous dispersion target at one wavelength or across a band.',
+    hint:'Choose the target and the dimensions you can fabricate.',
+    method:'We scan the film thickness and the gap within each dimer, then refine the search around the closest match. The spacing between dimers and all material indices stay fixed, so the calculated dispersion comes from the waveguide geometry.',
+    mode:'Choose the mode to design for. As the dimensions change, we keep its mode order and check the overlap of the field profiles after scaling them to the same width.'
   },
   cutoff: {
-    title: 'Track mode cutoff', step: 'Confinement criteria',
-    description: 'Track the effective index relative to the cladding light line and follow the field near the edges.',
-    hint: 'At cutoff, the effective index reaches the cladding index. The edge threshold tracks localization, so a mode can cross it and remain guided.'
-  },
-  disorder: {
-    title: 'Assess fabrication tolerances', step: 'Fabrication errors',
-    description: 'Estimate how fabrication errors in layer thickness or refractive index shift the effective index.',
-    hint: 'Each sample represents one waveguide. The solver varies each layer independently within the specified tolerance. Reusing the seed reproduces the same variations.'
+    title:'Track guidance and cutoff', step:'Confinement criteria',
+    description:'Check when a mode approaches cutoff or spreads away from the edges.',
+    hint:'Choose the wavelength range and the fraction of the field you want near the edges.',
+    method:'We follow the mode by field overlap. At guidance cutoff, its effective index reaches the cladding index. Separately, we track how much of the squared field lies near the edges. A mode can cross the chosen threshold and remain guided.',
+    mode:'Choose the mode to track. The solver follows guided solutions only, so losing the branch does not by itself establish cutoff.'
   },
   apodization: {
-    title: 'Apodize the spacers', step: 'Spacer profile',
-    description: 'Vary the spacing between dimers and inspect the resulting mode profiles.',
-    hint: 'Choose how the spacer thickness varies along the stack. The film thickness and the gap within each dimer stay fixed.'
+    title:'Apodize the spacers', step:'Spacer profile',
+    description:'Set the spacing between dimers and inspect the resulting field.',
+    hint:'Choose how the spacer thickness varies from left to right.',
+    method:'Changing the spacers changes the coupling between neighbouring dimers. We keep the dimers identical and solve the full finite stack to see where each mode is concentrated.',
+    mode:'These modes belong to the modified stack. Select a mode to see how its field follows the spacer profile.'
   },
   inverse: {
-    title: 'Design a field envelope', step: 'Target envelope',
-    description: 'Specify the amplitude at each dimer and estimate the spacers needed to produce that envelope.',
-    hint: 'Enter one relative field amplitude per dimer, from left to right. The solver estimates the spacings from an isolated edge mode and then calculates the field in the finite waveguide.'
+    title:'Design a field envelope', step:'Target envelope',
+    description:'Specify the field amplitude at each dimer and find the required spacings.',
+    hint:'Enter one positive relative amplitude per dimer, from left to right.',
+    method:'For an isolated edge mode, the ratio of successive amplitudes determines the spacer thickness between those dimers. We apply that relation to each pair, then solve the finite waveguide to check the envelope.',
+    mode:'Choose a reference mode close to a semi-infinite edge solution. Coupling between the two ends of the finite waveguide can change the envelope.'
   },
   interface: {
-    title: 'Introduce an interface or defect', step: 'Interface or defect',
-    description: 'Reverse the dimerization or change one gap, then look for a mode localized inside the waveguide.',
-    hint: 'Cells are numbered from the left. The drawing marks the interface or the modified gap.'
+    title:'Introduce an interface or defect', step:'Interface or defect',
+    description:'Look for modes localized inside the waveguide.',
+    hint:'Cells are numbered from the left. The drawing marks the change.',
+    method:'We either swap the two gap widths on one side of an interface or change a single gap. We then solve the modified stack and compare its modes with the bands of the original crystal.',
+    mode:'Look for a field peak near the marked position. A mode in a reference bandgap can also be localized at an outer edge.'
+  },
+  disorder: {
+    title:'Estimate effective index shifts', step:'Fabrication errors',
+    description:'Test how random errors in thickness or refractive index affect a selected mode.',
+    hint:'Choose the parameter and its maximum deviation. Reusing the seed reproduces the same samples.',
+    method:'For each waveguide, we draw an independent, uniformly distributed error for every layer. We match the resulting mode to the original field and record the change in effective index.',
+    mode:'Select the unperturbed mode. Its effective index sets the zero of the shift plot.'
   }
 };
 
 function input(id, label, min, max, step = 'any', initial = '') {
-  // Keep the text and its subscripts together inside the column layout.
-  return `<label><span>${label}</span><input required type="number" id="${id}" min="${min}" ${max == null ? '' : 'max="'+max+'"'} step="${step}" value="${initial}"></label>`;
+  return `<label><span>${label}</span><input required type="number" id="${id}" ${min == null ? '' : 'min="'+min+'"'} ${max == null ? '' : 'max="'+max+'"'} step="${step}" value="${initial}"></label>`;
 }
 
 export const waveguideFields = `
@@ -93,12 +112,15 @@ export const fields = {
     ${input('labAmount','Maximum deviation (%)',0,30,'any',2)}
     ${input('labRealizations','Number of samples',1,100,1,10)}
     ${input('labSeed','Random seed',0,4294967295,1,42)}`,
-  optimize: `<label>Objective<select id="labObjective"><option value="zero">Minimize |D| at λ</option>
-    <option value="flat">Minimize RMS dispersion</option></select></label>
-    ${input('labBand','Wavelength span (nm)',0,null,'any',100)}
-    <p class="wide hint" id="bandHelp"></p>
-    ${input('labD2min','Minimum film thickness d<sub>2</sub> (nm)',0)}${input('labD2max','Maximum film thickness d<sub>2</sub> (nm)',0)}
-    ${input('labD3min','Minimum gap d<sub>3</sub> (nm)',0)}${input('labD3max','Maximum gap d<sub>3</sub> (nm)',0)}`
+  optimize: `${input('labTargetD','Target D [fs/(nm cm)]',null,null,'any',0)}
+    <label>Wavelength range<select id="labObjective"><option value="point">Single wavelength</option>
+    <option value="band">Wavelength band</option></select></label>
+    <p class="wide hint" id="signHelp">Use positive D for anomalous dispersion, negative D for normal dispersion or zero for a zero-dispersion target.</p>
+    ${input('labBand','Full bandwidth (nm)',0,null,'any',100)}
+    <p class="wide hint" id="bandHelp" aria-live="polite"></p>
+    <h3 class="wide">Dimer dimensions</h3>
+    ${input('labD2min','Minimum film thickness d<sub>2</sub> (nm)',10,600)}${input('labD2max','Maximum film thickness d<sub>2</sub> (nm)',10,600)}
+    ${input('labD3min','Minimum gap d<sub>3</sub> (nm)',10,800)}${input('labD3max','Maximum gap d<sub>3</sub> (nm)',10,800)}`
 };
 
 export function readGuide(base) {
@@ -111,8 +133,8 @@ export function readGuide(base) {
 export function updateDefaults(task, {p,n,lambda}) {
   const defaults = {
     labStart:round(lambda*.85), labEnd:round(lambda*1.15),
-    labD2min:round(p.d2*.7), labD2max:round(p.d2*1.3),
-    labD3min:round(p.d3*.7), labD3max:round(p.d3*1.3),
+    labD2min:Math.max(10,round(p.d2*.7)), labD2max:Math.min(600,round(p.d2*1.3)),
+    labD3min:Math.max(10,round(p.d3*.7)), labD3max:Math.min(800,round(p.d3*1.3)),
     labCell:Math.max(1,Math.floor(n/2)), labDefect:round(p.d3*1.25),
     labMin:task==='inverse'?10:round(p.d1*.7), labMax:task==='inverse'?800:round(p.d1*1.6),
     labManual:Array(n+1).fill(p.d1),
@@ -150,12 +172,12 @@ export function refreshOptions(task,{n,lambda}) {
     $('cellLabel').textContent = defect?'Cell to modify':'Place interface after cell';
   }
   if (task==='optimize') {
-    const band = value('labBand'), h = round(Math.max(1,band/10));
-    $('bandHelp').textContent = !(band>0) ? 'Enter a positive wavelength span.' :
-      ($('labObjective').value==='flat'
-        ? `The search samples five wavelengths from ${fmt(lambda-band/2)} to ${fmt(lambda+band/2)} nm.`
-        : `The search targets ${fmt(lambda)} nm. The span sets the wavelength step for the derivative.`)
-      + ` Dispersion is evaluated with a step of ${fmt(h)} nm.`;
+    const across=$('labObjective').value==='band', band=value('labBand');
+    visible('labBand',across);
+    $('bandHelp').textContent = !across
+      ? `At ${fmt(lambda)} nm, we minimize the absolute difference from the target. You can change this wavelength in step 1.`
+      : !(band>0 && band<2*lambda) ? 'Enter a positive bandwidth that keeps both wavelengths positive.'
+      : `The band extends from ${fmt(lambda-band/2)} to ${fmt(lambda+band/2)} nm, centred on ${fmt(lambda)} nm from step 1. We minimize the root-mean-square difference from the same target across the band.`;
   }
 }
 
@@ -191,10 +213,13 @@ export function readOptions(task,guide) {
   }
   if (task==='disorder') Object.assign(o,{disorderKind:$('labDisorder').value,amount:value('labAmount'),realizations:value('labRealizations'),seed:value('labSeed')});
   if (task==='optimize') {
-    Object.assign(o,{objective:$('labObjective').value,band:value('labBand'),d2min:value('labD2min'),d2max:value('labD2max'),d3min:value('labD3min'),d3max:value('labD3max')});
-    if (!(o.d2min>0 && o.d2max>o.d2min && o.d3min>0 && o.d3max>o.d3min)) throw Error('Each thickness range needs a positive minimum and a larger maximum.');
-    const lowest=lambda-(o.objective==='flat'?o.band/2:0)-Math.max(1,o.band/10);
-    if (!(o.band>0 && lowest>0)) throw Error('Choose a positive span small enough to keep all sampled wavelengths positive.');
+    o.objective=$('labObjective').value;
+    o.targetD=value('labTargetD');
+    o.band=o.objective==='band'?value('labBand'):0;
+    Object.assign(o,{d2min:value('labD2min'),d2max:value('labD2max'),d3min:value('labD3min'),d3max:value('labD3max')});
+    if (!Number.isFinite(o.targetD)) throw Error('Enter a finite dispersion target.');
+    if (!(o.d2max>o.d2min && o.d3max>o.d3min)) throw Error('Each maximum thickness must exceed its minimum.');
+    if (o.objective==='band' && !(o.band>0 && o.band<2*lambda)) throw Error('Choose a positive bandwidth smaller than twice the centre wavelength.');
   }
   return o;
 }
