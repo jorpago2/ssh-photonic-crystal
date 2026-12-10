@@ -1,13 +1,13 @@
 import {axes} from './diagram.js?v=1';
 import {fmt,table} from './design-toolkit.js?v=34';
 import {amplitudeRatio} from './design-dimer.js?v=36';
-import {decayValue} from './design-dispersion-flow.js?v=36';
+import {decayValue} from './design-dispersion-flow.js?v=37';
 
 const blue='#0072b2',orange='#b95200',grey='#536271';
 const index='n<sub>eff</sub>',units='fs/(nm cm)',wave='Wavelength λ (nm)';
 
 // Draw only the two films and the gap. There is no period at this stage.
-function dimerSketch(p,c){
+export function dimerSketch(p,c){
   const width=254*c.d2/(2*c.d2+c.d3);
   const mids=[43+width/2,170,297-width/2];
   const labels=['Film d₂','Gap d₃','Film d₂'];
@@ -27,7 +27,7 @@ function dimerSketch(p,c){
     <rect x="16" y="132" width="13" height="13" fill="#2e608d"/>
     <text x="38" y="143">Film index ${fmt(p.nh)}</text>
     <rect x="16" y="152" width="13" height="13" fill="#e4eff7" stroke="#a9bacc"/>
-    <text x="38" y="163">Gap and cladding index ${fmt(p.nl)}</text>
+    <text x="38" y="163">Gap and spacer index ${fmt(p.nl)}</text>
     ${axes(280,151)}
   </svg>`;
 }

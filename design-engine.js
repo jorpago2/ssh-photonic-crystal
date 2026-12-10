@@ -1,5 +1,5 @@
 import {guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
-import {envelopeLevels} from './design-envelope.js?v=1';
+import {envelopeLevels} from './design-envelope.js?v=37';
 import {period,edges,bisect,spectrum} from './physics.js';
 import {dimerRoot,dimerRoots} from './design-dimer.js?v=36';
 import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields,nodeCount} from './design-physics.js';
@@ -56,26 +56,30 @@ export function apodized(p,n,kind,min,max,manual){
  return Array.from({length:n+1},(_,i)=>{const x=i/n;if(kind==='linear')return min+(max-min)*x;if(kind==='gaussian')return min+(max-min)*Math.exp(-(((x-.5)/.25)**2));return p.d1;});
 }
 export function inverse(p,n,lambda,ref,target,min,max,source=periodicStack(p,n)){
+ const cell={...p,d2:source[1].thickness,d3:source[2].thickness};
+ const f=period(cell)/lambda,solutions=edges(cell,f).filter(e=>ref.neff*f>e.gap.l.x&&ref.neff*f<e.gap.h.x).sort((a,b)=>Math.abs(a.x/f-ref.neff)-Math.abs(b.x/f-ref.neff));
+ if(!solutions.length)throw Error('Choose a finite mode in the same reference gap as a semi-infinite edge solution.');
+ const edge=solutions[0];
+ return inverseFromEdge(p,n,lambda,{...edge,neff:edge.x/f},target,min,max,source);
+}
+export function inverseFromEdge(p,n,lambda,edge,target,min,max,source){
  if(Math.abs(p.nc-p.nl)>1e-8)throw Error('This analytical construction requires the cladding and spacer indices to match.');
  const A=target.split(/[\s,;]+/).filter(Boolean).map(Number);
  if(A.length!==n||A.some(x=>!Number.isFinite(x)||x<=0))throw Error(`Enter exactly ${n} positive target amplitudes, one per dimer.`);
  if(!(min>0&&max>=min))throw Error('Spacer limits must be positive and ordered.');
- const cell={...p,d2:source[1].thickness,d3:source[2].thickness};
- const f=period(cell)/lambda,solutions=edges(cell,f).filter(e=>ref.neff*f>e.gap.l.x&&ref.neff*f<e.gap.h.x).sort((a,b)=>Math.abs(a.x/f-ref.neff)-Math.abs(b.x/f-ref.neff));
- if(!solutions.length)throw Error('Choose a finite mode in the same reference gap as a semi-infinite edge solution.');
- const edge=solutions[0],edgeIndex=edge.x/f;
+ const edgeIndex=edge.neff;
  const gamma=2*Math.PI/lambda*Math.sqrt(edgeIndex**2-p.nl**2),factor=Math.abs(edge.factor);
  if(!(gamma>0&&factor>0))throw Error('The reference edge solution must decay in the spacer.');
  // The eigenvector of an identical symmetric dimer is unchanged when only d1 varies.
  // Its signed cell multiplier changes by exp(gamma * delta_d1).
- const ratios=A.slice(1).map((a,i)=>a/A[i]);
- const requested=ratios.map(r=>p.d1+Math.log(r/factor)/gamma);
+ const ratios=A.slice(1).map((a,i)=>Math.log(a)-Math.log(A[i]));
+ const requested=ratios.map(logRatio=>p.d1+(logRatio-Math.log(factor))/gamma);
  // Only internal spacers set successive amplitude ratios. The input format
  // uses full widths for the two half-spacers at the boundaries.
  const spacers=[2*source[0].thickness,...requested.map(x=>clamp(x,min,max)),2*source.at(-1).thickness];
  let j=0;
  const stack=source.map((a,i)=>a.kind==='spacer'&&i>0&&i<source.length-1?{...a,thickness:spacers[++j]}:a);
- const outside=requested.filter(x=>x<min||x>max).length, growing=ratios.filter(r=>r>=1).length;
+ const outside=requested.filter(x=>x<min||x>max).length, growing=ratios.filter(r=>r>=0).length;
  return {stack,spacers,requested,outside,growing,target:A,edgeIndex};
 }
 export function interfaceStack(p,n,cut){
@@ -379,6 +383,13 @@ export function optimize(p,n,lambda,range2,range3,objective,band,ref,targetD=0,s
 }
 export function runTask(o){
  const {p,n,lambda,task}=o;
+ if(task==='inverse'&&o.preliminary){
+  const seed=o.preliminary.data.variants[0],all=modes(p,seed.stack,lambda);
+  const selected=all.find(m=>m.level===o.selected?.level&&seed.levels.includes(m.level));
+  if(!selected)throw Error('Choose a guided branch on the predicted spacer sequence.');
+  selected.lambda=lambda;
+  return {...seed,selected,modes:all.map(m=>m.neff)};
+ }
  let stack=o.stack;
  if(!stack){
   if(task==='apodization')stack=stackFromSpacers(p,apodized(p,n,o.kind,o.min,o.max,o.manual));
@@ -389,7 +400,8 @@ export function runTask(o){
  if(staged&&!(p.d1<o.dimer.limit))throw Error('Choose a spacer inside the localization interval of this dimer.');
  const initial=staged?dimerGapModes(p,stack,lambda,o.dimer):modes(p,stack,lambda);
  if(!initial.length)throw Error('No guided modes found for this structure and wavelength.');
- const selected=staged?initial.find(m=>m.level===o.mode):initial[o.mode-1];
+ const selected=staged?initial.find(m=>m.level===o.mode):
+  task==='apodization'&&o.preliminary?initial.find(m=>m.level===o.selected?.level):initial[o.mode-1];
  if(!Number.isInteger(o.mode)||!selected)throw Error(staged?'Choose a finite mode in the same gap as the dimer resonance.':'The selected mode is unavailable. Find the modes again for this structure.');
  selected.lambda=lambda;
  if(task==='dispersion')return {data:dispersion(p,stack,o.start,o.end,o.points,selected),selected,stack};

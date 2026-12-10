@@ -1,4 +1,4 @@
-import {apodized} from './design-engine.js?v=34';
+import {apodized} from './design-engine.js?v=37';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 const $ = id => document.getElementById(id);
@@ -125,7 +125,7 @@ const limits = input('labMin','Minimum spacer d<sub>1</sub> (nm)',0) + input('la
 export const fields = {
   dispersion: sweep,
   cutoff: sweep + input('labThreshold','Edge fraction threshold (0–1)',0,1,'any',0.5)
-    + '<p class="wide hint">The edge fraction compares the integrated field intensity in the first and last two cells with the total over the plotted profile, including the cladding. For four cells or fewer, the edge regions cover the whole stack.</p>',
+    + '<p id="thresholdHelp" class="wide hint">The edge fraction compares the integrated field intensity in the first and last two cells with the total over the plotted profile, including the cladding. For four cells or fewer, the edge regions cover the whole stack.</p>',
   apodization: `<label class="wide">Spacer profile<select id="labKind">
     <option value="linear">Linear</option><option value="gaussian">Gaussian</option>
     <option value="uniform">Uniform</option><option value="manual">Custom values</option>
@@ -133,7 +133,7 @@ export const fields = {
     <label class="wide" hidden>Spacer thicknesses (nm)<textarea required id="labManual" rows="3"></textarea></label>
     <p class="wide hint" id="profileHelp"></p>`,
   inverse: `<label class="wide"><span id="targetLabel"></span><textarea required id="labTarget" rows="3"></textarea></label>
-    ${limits}<p class="wide hint">These limits apply to the internal spacers. Both end layers retain their original thicknesses.</p>
+    ${limits}<p id="internalLimitsHelp" class="wide hint">These limits apply to the internal spacers. Both end layers retain their original thicknesses.</p>
     <label class="wide design-check"><input id="labRefine" type="checkbox" checked>Refine the spacers in the finite waveguide</label>
     <div class="wide" id="jointOptions" hidden>
       <label class="design-check"><input id="labJoint" type="checkbox">Also recover the previous dispersion target</label>
@@ -243,7 +243,7 @@ export function validateGuide(task,{p,n,lambda}) {
   if (task==='inverse' && n<2) throw Error('Use at least two cells to design an internal spacer.');
 }
 
-export function readOptions(task,guide,allowFixed=false) {
+export function readOptions(task,guide,allowFixed=false,isolated=false) {
   const o = {...guide,task}, {p,n,lambda} = guide;
   if (task==='dispersion'||task==='cutoff') {
     Object.assign(o,{start:value('labStart'),end:value('labEnd'),points:value('labPoints')});
@@ -257,7 +257,7 @@ export function readOptions(task,guide,allowFixed=false) {
   }
   if (task==='inverse') {
     o.refine=$('labRefine').checked;
-    o.joint=!$('jointOptions').hidden&&$('labJoint').checked;
+    o.joint=!isolated&&!$('jointOptions').hidden&&$('labJoint').checked;
     if(o.joint){
       o.envelopeScale=value('labEnvelopeScale');
       o.jointDScale=value('labJointDScale');

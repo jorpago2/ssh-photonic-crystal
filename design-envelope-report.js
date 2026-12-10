@@ -1,5 +1,5 @@
 import {targetRange,toleranceNote} from './design-toolkit.js?v=34';
-import {measuredEnvelope, envelopeRms} from './design-envelope.js?v=1';
+import {measuredEnvelope, envelopeRms} from './design-envelope.js?v=37';
 import {formatResult as fmt} from './parameter-input.js?v=2';
 
 const points = values => values.map((y, i) => [i + 1, y]);
@@ -99,7 +99,8 @@ export function envelopeResults(result, o, plot) {
     const clipping = result.outside
       ? `The initial prediction uses the allowed spacer widths. ${result.outside} of ${result.requested.length} spacings required by the target fell outside ${fmt(o.min)}–${fmt(o.max)} nm.`
       : 'All initial spacers fit the allowed range. The isolated edge prediction therefore follows the target.';
-    const branch = refinement ? `<p class="stage-note">We varied only the internal spacers in the envelope fit and considered the guided branches on either side of the isolated edge index. ${refinement.initialLevel === selected.level
+    const branch = refinement && o.preliminary ? `<p class="stage-note">We adjusted the internal spacers while following the selected finite mode (order ${selected.level}).</p>`
+      : refinement ? `<p class="stage-note">We varied only the internal spacers in the envelope fit and considered the guided branches on either side of the isolated edge index. ${refinement.initialLevel === selected.level
       ? `Mode ${selected.level} remained selected.`
       : `Mode ${selected.level} replaced mode ${refinement.initialLevel} because it gave a smaller RMS amplitude error.`}</p>` : '';
     summary = `${table(['Design', 'n<sub>eff</sub>', 'RMS amplitude error'], rows)}

@@ -1,7 +1,7 @@
 import {bisect} from './physics.js?v=9';
 import {nodeCount,periodicStack,fieldStack} from './design-physics.js?v=2';
-import {measuredEnvelope} from './design-envelope.js?v=1';
-import {edgeAt,edgeOrder,finiteModel,grid,searchDimer,selectable} from './design-spectrum-core.js?v=34';
+import {measuredEnvelope} from './design-envelope.js?v=37';
+import {edgeAt,edgeOrder,finiteModel,grid,searchDimer,selectable} from './design-spectrum-core.js?v=37';
 
 // For fixed material indices the number of guided modes decreases with
 // wavelength. Count modes just above the light line, independently of any
@@ -110,6 +110,28 @@ function localCheck(o,p,order){
     matchedLaw:modes.every((m,i)=>followsMatchedLaw(p,l+(i-1)*h,m))};
 }
 
+function penetrationSweep(o,p,order){
+  return grid(.8*o.localLambda,1.2*o.localLambda,41).map(lambda=>{
+    const m=edgeAt(p,lambda,order);
+    return {lambda,value:m?Math.abs(m.factor):null,neff:m?.neff??null};
+  });
+}
+
+export function isolatedPenetration(o){
+  if(o.limit!=='localization')throw Error('A finite guidance cutoff requires a cell count and a guided mode.');
+  const {order,d1min,d1max,localLambda,ratioTarget}=o;
+  if(!Number.isInteger(order)||order<1)throw Error('Choose a positive bandgap number.');
+  if(!(localLambda>0&&ratioTarget>0&&ratioTarget<1&&d1min>=10&&d1max<=800&&d1max>=d1min))
+    throw Error('Check the threshold wavelength, amplitude ratio and allowed spacers.');
+  // The range midpoint breaks ties if more than one spacer solves the
+  // boundary condition. No pre-existing finite guide selects the gap.
+  const p=setRatio(o,{...o.p,d1:(d1min+d1max)/2},order);
+  const localization=p&&localCheck(o,p,order);
+  if(!localization)throw Error('No crossing of the requested amplitude ratio was found in this gap within the spacer range. Try another gap, wavelength or spacing interval.');
+  return {p,order,localLambda,ratioTarget,localization,threshold:edgeAt(p,localLambda,order),
+    operating:edgeAt(p,o.lambda,order)??null,ratios:penetrationSweep(o,p,order)};
+}
+
 export function designCutoff(o){
   const order=edgeOrder(o),local=o.limit!=='guidance',guide=o.limit!=='localization';
   const fail=reason=>({noDesign:true,reason});
@@ -132,7 +154,12 @@ export function designCutoff(o){
     if(semi)seed=evaluate(semi.p);
     ranked=searchDimer(o,p=>evaluate(geometry(p)),semi);
   }else{
-    const p=geometry(o.p);
+    const prior=o.preliminary?.data;
+    if(prior&&(order!==prior.order||o.localLambda!==prior.localLambda||o.ratioTarget!==prior.ratioTarget||
+       ['pol','nh','nl','nc','d2','d3'].some(k=>o.p[k]!==prior.p[k])||
+       !(prior.p.d1>=o.d1min&&prior.p.d1<=o.d1max)))
+      return fail('Keep the isolated spacer and choose a finite branch in its gap. Recalculate the isolated edge if you change the target or materials.');
+    const p=prior?{...o.p,d1:prior.p.d1}:geometry(o.p);
     if(p)ranked=[{p}];
   }
   for(const candidate of ranked){
@@ -143,8 +170,7 @@ export function designCutoff(o){
     if(!design)continue;
     const final={cutoff,localization};
     if(local){
-      final.ratios=grid(.8*o.localLambda,1.2*o.localLambda,41)
-        .map(lambda=>({lambda,value:ratio(p,lambda,order)}));
+      final.ratios=penetrationSweep(o,p,order);
       // The finite mode can be guided but delocalized. Show the finite
       // index at this wavelength, without assigning it a Bloch multiplier.
       final.localIndex=levelIndex(p,design.stack,o.localLambda,o.selected.level);

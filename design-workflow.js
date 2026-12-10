@@ -1,6 +1,6 @@
-import {runTask} from './design-engine.js?v=36';
+import {runTask} from './design-engine.js?v=37';
 import {fieldStack} from './design-physics.js?v=2';
-import {predictEnvelope,measuredEnvelope,refineEnvelope} from './design-envelope.js?v=1';
+import {predictEnvelope,measuredEnvelope,refineEnvelope} from './design-envelope.js?v=37';
 import {recoverSpectrum} from './design-joint.js?v=34';
 import {referenceSweep,sensitivities,isolatedEdges} from './design-reference.js?v=1';
 
@@ -17,13 +17,18 @@ export function runWorkflow(o){
  if(edge&&task==='disorder'&&reference.periodic){
   workflow.slopes=sensitivities(reference.p,lambda,edge.order,o.disorderKind);
  }
- if(edge&&reference.matched&&task==='apodization'){
+ const seed=o.preliminary?.data?.variants?.[0];
+ if(seed&&['apodization','inverse'].includes(task)){
+  workflow.predicted=seed.predicted;
+ }else if(edge&&reference.matched&&task==='apodization'){
   workflow.predicted=predictEnvelope(reference.p,lambda,o.stack,edge);
  }
  let result=runTask({...o,edgeOrder:edge?.order});
  if(task==='inverse'){
-  const e=isolatedEdges(o.p,lambda).find(x=>Math.abs(x.neff-result.edgeIndex)<1e-9);
-  workflow.predicted=predictEnvelope(o.p,lambda,result.stack,e);
+  if(!seed){
+   const e=isolatedEdges(o.p,lambda).find(x=>Math.abs(x.neff-result.edgeIndex)<1e-9);
+   workflow.predicted=predictEnvelope(o.p,lambda,result.stack,e);
+  }
   const field=fieldStack(o.p,result.stack,lambda,result.selected.neff,{samples:64,tailSamples:160});
   workflow.initialEnvelope=measuredEnvelope(field.points,result.stack);
   workflow.initialIndex=result.selected.neff;

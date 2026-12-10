@@ -1,8 +1,8 @@
 import {resolvedMode} from './design-boundary-field.js?v=34';
 import {period,layer,mul,cell,bisect} from './physics.js?v=9';
-import {envelopeLevels,measuredEnvelope,envelopeRms,predictEnvelope} from './design-envelope.js?v=1';
+import {envelopeLevels,measuredEnvelope,envelopeRms,predictEnvelope} from './design-envelope.js?v=37';
 import {solveStack,fieldStack} from './design-physics.js?v=2';
-import {designBranch} from './design-engine.js?v=34';
+import {designBranch} from './design-engine.js?v=37';
 import {recoverSpectrum} from './design-joint.js?v=34';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -62,15 +62,17 @@ export function tuneGaps(o,seed,score,step,passes=4) {
 function reference(o) {
   if(o.n<2)throw Error('Use at least two dimers.');
   if(!(o.min>0&&o.max>=o.min&&Number.isFinite(o.max)))throw Error('Enter positive spacer limits in increasing order.');
-  const p=o.reference?.p||o.p,edge=o.estimate;
+  const saved=o.preliminary?.data;
+  const p=saved?.p||o.reference?.p||o.p,edge=saved?.estimate||o.estimate;
   if(Math.abs(p.nc-p.nl)>1e-8||!edge?.factor||!(edge.neff>p.nc))
     throw Error('Match the cladding to the spacer and select a finite mode in a gap with an isolated edge solution.');
   const levels=envelopeLevels(p,o.lambda,o.stack,edge.neff);
-  if(!levels.includes(o.selected.level))
+  const compareBoth=saved&&o.task==='family'&&o.referenceType!=='finite';
+  if(!compareBoth&&!levels.includes(o.selected?.level))
     throw Error('Select one of the guided branches next to the isolated edge index (mode orders '+levels.join(' or ')+').');
   const gamma=2*Math.PI/o.lambda*Math.sqrt(edge.neff**2-p.nl**2);
   const neutral=p.d1-Math.log(Math.abs(edge.factor))/gamma;
-  return {p,edge,levels,gamma,neutral:Math.abs(neutral-p.d3)<1e-10*p.d3?p.d3:neutral};
+  return {p,edge,levels:saved&&o.task!=='family'?[o.selected.level]:levels,gamma,neutral:Math.abs(neutral-p.d3)<1e-10*p.d3?p.d3:neutral};
 }
 
 function candidates(o,stack,levels) {
@@ -158,10 +160,10 @@ function retune(o,best) {
   return {...trial,joint};
 }
 
-export function runProfile(o) {
-  const ref=reference(o),seed=physicalSeed(o,ref);
+export function runProfile(o,profileIndex=0) {
+  const ref=reference(o),seed=o.preliminary?.data.variants[profileIndex]??physicalSeed(o,ref);
   const initialMode=candidates(o,seed.stack,ref.levels).sort((a,b)=>
-    Number(b.level===o.selected.level)-Number(a.level===o.selected.level));
+    Number(b.level===o.selected?.level)-Number(a.level===o.selected?.level));
   if(!initialMode.length)return {noDesign:true,seed};
   const initial=assess(o,seed.stack,initialMode[0]);
   let best=initial;
@@ -226,7 +228,7 @@ export function classifyTail(o,ref) {
 }
 
 export function runAlgebraic(o) {
-  const ref=reference(o),theory=classifyTail(o,ref);
+  const ref=reference(o),theory=o.preliminary?.data.theory??classifyTail(o,ref);
   const selected=candidates(o,theory.stack,ref.levels).find(m=>m.level===o.selected.level);
   const base={theory,stack:theory.stack,p:o.p,n:o.n};
   if(!selected)return {...base,noDesign:true};

@@ -93,7 +93,7 @@ function solveLevel(p, stack, lambda, level) {
 export function refineEnvelope(o, result) {
   const {p, lambda, min, max} = o;
   const {stack, target, edgeIndex} = result;
-  const levels = envelopeLevels(p, lambda, stack, edgeIndex);
+  const levels = o.preliminary ? [result.selected.level] : envelopeLevels(p, lambda, stack, edgeIndex);
   if (!(min > 0 && max >= min && Number.isFinite(max)) || target.length !== (stack.length - 1) / 4)
     throw Error('Check the spacer limits and target length before refining the envelope.');
   const gamma = decay(p, lambda, edgeIndex);

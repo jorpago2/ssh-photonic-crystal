@@ -2,7 +2,7 @@ import {targetRange,toleranceNote} from './design-toolkit.js?v=34';
 
 import {input,value,table,fmt,visible,$,escapeText} from './design-toolkit.js?v=34';
 import {period} from './physics.js?v=9';
-import {gaps,length,peakWidth,runProfile,runAlgebraic,logShape} from './design-profile-physics.js?v=34';
+import {gaps,length,peakWidth,runProfile,runAlgebraic,logShape} from './design-profile-physics.js?v=37';
 import {canTune,parseProfile,runOverlap} from './design-profile-overlap.js?v=34';
 
 const check=(id,label,on=false)=>`<label class="wide design-check"><input id="${id}" type="checkbox" ${on?'checked':''}>${label}</label>`;
@@ -113,7 +113,7 @@ const profile={
   method:[
     'We prescribe an envelope in physical distance. Each spacer sets both the next amplitude ratio and the position of the next dimer.',
     'We solve for the spacers from left to right, then calculate the guided mode with both boundaries present.',
-    'The optional finite fit tests both nearby branches. It adjusts the spacers and resamples the target as the dimers move.'
+    'The optional finite fit adjusts the spacers while following the selected branch. We resample the target as the dimers move.'
   ],
   fields:'<label class="wide">Target envelope<select id="pfShape"><option value="gaussian">Gaussian</option><option value="exponential">Exponential</option><option value="super">Super-Gaussian</option><option value="algebraic">Power law</option><option value="double">Two Gaussian lobes</option></select></label>'+
     input('pfCentre','Centre z (µm)',0,null,2)+input('pfWidth','Amplitude FWHM (µm)',.0001,null,2)+
@@ -135,8 +135,8 @@ const profile={
     visible('pfJoint',!!g.spectral);
     for(const id of ['pfA','pfD'])visible(id,checked('pfJoint'));
   },
-  read() {
-    const shape=$('pfShape').value,joint=checked('pfJoint');
+  read(guide,isolated=false) {
+    const shape=$('pfShape').value,joint=!isolated&&checked('pfJoint');
     const o={shape,center:value('pfCentre'),width:positive('pfWidth'),...bounds('pf'),refine:checked('pfRefine'),joint};
     if(shape==='double')Object.assign(o,{second:value('pfSecond'),ratio:positive('pfRatio')});
     if(shape==='super')o.order=positive('pfOrder');

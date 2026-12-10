@@ -1,6 +1,6 @@
 import {$,escapeText,fmt,input,table,value,visible} from './design-toolkit.js?v=34';
-import {designCoating} from './design-coating.js?v=34';
-import {designInterface,designConfinement} from './design-boundary-search.js?v=34';
+import {designCoating} from './design-coating.js?v=37';
+import {designInterface,designConfinement} from './design-boundary-search.js?v=37';
 
 const blue='#0072b2',orange='#b95200',neff='n<sub>eff</sub>';
 const pct=x=>fmt(100*x)+'%',round=x=>Math.round(x*100)/100;
@@ -15,6 +15,9 @@ function interfaceReport(r,o,plot){
   if(r.noDesign)return note(r);
   const parity=(name,b)=>[name,b.centre,b.boundary,b.zak];
   return `<section><h2>Mode at the junction</h2>
+    ${o.preliminary?`<p>The two semi-infinite domains gave the shortest penetration at d₁ = ${fmt(o.preliminary.data.p.d1)} nm.
+    We tested that spacing first, then searched for the largest fraction of guided power near the finite junction.
+    ${r.p.d1===o.preliminary.data.p.d1?'The original spacing gave the best result.':'The finite search changed the left spacer to '+fmt(r.p.d1)+' nm.'}</p>`:''}
     <p>The best sampled structure puts <strong>${pct(r.fraction)}</strong> of the guided power in the four films nearest the junction and their three intervening gaps. The field peaks in this region.${atLimit(r.p.d1,o)}</p>
     ${table(['Domain','Cells','Outer gap (nm)','Central gap (nm)'],[
       ['Left',o.cut,fmt(r.p.d1),fmt(r.p.d3)],['Right',o.n-o.cut,fmt(r.p.d3),fmt(r.p.d1)]
@@ -32,7 +35,7 @@ function interfaceReport(r,o,plot){
   </section>`;
 }
 
-function coatingReport(r,o,plot){
+export function coatingReport(r,o,plot){
   if(!r.best)return note(r);
   const {edge,best,bare,sweep}=r,{index,t}=best.film;
   const paired=(title,x,y,rows,axis,key,uncoated)=>plot(title,x,y,[series(rows,axis,key),series(rows,axis,uncoated,true)]);
@@ -41,6 +44,7 @@ function coatingReport(r,o,plot){
   const shift=x=>x==null?null:Math.abs(x-edge.neff)<1e-12?0:x-edge.neff;
   const offsets=sweep?.map(r=>({d1:r.d1,coated:shift(r.coated),raw:shift(r.raw)}));
   return `<section><h2>Coating at the left boundary</h2>
+    ${o.preliminary&&r.selected?'<p>We kept the coating from the isolated edge and added the second cladding after '+o.n+' cells.</p>':''}
     <p>We place a <strong>${fmt(t)} nm</strong> layer with index <strong>${fmt(index)}</strong> between the cladding and the first half-spacer. At ${fmt(o.lambda)} nm it reproduces the tangential field ratio of a cladding with the spacer index.</p>
     ${matched?'<p class="stage-note">The bare cladding already matches the spacer. No coating is needed to remove the isolated mode’s sensitivity to spacer thickness.</p>':''}
     <p>The isolated edge recovers ${neff} = ${fmt(edge.neff)} with |ζ| = ${fmt(edge.factor)} at the nominal spacer thickness. ${r.selected?`In the finite waveguide we find ${neff} = ${fmt(r.selected.neff)}. The second boundary can shift this value.`:''}</p>

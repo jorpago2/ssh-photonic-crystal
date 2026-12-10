@@ -1,6 +1,7 @@
 import {input,value,visible,$,fmt,table,escapeText} from './design-toolkit.js?v=34';
-import {designSpectrum} from './design-spectrum-core.js?v=34';
-import {designCutoff} from './design-cutoff-target.js?v=34';
+import {designSpectrum} from './design-spectrum-core.js?v=37';
+import {runSpectralFinite,stagedFiniteReport} from './design-spectrum-stage.js?v=37';
+import {designCutoff} from './design-cutoff-target.js?v=37';
 
 const units='fs/(nm cm)',blue='#0072b2',orange='#b95200';
 const wavelength='Wavelength λ (nm)';
@@ -8,7 +9,7 @@ const mode='Choose the finite mode to retain. We follow its mode order and compa
 const first='If the selected mode has a matched isolated-edge reference, we first vary the dimer in that gap. Otherwise we search the finite waveguide directly.';
 const second='We solve the selected finite branch with both boundaries and refine the film thickness and intracell gap. All spacers stay fixed.';
 const note='<p class="hint">The material indices remain fixed. The search compares sampled geometries within your limits.</p>';
-const common={scope:'identical',mode,run:designSpectrum,next:'dispersion'};
+const common={scope:'identical',mode,run:o=>o.dimer?runSpectralFinite(o):designSpectrum(o),next:'dispersion'};
 const dimensions='<h3 class="wide" id="specDimensions">Dimer dimensions</h3>'+
   input('specFilmLo','Minimum film d<sub>2</sub> (nm)',10,600,30)+
   input('specFilmHi','Maximum film d<sub>2</sub> (nm)',10,600,140)+
@@ -62,6 +63,7 @@ function indexTool(group){
     },
     report(r,o,plot){
       if(r.noDesign)return absent(r);
+      if(r.staged)return stagedFiniteReport(r,o,plot);
       const {value,error,rows}=r.final;
       const meaning=group?`The group delay is ${fmt(value/0.299792458)} ps/mm.`:
         `The propagation constant is ${fmt(2000*Math.PI*value/o.lambda)} rad/µm.`;
@@ -89,6 +91,7 @@ const bandwidth={
   },
   report(r,o,plot){
     if(r.noDesign)return absent(r);
+    if(r.staged)return stagedFiniteReport(r,o,plot);
     const {width,low,high,rows,centre}=r.final;
     const clipped=low===rows[0].lambda||high===rows.at(-1).lambda;
     return `<section><h2>${width>0?fmt(width)+' nm of usable bandwidth':'No usable interval found'}</h2>
@@ -119,6 +122,7 @@ const zeros={
   },
   report(r,o,plot){
     if(r.noDesign)return absent(r);
+    if(r.staged)return stagedFiniteReport(r,o,plot);
     const {rows,found,vector}=r.final,count=found.filter(Number.isFinite).length;
     const hits=o.targets.map((l,i)=>[fmt(l),fmt(vector[i]),found[i]==null?'Not found':fmt(found[i]),found[i]==null?'—':fmt(found[i]-l)]);
     return `<section><h2>${count} of ${found.length} requested crossings located</h2>
@@ -175,6 +179,7 @@ const cutoffDesign={
     if(r.noDesign)return absent(r);
     const {cutoff,indices,localization:m,ratios,localIndex,envelope}=r.final;
     let html=`<section><h2>Final dimensions</h2><p>Spacer d₁ = <strong>${fmt(r.p.d1)} nm</strong>, film d₂ = <strong>${fmt(r.p.d2)} nm</strong> and intracell gap d₃ = <strong>${fmt(r.p.d3)} nm</strong>.</p>`;
+    if(o.preliminary)html+='<p>We kept the spacer from the single-edge calculation and added the second boundary.</p>';
     if(cutoff!=null){
       html+=`<h3>Finite guidance cutoff at ${fmt(cutoff)} nm</h3>
         <p>The requested cutoff is ${fmt(o.guideLambda)} nm. The signed difference is ${fmt(cutoff-o.guideLambda)} nm.</p>

@@ -46,14 +46,52 @@ export function spectrumCSV(o,c,d1){
   const localized=Number.isFinite(d1);
   const columns=['model','polarization','gap','n_film','n_spacer','n_cladding','d2_nm','d3_nm',
     'lambda_nm','n_eff','D_fs_per_nm_cm','target_D_fs_per_nm_cm','target_index_at_center','center_nm','d1_upper_exclusive_nm'];
+  const extra={objective:o.task||'optimize'};
+  if(o.task==='groupIndex')extra.target_group_index_at_center=o.target;
+  if(o.task==='bandwidth')Object.assign(extra,{
+    tolerance_fs_per_nm_cm:o.tolerance,search_window_nm:o.window,
+    usable_bandwidth_nm:c.width,lower_nm:c.low,upper_nm:c.high
+  });
+  if(o.task==='zeros'){
+    extra.search_radius_nm=o.window;
+    o.targets.forEach((l,i)=>{
+      extra['target_zero_'+(i+1)+'_nm']=l;
+      extra['crossing_'+(i+1)+'_nm']=c.found[i];
+    });
+  }
+  columns.push(...Object.keys(extra));
+  if(c.ng!=null)columns.push('group_index');
   if(localized)columns.push('d1_nm','amplitude_ratio_magnitude','decay_periods','decay_um');
   const rows=c.samples.map(s=>{
     const row=[localized?'semi-infinite':'dimer',o.p.pol,c.order,o.p.nh,o.p.nl,o.p.nl,c.d2,c.d3,
-      s.lambda,s.neff,s.D,o.targetD,o.targetIndex??'',o.lambda,c.limit];
+      s.lambda,s.neff,s.D,o.targetD,o.task==='indexDesign'?o.target:o.targetIndex,o.lambda,c.limit,...Object.values(extra)];
+    if(c.ng!=null)row.push(s.ng);
     if(localized)row.push(d1,...['ratio','periods','length'].map(u=>decayValue({...c,root:s.root},d1,u)));
     return row.join(',');
   });
   return [columns.join(','),...rows].join('\r\n')+'\r\n';
+}
+
+// Downstream joint envelope fitting accepts a constant dispersion target
+// at the operating wavelength or over a band. Other objectives transfer
+// the geometry without silently replacing the requested optical quantity.
+export function reusableDispersion(o,c){
+  const {p,task,...target}=o;
+  const common={...target,pol:p.pol};
+  if(task==='optimize')return common;
+  if(task==='bandwidth')return {...common,objective:c.width>0?'band':'point',
+    band:c.width,low:c.low,high:c.high,dispersionScale:o.tolerance};
+  if(task==='zeros'&&o.targets.length===1&&o.targets[0]===o.lambda)
+    return {...common,objective:'point',band:0,targetD:0};
+  return undefined;
+}
+
+export function spectrumSummary(o,c){
+  if(o.task==='indexDesign')return 'Effective index '+fmt(c.neff);
+  if(o.task==='groupIndex')return 'Group index '+fmt(c.ng);
+  if(o.task==='bandwidth')return 'Usable bandwidth '+fmt(c.width)+' nm';
+  if(o.task==='zeros')return c.found.filter(Number.isFinite).length+' of '+o.targets.length+' requested crossings';
+  return 'D = '+fmt(c.D)+' fs/(nm cm)';
 }
 
 export function dimerSketch(p){

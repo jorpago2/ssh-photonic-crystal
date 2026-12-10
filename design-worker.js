@@ -1,15 +1,24 @@
+import {preliminaryChoices,preliminaryResult} from './design-preliminary.js?v=37';
+import {fitSpectralDimers} from './design-spectrum-stage.js?v=37';
 import {edgeStart} from './design-edge-start.js?v=35';
-import {tools} from './design-tools.js?v=35';
-import {modes,fitDimers,dimerGapModes} from './design-engine.js?v=36';
+import {tools} from './design-tools.js?v=37';
+import {modes,fitDimers,dimerGapModes} from './design-engine.js?v=37';
 import {referenceFor} from './design-reference.js?v=1';
-import {runWorkflow} from './design-workflow.js?v=36';
+import {runWorkflow} from './design-workflow.js?v=37';
 import {classifyDesignModes} from './design-classify.js?v=3';
 import {projectedRows} from './projected.js?v=1';
 
 onmessage=({data})=>{
   try {
-    if (data.task==='fitDimers') {
-      postMessage({candidates:fitDimers(data.options)});
+    if(data.task==='preliminary'){
+      const o=data.options,choices=preliminaryChoices(o);
+      if(!choices.length)throw Error('No eligible branch was found. Check the wavelength, indices and layer dimensions.');
+      const choice=choices.find(c=>c?.order===data.order)??choices[0];
+      try{postMessage({choices,choice,result:preliminaryResult(o,choice)});}
+      catch(e){postMessage({choices,choice,problem:e.message});}
+    } else if (data.task==='fitDimers') {
+      const fit=data.options.task==='optimize'?fitDimers:fitSpectralDimers;
+      postMessage({candidates:fit(data.options)});
     } else if (data.task==='edgeList') {
       postMessage(edgeStart(data.options));
     } else if (data.task==='list') {

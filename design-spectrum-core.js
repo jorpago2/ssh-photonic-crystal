@@ -1,4 +1,4 @@
-import {designBranch,withDimer} from './design-engine.js?v=34';
+import {designBranch,withDimer} from './design-engine.js?v=37';
 import {periodicStack,solveStack,fieldStack,nodeCount} from './design-physics.js?v=2';
 import {isolatedEdges} from './design-reference.js?v=1';
 import {period} from './physics.js?v=9';
@@ -57,7 +57,7 @@ export function searchDimer(o,evaluate,seed) {
     return item;
   }
   const ranked=()=>[...cache.values()].filter(Boolean).sort((u,v)=>u.error-v.error);
-  trial(o.p.d2,o.p.d3);
+  if(Number.isFinite(o.p.d2)&&Number.isFinite(o.p.d3))trial(o.p.d2,o.p.d3);
   if(seed)trial(seed.p.d2,seed.p.d3);
   for(const x of grid(a,b,5))for(const y of grid(c,d,5))trial(x,y);
   let best=ranked()[0];
@@ -122,10 +122,12 @@ export function contiguous(rows,target,tolerance){
 }
 
 const curve=(at,key,wavelengths)=>wavelengths.map(lambda=>({lambda,value:spectralPoint(at,lambda,key)}));
-function evaluate(o,at,dense=false){
+export function evaluate(o,at,dense=false){
   if(o.task==='bandwidth'){
     const span=o.window/2;
-    const rows=curve(at,'D',grid(o.lambda-span,o.lambda+span,dense?65:9));
+    const wavelengths=grid(o.lambda-span,o.lambda+span,dense?65:9);
+    wavelengths[(wavelengths.length-1)/2]=o.lambda;
+    const rows=curve(at,'D',wavelengths);
     const centre=rows[(rows.length-1)/2].value;
     if(centre==null)return null;
     const interval=contiguous(rows,o.targetD,o.tolerance);
@@ -145,11 +147,11 @@ function evaluate(o,at,dense=false){
 
 // Require a sign change on a continuous, tracked branch. A small D alone
 // is insufficient, and one observed crossing may serve at most one target.
-function verifyZeros(o,at){
+export function verifyZeros(o,at){
   const {targets,window}=o;
   const lo=Math.min(o.lambda,targets[0]-window),hi=Math.max(o.lambda,targets.at(-1)+window);
   const samples=new Set([...grid(lo,hi,41),o.lambda]);
-  for(const l of targets)for(const x of grid(l-window,l+window,9))samples.add(x);
+  for(const l of targets)grid(l-window,l+window,9).forEach((x,i)=>samples.add(i===4?l:x));
   const rows=curve(at,'D',[...samples].sort((a,b)=>a-b)),crossings=[];
   const centre=rows.findIndex(r=>r.lambda===o.lambda);
   for(const direction of [-1,1]){

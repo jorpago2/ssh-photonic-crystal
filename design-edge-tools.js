@@ -1,7 +1,7 @@
 import {input,value,visible,$,fmt,table} from './design-toolkit.js?v=34';
 import {edgePair,pairedDesign,edgeAt,edgeStencil,curvature,grid,clamp} from './design-pair.js?v=34';
 import {period} from './physics.js?v=9';
-import {measuredEnvelope} from './design-envelope.js?v=1';
+import {measuredEnvelope} from './design-envelope.js?v=37';
 
 const blue='#0072b2',orange='#b95200';
 const mode='Choose either member of the edge pair. We use its reference gap and retain its field symmetry for the next tool.';
@@ -33,7 +33,7 @@ const shortest={
  '<label class="wide design-check"><input type="checkbox" id="checkD">Also constrain dispersion</label>'+input('tolD','Maximum |ΔD| [fs/(nm cm)]',1e-6,null,.1),
  defaults:({n})=>({minCells:1,maxCells:Math.min(40,Math.max(n,16))}),
  refresh(){visible('tolD',$('checkD').checked);},
- read:()=>({counts:N(),tolN:value('tolN'),tolD:$('checkD').checked?value('tolD'):null}),
+ read:(_,isolated=false)=>({counts:isolated?undefined:N(),tolN:value('tolN'),tolD:$('checkD').checked?value('tolD'):null}),
  run(o){
   const order=requireEdge(o),{p,lambda,tolN,tolD}=o;
   const stencil=tolD?edgeStencil(p,lambda,order):[{lambda,e:o.estimate}];
@@ -131,24 +131,24 @@ const single={...pairSettings,title:'Design edge coupling',next:'couplingBand',
  fields:'<label>Target quantity<select id="pairMetric"><option value="L">Coupling length</option><option value="split">Index splitting</option></select></label>'+
  input('lengthAim','Coupling length (µm)',1e-9,null,100)+input('splitAim','|n<sub>S</sub> − n<sub>A</sub>|',1e-12,null,.001)+counts+widths,
  refresh(){const length=$('pairMetric').value==='L';visible('lengthAim',length);visible('splitAim',!length);},
- read(){const metric=$('pairMetric').value;return {metric,aim:value(metric==='L'?'lengthAim':'splitAim'),counts:N(),widths:spacers()};}
+ read(_,isolated=false){const metric=$('pairMetric').value;return {metric,aim:value(metric==='L'?'lengthAim':'splitAim'),counts:isolated?undefined:N(),widths:spacers()};}
 };
 const broadband={...pairSettings,title:'Flatten the coupling length',next:'dispersion',
  description:'Minimize the largest variation of the coupling length over a wavelength band.',
  hint:'We centre the band on the wavelength from step 1. You can set a length or minimize variation relative to the centre value of each candidate.',
  fields:input('couplingWidth','Full bandwidth (nm)',.001,null,50)+'<label>Reference length<select id="pairRef"><option value="target">Specified length</option><option value="centre">Value at band centre</option></select></label>'+input('lengthAim','Target length (µm)',1e-9,null,100)+counts+widths,
  refresh(){visible('lengthAim',$('pairRef').value==='target');},
- read({lambda}){const width=value('couplingWidth');if(width>=2*lambda)throw Error('The band must contain only positive wavelengths.');
-  return {width,metric:'L',aim:$('pairRef').value==='target'?value('lengthAim'):null,counts:N(),widths:spacers()};}
+ read({lambda},isolated=false){const width=value('couplingWidth');if(width>=2*lambda)throw Error('The band must contain only positive wavelengths.');
+  return {width,metric:'L',aim:$('pairRef').value==='target'?value('lengthAim'):null,counts:isolated?undefined:N(),widths:spacers()};}
 };
 
 function depth(p,ratio,units){
  const cells=-1/Math.log(ratio);
  return units==='cells'?cells:cells*period(p)/1000;
 }
-function penetration(o){
+export function penetration(o,isolatedOnly=false){
  const order=requireEdge(o),[a,b]=o.widths,even=useEvenMode(o);
- if(o.n<4)throw Error('Use at least four cells to measure decay from the first two dimers before the centre.');
+ if(!isolatedOnly&&o.n<4)throw Error('Use at least four cells to measure decay from the first two dimers before the centre.');
  function trial(d,finite){
   const p={...o.p,d1:d},e=edgeAt(p,o.lambda,order);
   if(!e)return null;
@@ -173,7 +173,8 @@ function penetration(o){
   for(let i=0;best&&i<17&&step>0;i++){const d=best.d;step/=2;check(Math.max(a,d-step));check(Math.min(b,d+step));}
   return best;
  }
- const ideal=search(false,clamp(o.p.d1,a,b));
+ const ideal=o.preliminary?.data?.ideal??search(false,clamp(o.p.d1,a,b));
+ if(isolatedOnly)return ideal;
  if(!ideal)return {noDesign:true};
  const initial=trial(ideal.d,true),final=o.refine?search(true,ideal.d):initial;
  if(!final)return {noDesign:true,ideal};

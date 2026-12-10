@@ -85,8 +85,8 @@ function evaluate(grid,film,delta){
   return {film,rows,rms};
 }
 
-export function designCoating(o,broad){
-  const {p,n,lambda,order,delta,tMin,tMax}=o;
+export function isolatedCoating(o,broad){
+  const {p,lambda,order,delta,tMin,tMax}=o;
   if(!(delta>0&&delta<p.d1))throw Error('The spacer change must be positive and smaller than the spacer thickness.');
   if(!(tMin>=0&&tMax>0&&tMax>=tMin))throw Error('Check the coating thickness limits.');
   const edge=matchedEdge(p,lambda,order);
@@ -132,6 +132,22 @@ export function designCoating(o,broad){
   }
   const centre=best.rows[broad?8:0].centre;
   if(centre==null||Math.abs(centre-edge.neff)>1e-7)return no('The coated boundary did not reproduce the requested decaying mode. Try another gap or thickness.');
+  const sweep=broad?null:Array.from({length:17},(_,i)=>{
+    const d1=p.d1+delta*(i-8)/8,gap=gapAt({...p,d1},lambda,order);
+    const coated=coatedRoot(gap,best.film),raw=coatedRoot(gap,bare.film);
+    const ratio=coated==null?null:Math.abs(match(gap.p,gap.f,coated*gap.f).factor);
+    return {d1,coated,raw,ratio};
+  });
+  return {p,lambda,order,edge,best,bare,possible,sweep};
+}
+
+export function designCoating(o,broad){
+  const report=o.preliminary?.data??isolatedCoating(o,broad);
+  if(report.noDesign)return report;
+  const {p,n,lambda}=o,{edge,best}=report;
+  if(o.preliminary&&(report.lambda!==lambda||report.order!==o.order||
+    ['pol','nh','nl','nc','d1','d2','d3'].some(k=>report.p[k]!==p[k])))
+    throw Error('The coated boundary has changed. Recalculate the isolated edge before adding the second cladding.');
   const stack=[{kind:'coating',index:best.film.index,thickness:best.film.t},...periodicStack(p,n)];
   const candidates=guidedRange(p,stack,lambda,edge.low,edge.high)
     .map(m=>resolvedMode(p,stack,lambda,m)).filter(Boolean);
@@ -140,13 +156,6 @@ export function designCoating(o,broad){
   const left=m=>m.tails[0]+m.power.slice(0,6).reduce((a,b)=>a+b,0);
   const selected=candidates.filter(m=>left(m)>=Math.min(.2,1/(2*n)))
     .sort((a,b)=>Math.abs(a.neff-edge.neff)-Math.abs(b.neff-edge.neff)||left(b)-left(a))[0];
-  const sweep=broad?null:Array.from({length:17},(_,i)=>{
-    const d1=p.d1+delta*(i-8)/8,gap=gapAt({...p,d1},lambda,order);
-    const coated=coatedRoot(gap,best.film),raw=coatedRoot(gap,bare.film);
-    const ratio=coated==null?null:Math.abs(match(gap.p,gap.f,coated*gap.f).factor);
-    return {d1,coated,raw,ratio};
-  });
-  const report={edge,best,bare,possible,sweep};
   if(!selected)return {...no('The isolated edge matches, but we could not resolve a guided finite mode in the gap with appreciable power at the coated end. Closely spaced modes can be difficult to separate. Try a different cell count.'),...report};
   return {...report,p,n,stack,selected,resolvedField:true,leftPower:left(selected)};
 }

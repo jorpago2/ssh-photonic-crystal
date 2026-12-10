@@ -1,8 +1,9 @@
 import {balance} from './design-balanced-fit.js?v=34';
 import {input,value,visible,$,fmt,table} from './design-toolkit.js?v=34';
-import {runProfile,centers,targetAt,length} from './design-profile-physics.js?v=34';
-import {measuredEnvelope,envelopeRms,envelopeLevels} from './design-envelope.js?v=1';
-import {designBranch,designDispersion,withDimer,modes} from './design-engine.js?v=34';
+import {runProfile,centers,targetAt,length} from './design-profile-physics.js?v=37';
+import {dimerRoot} from './design-dimer.js?v=36';
+import {measuredEnvelope,envelopeRms,envelopeLevels} from './design-envelope.js?v=37';
+import {designBranch,designDispersion,withDimer,modes} from './design-engine.js?v=37';
 import {fieldStack} from './design-physics.js?v=2';
 import {edgeAt,curvature,edgeStencil,grid,clamp} from './design-pair.js?v=34';
 
@@ -32,18 +33,25 @@ function spectrum(p,stack,mode,waves){
  }
  return rows;
 }
+export function dimerSpectrum(p,order,waves){
+ return waves.map(lambda=>{
+  const indices=[-2,-1,0,1,2].map(j=>dimerRoot(p,lambda+j*.001*lambda,order)?.neff);
+  return {lambda,neff:indices[2]??null,D:curvature(lambda,indices)};
+ });
+}
 function targets(o,waves){
  if(o.referenceType==='specified')return waves.map(lambda=>({lambda,neff:o.goalN,D:o.goalD}));
  if(o.referenceType==='finite')return spectrum(o.p,o.stack,o.selected,waves);
+ if(o.preliminary)return dimerSpectrum(o.preliminary.data.p,o.preliminary.data.order,waves);
  return waves.map(lambda=>{
   const st=edgeStencil(o.p,lambda,o.estimate.order);
   return {lambda,neff:st[2].e?.neff,D:curvature(lambda,st.map(x=>x.e?.neff))};
  });
 }
 const distance=(a,b,key)=>Math.max(...a.map((v,i)=>Math.abs(v[key]-b[i][key])));
-function fit(o,profile,reference){
+function fit(o,profile,reference,profileIndex){
  const options={...o,...profile,refine:true,spectral:undefined};
- const seed=runProfile(options);
+ const seed=runProfile(options,profileIndex);
  if(seed.noDesign)return null;
  const waves=reference.map(v=>v.lambda);
  let anchor=seed;
@@ -64,7 +72,7 @@ function fit(o,profile,reference){
  // The two members of a doublet can have similar peak amplitudes but
  // opposite curvature shifts. Test both before following one branch.
  const starts=[];
- const levels=envelopeLevels(o.p,o.lambda,o.stack,o.estimate.neff);
+ const levels=seed.seed.levels??envelopeLevels(o.p,o.lambda,o.stack,o.estimate.neff);
  for(const stack of [seed.stack,seed.seed.stack]){
   for(const selected of modes(o.p,stack,o.lambda).filter(m=>levels.includes(m.level))){
    anchor={stack,selected};
@@ -121,13 +129,13 @@ function fit(o,profile,reference){
  return {...best,before,profile,inside};
 }
 export function family(o){
- if(!o.estimate||!o.reference.matched)throw Error('Use matched cladding and choose a branch in the isolated edge gap.');
+ if(!o.preliminary&&(!o.estimate||!o.reference.matched))throw Error('Use matched cladding and choose a branch in the isolated edge gap.');
  const waves=o.band?grid(o.lambda-o.band/2,o.lambda+o.band/2,9):[o.lambda];
  const reference=targets(o,waves);
  if(!reference||reference.some(x=>![x.neff,x.D].every(Number.isFinite)))throw Error('The reference branch could not be followed over the requested band. Reduce the bandwidth.');
  const variants=[],missing=[];
  for(const [i,profile] of o.profiles.entries()){
-  const v=fit(o,profile,reference);
+  const v=fit(o,profile,reference,i);
   if(v)variants.push({...v,name:(i+1)+'. '+shapes[profile.kind]});
   else missing.push(i+1);
  }

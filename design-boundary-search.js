@@ -1,5 +1,5 @@
 import {period,spectrum} from './physics.js?v=9';
-import {interfaceStack} from './design-engine.js?v=34';
+import {interfaceStack} from './design-engine.js?v=37';
 import {interfaceEstimates} from './design-interface.js?v=1';
 import {overlapFields} from './design-physics.js?v=2';
 import {guidedLevel,guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
@@ -23,6 +23,47 @@ function firstGap(p,lambda){
   return {low:gap.l.x/f,high:gap.h.x/f,centre:parity(0),boundary:parity(1),zak:b.zak};
 }
 
+// Neither the position of the junction nor an external cladding enters
+// the matching condition between two semi-infinite periodic domains.
+function junction(p,lambda){
+  const left=firstGap(p,lambda),right=firstGap({...p,d1:p.d3,d3:p.d1},lambda);
+  if(!left||!right||left.zak===right.zak)return null;
+  const low=Math.max(left.low,right.low),high=Math.min(left.high,right.high);
+  if(!(high>low))return null;
+  const ideal=interfaceEstimates(p,lambda,{interfaceKind:'domain'})
+    .find(e=>e.order===1&&e.neff>low&&e.neff<high);
+  return {left,right,low,high,ideal};
+}
+
+export function isolatedJunction(o){
+  const {lo,hi,lambda}=o;
+  checkRange(lo,hi);
+  const rows=[];
+  let best=null;
+  function trial(d1){
+    if(rows.some(r=>r.d1===d1))return;
+    const p={...o.p,d1},match=junction(p,lambda);
+    const row={d1,neff:null,leftDepth:null,rightDepth:null};
+    rows.push(row);
+    if(!match?.ideal)return;
+    const {neff,leftFactor,rightFactor}=match.ideal;
+    const depth=factor=>-period(p)/(1000*Math.log(factor));
+    Object.assign(row,{neff,leftDepth:depth(leftFactor),rightDepth:depth(rightFactor)});
+    const longest=Math.max(row.leftDepth,row.rightDepth);
+    if(!best||longest<best.depth)best={p,lambda,...match,depth:longest};
+  }
+  for(let i=0;i<=24;i++)trial(lo+(hi-lo)*i/24);
+  if(best&&hi>lo){
+    const mid=best.p.d1;
+    for(let i=-5;i<=5;i++){
+      const d=mid+(hi-lo)*i/120;
+      if(d>=lo&&d<=hi)trial(d);
+    }
+  }
+  if(!best)throw Error('No matching fields decay into both domains in the first common gap at the sampled spacings. Try a different wavelength or a wider spacer range.');
+  return {...best,scan:rows.sort((a,b)=>a.d1-b.d1)};
+}
+
 export function designInterface(o){
   const {n,lambda,cut,lo,hi,minPower}=o;
   checkRange(lo,hi);
@@ -34,14 +75,13 @@ export function designInterface(o){
     if(rows.some(r=>r.d1===d1))return;
     const row={d1,fraction:null};
     rows.push(row);
-    const p={...o.p,d1},r={...p,d1:p.d3,d3:d1};
-    const left=firstGap(p,lambda),right=firstGap(r,lambda);
-    if(!left||!right||left.zak===right.zak)return;
-    const low=Math.max(left.low,right.low),high=Math.min(left.high,right.high);
-    if(!(high>Math.max(low,p.nc)))return;
+    const p={...o.p,d1},seed=o.preliminary?.data;
+    const match=seed&&seed.lambda===lambda&&['pol','nh','nl','d1','d2','d3'].every(k=>seed.p[k]===p[k])
+      ?seed:junction(p,lambda);
+    if(!match||!(match.high>p.nc))return;
+    const {left,right,low,high,ideal}=match;
     common++;
-    const ideal=interfaceEstimates(p,lambda,feature).find(e=>e.order===1&&e.neff>Math.max(low,p.nc)&&e.neff<high);
-    if(!ideal)return;
+    if(!ideal||ideal.neff<=p.nc)return;
     matched++;
     const stack=interfaceStack(p,n,cut);
     // The four films nearest the join and the three intervening gaps.
@@ -58,6 +98,8 @@ export function designInterface(o){
       best={p,n,feature,stack,selected,resolvedField:true,fraction,ideal,left,right,low,high,a,b};
     }
   }
+  const seed=o.preliminary?.data.p.d1;
+  if(seed>=lo&&seed<=hi)trial(seed);
   for(let i=0;i<=24;i++)trial(lo+(hi-lo)*i/24);
   if(o.p.d1>=lo&&o.p.d1<=hi)trial(o.p.d1);
   if(best&&hi>lo){

@@ -1,4 +1,4 @@
-import {routes} from './design-routes.js?v=36';
+import {routes} from './design-routes.js?v=37';
 
 const $=id=>document.getElementById(id);
 
@@ -7,6 +7,16 @@ const $=id=>document.getElementById(id);
 export function mountSteps(task,route=routes[task]){
   const host=$('stageFields'),guide=$('guideFields'),tool=$('designTool');
   const groups=new Map([...guide.children].map(node=>[node.dataset.part,node]));
+  if(route.some(s=>s.parts.includes('exterior'))){
+    const exterior=document.createElement('div');
+    exterior.dataset.part='exterior';
+    exterior.append($('labNc').closest('label'),$('labLinked').closest('label'));
+    groups.set('exterior',exterior);
+  }
+  // Some routes postpone finite controls from the same form until after
+  // the single-edge result. Reserve explicitly named controls first.
+  const reserved=new Set(route.flatMap(s=>s.parts).filter(k=>k.startsWith('@'))
+    .map(k=>[...tool.children].find(el=>el.contains($(k.slice(1))))));
   const steps=route.map(({title,hint,parts,kind:custom})=>{
     const kind=custom||(parts.includes('mode')?'mode':parts.includes('edge')?'edge':'settings');
     const panel=document.createElement('div');
@@ -21,7 +31,7 @@ export function mountSteps(task,route=routes[task]){
       }else if(groups.has(part)){
         panel.append(groups.get(part));
       }else if(part==='all'){
-        for(const node of tool.children)options.add(node);
+        for(const node of tool.children)if(!reserved.has(node))options.add(node);
       }else{
         const input=$(part.slice(1));
         const node=[...tool.children].find(el=>el.contains(input));
