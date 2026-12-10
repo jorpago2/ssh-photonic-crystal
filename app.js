@@ -738,6 +738,9 @@ function edge() {
   $("edgeExplanation").hidden = false;
   const m = ms[pick],
     pol = p.pol === "TE";
+  $("fieldRatioDefinition").innerHTML = pol
+    ? "<strong>TE field ratio at the interface.</strong> Z = E<sub>y</sub> / H<sub>x</sub> is the surface impedance, evaluated separately in the crystal and the cladding using the same field directions. Z<sub>0</sub> ≈ 376.730 Ω is the free-space impedance. The axis shows the imaginary part of the dimensionless ratio Z / Z<sub>0</sub>."
+    : "<strong>TM field ratio at the interface.</strong> Y = −H<sub>y</sub> / E<sub>x</sub> is the surface admittance, evaluated separately in the crystal and the cladding using the same field directions. Y<sub>0</sub> = 1 / Z<sub>0</sub> is the free-space admittance, with Z<sub>0</sub> ≈ 376.730 Ω. The axis shows the imaginary part of the dimensionless ratio Y / Y<sub>0</sub>.";
   $("rightTitle").textContent = "Edge-mode condition";
   $("metrics").innerHTML =
     metric("Guided modes", ms.length) +
@@ -796,7 +799,7 @@ function edge() {
         ? "The intersection gives nₑff = " + fmt(m.x / p.f) + "."
         : "No match in the displayed gap.") +
       " " +
-      (pol ? "TE impedance Eᵧ / Hₓ." : "TM admittance −Hᵧ / Eₓ.");
+      (pol ? " TE surface impedance." : " TM surface admittance.");
     $("rightTitle").textContent = "Edge-mode condition";
   } else {
     $("detail").innerHTML =
