@@ -181,3 +181,14 @@ export const routes={
     step('Fabrication and search','The design range sets how far the nominal geometry may move. Fabrication errors describe variations around each candidate.','all')
   ]
 };
+
+// A finite starting mode is only needed when the user explicitly chooses
+// the existing-waveguide path. In the matched path the dimer comes first.
+export const matchedDispersion=[
+  routes.optimize[0],
+  {...step('Materials and dimer','The cladding has the spacer index. Set the fabrication limits for the two identical films and the gap between them. Equal limits fix a dimension.','materials','all'),kind:'bounds'},
+  {...step('Dimer spectrum','Choose a resonance if several branches are available.'),kind:'spectrum'},
+  {...step('Edge localization','Choose how far the field penetrates into the semi-infinite crystal at the operating wavelength.'),kind:'localization'},
+  {...step('Finite waveguide','The second boundary can split the isolated edge mode into two supermodes. Choose the number of cells to check this shift.','count'),kind:'size'},
+  mode('Choose a finite mode in the gap of the designed resonance. Symmetry refers to the plotted field about the centre of the waveguide.')
+];

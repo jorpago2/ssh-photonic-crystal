@@ -425,3 +425,21 @@ body.dark #designStatus.problem { color: #ffc480; }
   #designProgress b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   #designProgress button { min-height:36px; }
 }
+
+#dispersionPath { margin-bottom:18px; }
+#designInputs .matched-media { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#designInputs .matched-media label { grid-column:auto; }
+#keepSpectrum { border-top:1px solid var(--line); margin-top:18px; }
+#keepSpectrum button { display:block; max-width:100%; white-space:normal; margin:9px 0; }
+#localizationControls label + label, #refinementChoice { margin-top:16px; }
+#refineResult { margin:0 0 16px; }
+#savedSpectra { margin:18px 0; }
+#savedSpectra .chain-panel { margin:12px 0 0; }
+#designBody.choosing-mode:has(#keepSpectrum:not([hidden])) { grid-template-columns:minmax(275px,29%) minmax(0,1fr); }
+@media (max-width:600px) {
+  #designInputs #dispersionModel { font-size:16px; }
+  .design-actions .primary { max-width:100%; white-space:normal; }
+}
+
+#keepSpectrum button.primary { background:var(--accent); color:var(--paper); border-color:var(--accent); }
+#keepSpectrum button:not(.link) { padding:9px 12px; }

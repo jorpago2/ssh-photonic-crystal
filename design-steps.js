@@ -1,14 +1,14 @@
-import {routes} from './design-routes.js?v=35';
+import {routes} from './design-routes.js?v=36';
 
 const $=id=>document.getElementById(id);
 
 // Move each control once. Keeping the same input nodes preserves exact
 // parameter values, conditional visibility and edits when navigating back.
-export function mountSteps(task){
+export function mountSteps(task,route=routes[task]){
   const host=$('stageFields'),guide=$('guideFields'),tool=$('designTool');
   const groups=new Map([...guide.children].map(node=>[node.dataset.part,node]));
-  const steps=routes[task].map(({title,hint,parts})=>{
-    const kind=parts.includes('mode')?'mode':parts.includes('edge')?'edge':'settings';
+  const steps=route.map(({title,hint,parts,kind:custom})=>{
+    const kind=custom||(parts.includes('mode')?'mode':parts.includes('edge')?'edge':'settings');
     const panel=document.createElement('div');
     host.append(panel);
     const options=new Set();

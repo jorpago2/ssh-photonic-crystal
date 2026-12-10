@@ -27,7 +27,7 @@ export const goals = {
   },
   optimize: {
     title:'Design for a target dispersion', step:'Dispersion target',
-    description:'Design the dimer for a target dispersion at one wavelength or across a band. You can also specify the effective index.',
+    description:'Fit the dimer at one wavelength or across a band. Keep the semi-infinite design or continue to a finite waveguide.',
     hint:'Choose the target and the dimensions you can fabricate.',
     method:[
       "With matched cladding, the dimer sets the isolated edge index wherever the mode remains localized. We vary the film thickness and the gap to approach the spectral target.",
@@ -243,7 +243,7 @@ export function validateGuide(task,{p,n,lambda}) {
   if (task==='inverse' && n<2) throw Error('Use at least two cells to design an internal spacer.');
 }
 
-export function readOptions(task,guide) {
+export function readOptions(task,guide,allowFixed=false) {
   const o = {...guide,task}, {p,n,lambda} = guide;
   if (task==='dispersion'||task==='cutoff') {
     Object.assign(o,{start:value('labStart'),end:value('labEnd'),points:value('labPoints')});
@@ -287,7 +287,8 @@ export function readOptions(task,guide) {
     o.band=o.objective==='band'?value('labBand'):0;
     Object.assign(o,{d2min:value('labD2min'),d2max:value('labD2max'),d3min:value('labD3min'),d3max:value('labD3max')});
     if (!Number.isFinite(o.targetD)) throw Error('Enter a finite dispersion target.');
-    if (!(o.d2max>o.d2min && o.d3max>o.d3min)) throw Error('Each maximum thickness must exceed its minimum.');
+    if(o.d2max<o.d2min||o.d3max<o.d3min)throw Error('Each maximum thickness must be at least its minimum.');
+    if(!allowFixed&&(o.d2max===o.d2min||o.d3max===o.d3min))throw Error('Each maximum thickness must exceed its minimum for the finite starting model.');
     if (o.objective==='band' && !(o.band>0 && o.band<2*lambda)) throw Error('Choose a positive bandwidth smaller than twice the centre wavelength.');
   }
   return o;

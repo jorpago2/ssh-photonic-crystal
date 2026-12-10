@@ -1,18 +1,22 @@
-import {mountSteps} from './design-steps.js?v=35';
+import {matchedDispersion} from './design-routes.js?v=36';
+import {spectrum} from './physics.js?v=9';
+import {dimerReport,localizationReport} from './design-dimer-report.js?v=36';
+import {dispersionControls,dimerSketch,spacingLabels,spacingFor,decayValue,initialSpacing,spectrumCSV} from './design-dispersion-flow.js?v=36';
+import {mountSteps} from './design-steps.js?v=36';
 import {edgeOptions} from './design-edge-start.js?v=35';
 import {intentPreview} from './design-intent.js?v=35';
 import {sameGap} from './design-reference.js?v=1';
 import {modelReport,suggestedMode,sensitivityReport} from './design-model-report.js?v=1';
-import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=1';
+import {optimizationResults,dispersionResults,cutoffResults} from './design-spectral-report.js?v=36';
 import {envelopeResults} from './design-envelope-report.js?v=34';
 import {completedDesign,compatible as canUse,spacerInputs,matchMode} from './design-chain.js?v=34';
 import {repeatingCell} from './design-classify.js?v=3';
 import {axes} from './diagram.js?v=1';
 import {fieldStack,periodicStack,stackFromSpacers} from './design-physics.js?v=2';
-import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=34';
+import {apodized,interfaceStack,defectStack,inverse} from './design-engine.js?v=36';
 import {goalGraphic} from './design-icons.js?v=34';
-import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=35';
-import {bandSvg} from './design-bands.js?v=2';
+import {groups,goals,fields,waveguideFields,readGuide,validateGuide,updateDefaults,refreshOptions,readOptions} from './design-setup.js?v=36';
+import {bandSvg} from './design-bands.js?v=36';
 import {formatResult as fmt,readParameter,readParameterList,setParameter,setParameterList} from './parameter-input.js?v=2';
 
 import {tools} from './design-tools.js?v=35';
@@ -152,7 +156,7 @@ function displayField(p,stack,lambda,neff){
 }
 function fieldPanel(result,o){
  const mode=result.selected, ref=state.modes[o.mode-1];
- const titles={inverse:'Field in the designed waveguide',optimize:'Field in the optimized waveguide',disorder:'Unperturbed mode'};
+ const titles={inverse:'Field in the designed waveguide',optimize:o.dimer&&!o.refineFinite?'Field in the finite waveguide':'Field in the optimized waveguide',disorder:'Unperturbed mode'};
  const heading=tools[o.task]?'Finite waveguide field':titles[o.task]||`${modeTitles[ref.kind]} (mode ${o.mode})`;
  return `<section><div class="design-field-heading"><h2>${heading}</h2><span>${o.p.pol}, n<sub>eff</sub> = ${fmt(mode.neff)} at ${fmt(o.lambda)} nm</span></div>
  ${plot('Mode field and layers','Transverse position z (nm)','Normalized '+component(o.p),[{data:mode.field,color:'#0072b2'}],result.stack)}
@@ -213,6 +217,7 @@ function sourceDescription(source){
  return `${source.n} cells, ${label}. ${source.p.pol} mode ${source.mode.level} at ${fmt(source.lambda)} nm, effective index ${fmt(source.mode.neff)}.`;
 }
 function updatePicker(){
+ updateSpectra();
  const select=$('designSource');
  select.replaceChildren(new Option('Original 1D waveguide','0'),...designs.map(d=>new Option(sourceLabel(d),d.id)));
  select.value=String(state.sourceId);
@@ -352,7 +357,7 @@ function status(text='', error=false) {
   box.classList.toggle('problem',error);
 }
 function busy(active) {
-  const picking=['mode','edge'].includes(stage()?.kind);
+  const kind=stage()?.kind,picking=['mode','edge','localization'].includes(kind);
   $('labNext').disabled = active || (picking && !state.canRun);
   $('designInputs').inert=active;
   $('edgeOrder').disabled=active||!state.edges?.length;
@@ -361,10 +366,16 @@ function busy(active) {
   $('labNext').textContent = active
     ? (state.loadingModes ? 'Finding modes…' : 'Calculating…')
     : (state.step===state.steps.length-1 ? 'Calculate' : 'Next');
+  if(state.matched){
+    const labels={bounds:'Design dimer',spectrum:'Choose localization',localization:'Continue to finite waveguide',
+      size:'Find finite modes',mode:$('refineFinite').checked?'Refine finite design':'Evaluate finite mode'};
+    if(active&&kind==='bounds')$('labNext').textContent='Fitting dimer…';
+    else if(!active&&labels[kind])$('labNext').textContent=labels[kind];
+  }
 }
 function solve(data,done) {
   stopWorker();
-  const current = worker = new Worker('design-worker.js?v=35',{type:'module'});
+  const current = worker = new Worker('design-worker.js?v=36',{type:'module'});
   busy(true);
   function finish(error,result) {
     if (worker!==current) return;
@@ -466,7 +477,8 @@ function modePreview(ref) {
     <div class="band-key">
       <span class="selected-point">Selected mode</span><span class="band-fill">Bulk bands</span>
       <span class="light-line">Material light lines</span><span class="frequency-line">Operating frequency</span>
-      <span class="edge-point">Edge-localized</span><span class="bulk-point">Bulk-like</span>
+      ${state.modes.some(m=>m.kind==='edge-localized')?'<span class="edge-point">Edge-localized</span>':''}
+      ${state.modes.some(m=>m.kind==='bulk-like')?'<span class="bulk-point">Bulk-like</span>':''}
       ${hasOther?'<span class="other-point">Other modes</span>':''}
     </div>
   </section>`;
@@ -482,6 +494,11 @@ function selectMode() {
   state.bands.selected=Number($('labMode').value)-1;
   state.options.reference=state.modelReference;
   state.options.estimate=sameGap(state.modelReference,ref);
+  if(state.matched){
+    $('modeHelp').textContent=ref.kind==='edge-localized'
+      ?'The field is stronger near the outer edges than in the middle of this waveguide.'
+      :'This mode lies in the selected gap, but its field is weakly localized. Check the profile before continuing.';
+  }
   const explanation=state.modelReference.type==='coated'
     ?'<section><h3>Coated waveguide</h3><p>The coating changes the boundary condition. We solve the full stack and show the bands of its uncoated periodic interior for orientation.</p></section>'
     :modelReport(state.options,ref);
@@ -508,7 +525,7 @@ function selectMode() {
 }
 function findModes() {
   const o=state.options;
-  const key=JSON.stringify([o.p,o.lambda,state.stack,o.feature,o.interfaceKind,o.cell]);
+  const key=JSON.stringify([o.p,o.lambda,state.stack,o.feature,o.interfaceKind,o.cell,o.dimer?.order]);
   if (key===state.modeKey && state.modes?.length) {
     selectMode();
     return;
@@ -530,7 +547,12 @@ function findModes() {
     state.usesReference=reference==='reference';
     if (!list.length) {
       $('labMode').replaceChildren(new Option('No guided modes',''));
-      status('No guided modes were found. Go back and adjust the wavelength or waveguide.',true);
+      status(o.dimer?'No finite mode was resolved in the selected gap. Try more cells or a shorter penetration depth.':'No guided modes were found. Go back and adjust the wavelength or waveguide.',true);
+      return;
+    }
+    if(o.dimer){
+      finiteGapChoices(o);
+      if(state.canRun)state.modeKey=key;
       return;
     }
     state.modeKey=key;
@@ -539,7 +561,9 @@ function findModes() {
     $('modeTransfer').textContent=!state.source.mode?'':tracked
       ? `Mode ${match+1} is the suggested continuation. Check its field before calculating.`
       : 'The previous mode could not be matched reliably. Choose a mode from the current structure.';
-    const selected=suggestedMode(modelReference,list,match);
+    const requested=state.source.order;
+    const inGap=requested?list.findIndex(m=>sameGap(modelReference,m)?.order===requested):-1;
+    const selected=suggestedMode(modelReference,list,inGap>=0?inGap:match);
     setupModeFilter(selected,tracked);
   });
 }
@@ -615,22 +639,261 @@ function previewStructure(defaults=false) {
     $('labSource').textContent=`The cladding index is ${fmt(nc)}. We search the allowed spacer thicknesses between dimers.`;
   }
 }
+// The matched path has two complete results before the optional finite solve.
+// Neither the cell count nor a trial spacer enters the resonance fit.
+const savedSpectra=[];
+function opticalInputs(){
+  const nl=number('labNl');
+  return {lambda:number('labLambda'),p:{pol:$('labPol').value,nh:number('labNh'),nl,nc:nl,linked:true}};
+}
+function fitOptions(){
+  const guide=opticalInputs();
+  if(!(guide.p.nh>guide.p.nl))throw Error('The film index must exceed the spacer index.');
+  return readOptions('optimize',guide,true);
+}
+function applyTarget(o){
+  $('labPol').value=o.p.pol;
+  $('labObjective').value=o.objective;
+  $('labFitIndex').checked=o.targetIndex!=null;
+  for(const [id,v] of Object.entries({Lambda:o.lambda,Nh:o.p.nh,Nl:o.p.nl,TargetD:o.targetD,
+    Band:o.band||100,TargetIndex:o.targetIndex,IndexScale:o.indexScale,DispersionScale:o.dispersionScale,
+    D2min:o.d2min,D2max:o.d2max,D3min:o.d3min,D3max:o.d3max})){
+    if(Number.isFinite(v))setParameter($('lab'+id),v);
+  }
+  syncCladding();
+}
+function renderFitInputs(){
+  syncCladding();
+  const g=opticalInputs();
+  refreshOptions('optimize',g);
+  const target=stage().kind==='bounds'?{title:'Which dimensions set the spectrum?',html:dimerSketch(g.p)}
+    :intentPreview('optimize',g);
+  $('previewHeading').textContent=target?.title||'Dispersion target';
+  $('intentView').hidden=false;
+  $('intentView').innerHTML=target?.html||'<p>Enter the target and a positive wavelength to preview the spectrum.</p>';
+  $('geometryView').hidden=true;
+}
+function fitSpectrum(){
+  const o=fitOptions();
+  if(JSON.stringify(o)===JSON.stringify(state.fit?.o)){goTo(3);return;}
+  state.loadingModes=false;
+  status('Fitting the dimer resonances across the requested thickness ranges…');
+  solve({task:'fitDimers',options:o},({candidates})=>{
+    if(!candidates.length)throw Error('No guided resonance with room for a decaying spacer was found in the sampled range. Try wider thickness limits or a narrower wavelength band.');
+    state.fit={o,candidates,choice:0};
+    setResonance(0);
+    goTo(3);
+  });
+}
+function setResonance(index,spacing){
+  const fit=state.fit,c=fit.candidates[index];
+  fit.choice=index;
+  fit.d1=spacing??initialSpacing(c);
+  $('spacingUnit').value='spacer';
+  setParameter($('spacingValue'),fit.d1);
+  state.reference=null;
+  state.modeKey=null;
+  $('refineFinite').checked=false;
+}
+function selectedDimer(){return state.fit.candidates[state.fit.choice];}
+function renderSpectrum(){
+  const {o,candidates,choice}=state.fit;
+  $('dimerSelect').replaceChildren(...candidates.map((c,i)=>new Option(`Gap ${c.order}   (effective index ${fmt(c.neff)})`,i)));
+  $('dimerSelect').selectedIndex=choice;
+  $('dimerChoice').hidden=candidates.length===1;
+  $('stepHint').textContent=candidates.length===1?'We found one resonance branch in the search range. The table shows its closest fit.':'Choose the branch to keep. Each branch has its own fitted dimer.';
+  $('keepHint').textContent='You can keep the spectrum or choose how far the field penetrates.';
+  $('keepDesign').textContent='Save dimer and finish';
+  charts=[];
+  showCharts(dimerReport(o,selectedDimer(),plot));
+  state.canRun=true;
+  busy(false);
+}
+function renderLocalization(){
+  const {o}=state.fit,c=selectedDimer(),unit=$('spacingUnit').value;
+  $('spacingLabel').textContent=spacingLabels[unit];
+  $('spacingHelp').textContent=`At ${fmt(o.lambda)} nm, the field amplitude falls to 1/e over one decay length. The available spacers start at 10 nm and must be thinner than ${fmt(c.limit)} nm.`;
+  $('keepHint').textContent='The semi-infinite design is complete.';
+  $('keepDesign').textContent='Save semi-infinite design and finish';
+  let d1;
+  try{d1=spacingFor(c,number('spacingValue'),unit);}
+  catch(e){
+    state.canRun=false;
+    $('keepDesign').disabled=$('exportSpectrum').disabled=true;
+    showCharts('<section><h2>Check the localization</h2><p>'+escapeText(e.message)+'</p></section>');
+    status(e.message,true);
+    busy(false);
+    return;
+  }
+  state.fit.d1=d1;
+  state.canRun=true;
+  $('keepDesign').disabled=$('exportSpectrum').disabled=false;
+  status('');
+  charts=[];
+  showCharts(localizationReport(o,c,d1,plot));
+  busy(false);
+}
+function setupFiniteStack(){
+  const {o,d1}=state.fit,c=selectedDimer();
+  for(const [id,v] of [['labD1',d1],['labD2',c.d2],['labD3',c.d3]])setParameter($(id),v);
+  renderDesignStructure();
+  $('previewHeading').textContent='Finite waveguide cross-section';
+  $('intentView').hidden=true;
+  $('geometryView').hidden=false;
+  $('labSource').textContent=`Each end layer is half a spacer. The full spacer is ${fmt(d1)} nm thick.`;
+  $('finiteDimensions').innerHTML=`At ${fmt(o.lambda)} nm, the isolated edge has n<sub>eff</sub> = ${fmt(c.neff)} and an amplitude decay length of ${fmt(decayValue(c,d1,'periods'))} periods. We keep d<sub>2</sub> = ${fmt(c.d2)} nm and d<sub>3</sub> = ${fmt(c.d3)} nm for the first finite calculation.`;
+}
+function finiteInputs(){
+  const {o,d1}=state.fit,c=selectedDimer(),n=number('labN');
+  const p={...state.base,...o.p,d1,d2:c.d2,d3:c.d3};
+  validateGuide('optimize',{p,n,lambda:o.lambda});
+  state.stack=periodicStack(p,n);
+  return {...o,p,n,stack:state.stack,dimer:c,refineFinite:$('refineFinite').checked};
+}
+function finiteGapChoices(o){
+  const f=(o.p.d1+2*o.p.d2+o.p.d3)/o.lambda,x=o.dimer.neff*f;
+  const gap=spectrum(o.p,f).gaps.find(g=>g.l.x<x&&x<g.h.x);
+  const matches=state.modes.map((m,i)=>({m,i})).filter(({m})=>gap&&gap.l.x<m.neff*f&&m.neff*f<gap.h.x);
+  const select=$('labMode');
+  select.replaceChildren(...matches.map(({m,i})=>new Option(`${m.level%2?'Symmetric':'Antisymmetric'} (mode ${m.level}, ${fmt(m.neff)})`,i+1)));
+  if(!matches.length){
+    select.add(new Option('No finite mode in this gap',''));
+    $('modeHelp').textContent='Try more cells or a shorter penetration depth. The semi-infinite design remains available.';
+    status('No guided finite mode was resolved in the selected gap.',true);
+    return;
+  }
+  const old=matches.find(({m})=>m.level===state.reference?.level);
+  if(old)select.value=String(old.i+1);
+  // Use the exact dimer solution as the reference, even if a separate
+  // surface-root search struggles close to a band edge.
+  const c=o.dimer;
+  state.modelReference.list=[{order:c.order,neff:c.neff,low:gap.l.x/f,high:gap.h.x/f,factor:-decayValue(c,o.p.d1,'ratio')}];
+  selectMode();
+}
+function saveSpectrum(){
+  const {o,candidates,choice,d1}=state.fit;
+  const record={o,candidates,choice,d1:stage().kind==='localization'?d1:null};
+  const key=r=>JSON.stringify([r.o,r.choice,r.d1]);
+  if(!savedSpectra.some(r=>key(r)===key(record)))savedSpectra.push(record);
+  goTo(0);
+  $('savedSpectrum').value=String(savedSpectra.findIndex(r=>key(r)===key(record)));
+  $('savedSpectrum').onchange();
+}
+function updateSpectra(){
+  $('savedSpectra').hidden=!savedSpectra.length;
+  if(!savedSpectra.length)return;
+  $('savedSpectrum').replaceChildren(...savedSpectra.map(({o,candidates,choice,d1},i)=>{
+    const c=candidates[choice];
+    return new Option(`${i+1}. ${d1==null?'Dimer':'Semi-infinite edge'}, ${o.p.pol} at ${fmt(o.lambda)} nm, gap ${c.order}`,i);
+  }));
+  $('savedSpectrum').selectedIndex=savedSpectra.length-1;
+  $('savedSpectrum').onchange=()=>{
+    const r=savedSpectra[number('savedSpectrum')],c=r.candidates[r.choice];
+    $('savedDetails').textContent=`d₂ = ${fmt(c.d2)} nm, d₃ = ${fmt(c.d3)} nm${r.d1==null?'':', d₁ = '+fmt(r.d1)+' nm'}. D = ${fmt(c.D)} fs/(nm cm).`;
+    $('reuseSpectrum').hidden=r.d1==null;
+  };
+  $('savedSpectrum').onchange();
+}
+function resumeSpectrum(){
+  const r=savedSpectra[number('savedSpectrum')];
+  chooseGoal('optimize',state.original,true);
+  applyTarget(r.o);
+  state.fit={...r};
+  setResonance(r.choice,r.d1);
+  goTo(r.d1==null?3:4);
+}
+function transferSpectrum(){
+  const r=savedSpectra[number('savedSpectrum')],c=r.candidates[r.choice];
+  const p={...state.original.p,...r.o.p,d1:r.d1,d2:c.d2,d3:c.d3};
+  const {p:materials,...target}=r.o;
+  const source={p,n:state.original.n,lambda:r.o.lambda,uniform:true,order:c.order,spectral:{...target,pol:p.pol}};
+  chooseGoal($('reuseTool').value,source);
+  $('sourceBanner').hidden=false;
+  $('sourceBanner').textContent=`Starting from the saved semi-infinite design in gap ${c.order}. Any finite cell count is a new design choice.`;
+}
+function downloadSpectrum(){
+  const localized=stage().kind==='localization';
+  const csv=spectrumCSV(state.fit.o,selectedDimer(),localized?state.fit.d1:null);
+  const a=document.createElement('a');
+  a.download=localized?'semi-infinite-dispersion.csv':'dimer-dispersion.csv';
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function changeDispersionModel(){
+  const matched=$('dispersionModel').value==='matched';
+  const values=['labPol','labLambda','labTargetD','labObjective','labBand','labFitIndex','labTargetIndex','labIndexScale','labDispersionScale']
+    .map(id=>[id,$(id).type==='number'?number(id):$(id).type==='checkbox'?$(id).checked:$(id).value]);
+  chooseGoal('optimize',state.source,matched);
+  for(const [id,value] of values){
+    const el=$(id);
+    if(el.type==='number')setParameter(el,value,true);
+    else if(el.type==='checkbox')el.checked=value;
+    else el.value=value;
+  }
+  if(matched)renderFitInputs();
+  else previewStructure(true);
+}
+function renderFitStep(current){
+  const k=current.kind;
+  $('dispersionPath').hidden=state.task!=='optimize'||state.step!==1;
+  $('pathHint').textContent=state.matched
+    ?'The cladding matches the spacer. We design the dimer first, then choose the penetration depth. The finite waveguide is optional.'
+    :'Use this path to start from a known finite mode, including a different cladding index or a saved spacer profile.';
+  $('dimerChoice').hidden=k!=='spectrum';
+  $('localizationControls').hidden=k!=='localization';
+  $('keepSpectrum').hidden=!['spectrum','localization'].includes(k);
+  $('keepDesign').disabled=$('exportSpectrum').disabled=false;
+  $('finiteDimensions').hidden=k!=='size';
+  $('refinementChoice').hidden=!state.matched||k!=='mode';
+  $('labModeFilter').closest('label').hidden=state.matched;
+  if(!state.matched)return;
+  if(k==='settings'||k==='bounds')renderFitInputs();
+  if(k==='spectrum')renderSpectrum();
+  if(k==='localization')renderLocalization();
+  if(k==='size')setupFiniteStack();
+}
+function bindFitControls(){
+  $('dispersionModel').onchange=changeDispersionModel;
+  $('dimerSelect').onchange=()=>{
+    setResonance(number('dimerSelect'));
+    renderSpectrum();
+  };
+  $('spacingUnit').onchange=()=>{
+    const unit=$('spacingUnit').value;
+    setParameter($('spacingValue'),decayValue(selectedDimer(),state.fit.d1,unit));
+    renderLocalization();
+  };
+  $('spacingValue').oninput=renderLocalization;
+  $('keepDesign').onclick=saveSpectrum;
+  $('exportSpectrum').onclick=downloadSpectrum;
+  $('resumeSpectrum').onclick=resumeSpectrum;
+  $('transferSpectrum').onclick=transferSpectrum;
+  $('refineFinite').onchange=()=>busy(false);
+  $('refineResult').onclick=()=>{
+    $('refineFinite').checked=true;
+    navigate(state.steps.length-1);
+  };
+}
 function focusHeading(id) {
   if ($('designView').hidden) return;
   $(id).focus({preventScroll:true});
   window.scrollTo(0,0);
 }
-function chooseGoal(task,source=designs[state.sourceId-1]||state.original) {
+function chooseGoal(task,source=designs[state.sourceId-1]||state.original,matched=task==='optimize'&&(!source.stack||source.uniform)) {
   if(!compatible(source,task))return;
   state.source=source;
-  state.custom=!!source.stack&&!source.uniform;
+  state.matched=task==='optimize'&&matched;
+  state.fit=null;
+  state.evaluatedOnly=false;
+  state.custom=!state.matched&&!!source.stack&&!source.uniform;
   state.base=source.p;
   state.task=task;
   state.reference=source.mode||null;
   state.modeKey=null;
   state.modes=[];
   state.edges=[];
-  state.order=null;
+  state.order=source.order??null;
   state.stack=null;
   state.options=null;
   state.outputOptions=null;
@@ -660,12 +923,27 @@ function chooseGoal(task,source=designs[state.sourceId-1]||state.original) {
   }
   $('sourceBanner').hidden=!source.mode;
   $('sourceBanner').textContent=source.mode?`Starting from ${sourceLabel(source)}. ${sourceDescription(source)}`:'';
-  state.steps=mountSteps(task);
+  state.steps=mountSteps(task,state.matched?matchedDispersion:undefined);
+  $('dispersionModel').value=state.matched?'matched':'finite';
+  if(state.matched){
+    state.reference=null;
+    $('labLinked').checked=true;
+    $('labLinked').closest('label').hidden=true;
+    $('labNc').closest('label').hidden=true;
+    $('labNh').closest('.design-controls').classList.add('matched-media');
+    applyTarget({p:source.p,lambda:source.lambda,targetD:0,objective:'point',
+      d2min:50,d2max:150,d3min:50,d3max:400,...source.spectral});
+    $('sourceBanner').hidden=source.p.nc===source.p.nl&&!source.stack;
+    $('sourceBanner').textContent='This path uses the film and spacer indices and sets the cladding equal to the spacer. Choose the finite starting model to retain an existing stack and its exterior index.';
+  }
   $('edgeParity').value=source.mode?.level%2===0?'odd':'even';
   $('designMethod').open=false;
   setStrategy(goals[task]);
+  if(state.matched)$('methodText').innerHTML=`<li>We solve the matched dimer resonance and fit the dispersion by varying the film thickness and the gap. If several branches are available, we report a design for each.</li>
+    <li>We then choose the spacer to set the transverse decay. At this stage the crystal extends indefinitely to the right.</li>
+    <li>If we add a second boundary, we solve the finite modes in the same gap. We can keep the dimer or refine its dimensions for one of these modes.</li>`;
   state.step=0;
-  previewStructure(true);
+  if(!state.matched)previewStructure(true);
   goTo(1);
   // A saved waveguide already specifies the operating point and geometry.
   // Its first step remains editable from the progress bar or Back.
@@ -763,8 +1041,11 @@ function goTo(step,options=null) {
   }
   const goal=goals[state.task],current=stage(),finished=current.kind==='results';
   const mode=current.kind==='mode',edge=current.kind==='edge';
+  const report=['spectrum','localization'].includes(current.kind);
   $('flowTitle').textContent=goal.title;
+  const visibleSteps=state.matched&&step<5?Math.max(step,3):state.steps.length;
   $('designProgress').innerHTML=state.steps.map(({title,panel},i)=>{
+    if(i>=visibleSteps){if(panel)panel.hidden=true;return '';}
     if(panel)panel.hidden=step!==i+1;
     const label=`<span>${i+1}</span><b>${title}</b>`;
     return step>i+1
@@ -779,24 +1060,29 @@ function goTo(step,options=null) {
   $('modeFields').hidden=!mode;
   $('edgeFields').hidden=!edge;
   $('modeReminder').hidden=true;
-  $('structurePreview').hidden=finished||mode||edge;
-  $('designResults').hidden=!finished&&!mode&&!edge;
+  $('structurePreview').hidden=finished||mode||edge||report;
+  $('designResults').hidden=!finished&&!mode&&!edge&&!report;
+  $('refineResult').hidden=!finished||!state.matched||!state.evaluatedOnly;
   $('labNext').hidden=finished;
+  // Put the two possible outcomes together, even on a narrow screen.
+  if(report)$('keepDesign').after($('labNext'));
+  else $('designStatus').after($('labNext'));
   $('labBack').textContent=step===1?'Back to objectives':mode&&step===2?'Edit waveguide':'Back';
   $('changeGoal').hidden=step===1;
-  $('designBody').classList.toggle('choosing-mode',mode||edge);
+  $('designBody').classList.toggle('choosing-mode',mode||edge||report);
   $('designBody').classList.toggle('show-results',finished);
   if(!finished)showCharts('');
   for(const later of state.steps.slice(step-1)){
     for(const el of later.panel?.querySelectorAll('[data-confirmed]')||[])delete el.dataset.confirmed;
   }
+  renderFitStep(current);
   if(mode||edge){
     state.options=options;
     if(mode){
       $('modeSummary').textContent=`${options.n} cells, ${options.p.pol} at ${fmt(options.lambda)} nm.`;
       findModes();
     }else findEdges();
-  }else if(!finished)previewStructure();
+  }else if(!finished&&!state.matched)previewStructure();
   busy(!!worker);
   focusHeading('flowTitle');
 }
@@ -804,6 +1090,7 @@ function calculate(o){
   state.loadingModes=false;
   status('Solving the waveguide and checking the design targets…');
   solve(o,({result})=>{
+    state.evaluatedOnly=!!o.dimer&&!o.refineFinite;
     state.variant=0;
     state.saved=null;
     draw(result,o);
@@ -811,6 +1098,7 @@ function calculate(o){
   });
 }
 function optionsFor(next){
+  if(state.matched)return finiteInputs();
   const guide=designGuide(),task=state.task,tool=tools[task];
   validateGuide(task,guide);
   if (!guide.stack)throw Error('Check the layer sequence and dimensions.');
@@ -829,13 +1117,13 @@ function optionsFor(next){
 function navigate(step){
   const next=state.steps[step-1];
   try{
-    if(!next||next.kind==='settings'){goTo(step);return;}
+    if(!next||!['mode','edge','results'].includes(next.kind)){goTo(step);return;}
     const o=optionsFor(next);
     if(next.kind!=='results'){goTo(step,o);return;}
     if(state.steps.some(s=>s.kind==='edge')){
       calculate(edgeOptions(o,state.edges[number('edgeOrder')],$('edgeParity').value==='even'));
     }else if(state.steps.some(s=>s.kind==='mode')){
-      calculate({...o,mode:number('labMode'),selected:{...state.reference,lambda:o.lambda},
+      calculate({...o,mode:state.matched?state.reference.level:number('labMode'),selected:{...state.reference,lambda:o.lambda},
         reference:state.modelReference,estimate:sameGap(state.modelReference,state.reference)});
     }else calculate(o);
   }catch(e){status(e.message,true);}
@@ -844,6 +1132,20 @@ function nextStep() {
   if (worker) return;
   status('');
   const current=stage();
+  if(state.matched){
+    for(const el of current.panel.querySelectorAll('input,select,textarea')){
+      if(!el.closest('[hidden]')&&!el.reportValidity())return;
+    }
+    if(current.kind==='settings'&&$('labObjective').value==='band'&&!(number('labBand')>0&&number('labBand')<2*number('labLambda')))
+      return status('Choose a positive bandwidth smaller than twice the centre wavelength.',true);
+    if(current.kind==='bounds'){
+      try{fitSpectrum();}catch(e){status(e.message,true);}
+      return;
+    }
+    if(['mode','localization'].includes(current.kind)&&!state.canRun)return;
+    navigate(state.step+1);
+    return;
+  }
   if(current.kind==='settings'){
     for(const el of current.panel.querySelectorAll('input,select,textarea')){
       if(!el.closest('[hidden]')&&!el.reportValidity())return;
@@ -880,6 +1182,23 @@ export function mountDesign(source) {
     <div id="goalPicker">
       <h1 id="goalTitle" tabindex="-1">1D design tools</h1>
       <p class="design-lead">Start with a design goal. Where a semi-infinite model applies, we use it to predict the response before solving the finite waveguide.</p>
+      <section id="savedSpectra" hidden>
+        <h2>Saved dimers and semi-infinite designs</h2>
+        <div class="chain-panel">
+          <label>Saved spectrum<select id="savedSpectrum"></select></label>
+          <div><p id="savedDetails"></p><p class="hint">Available while this page stays open.</p></div>
+          <button type="button" id="resumeSpectrum">Open design</button>
+        </div>
+        <div id="reuseSpectrum" class="chain-panel">
+          <label>Use this semi-infinite design in<select id="reuseTool">
+            <option value="minimum">Minimum number of cells</option>
+            <option value="inverse">Design a field envelope</option>
+            <option value="profile">Set the peak position and width</option>
+            <option value="coupling">Design edge coupling</option>
+          </select></label>
+          <button type="button" id="transferSpectrum">Use design</button>
+        </div>
+      </section>
       <div id="sourcePicker" class="chain-panel" hidden>
         <label>Starting waveguide<select id="designSource"></select></label>
         <div><p id="sourceInfo"></p><p class="hint">Previous designs are available while this page stays open.</p></div>
@@ -904,6 +1223,7 @@ export function mountDesign(source) {
       </div>
       <p class="hint" id="sourceBanner" hidden></p>
       <ol id="designProgress" aria-label="Design progress"></ol>
+      <button type="button" id="refineResult" hidden>Return to the finite mode for refinement</button>
       <div id="continuePanel" class="chain-panel" hidden>
         <div><h2>Continue with this waveguide</h2><p class="hint" id="continueInfo"></p></div>
         <label id="variantPicker" hidden>Profile to inspect and reuse<select id="variantSelect"></select></label>
@@ -916,6 +1236,7 @@ export function mountDesign(source) {
           <p id="stepHint" class="hint"></p>
           <p id="modeReminder" hidden></p>
           <div hidden><div id="guideFields"></div><div id="designTool"></div></div>
+          ${dispersionControls}
           <div id="stageFields"></div>
           <div id="edgeFields" hidden>
             <label>Isolated edge mode<select id="edgeOrder"></select></label>
@@ -928,6 +1249,10 @@ export function mountDesign(source) {
             <label><span>Guided mode (n<sub>eff</sub>)</span><select id="labMode"></select></label>
             <p id="modeTransfer" class="hint"></p>
             <p id="modeHelp" class="hint"></p>
+            <div id="refinementChoice" hidden>
+              <label class="design-check"><input id="refineFinite" type="checkbox">Refine the dimer for this finite mode</label>
+              <p class="hint">By default we evaluate the original dimensions. Refinement keeps the spacer and cell count fixed and can change the penetration depth.</p>
+            </div>
             <details class="mode-criteria">
               <summary>How are modes classified?</summary>
               <p>At the operating wavelength, we compare each effective index with the bands of the infinite periodic crystal.</p>
@@ -955,6 +1280,7 @@ export function mountDesign(source) {
       </div>
     </div>
   </main>`;
+  bindFitControls();
   const picker=$('goalPicker');
   for(const tab of picker.querySelectorAll('[data-category]'))tab.onclick=()=>{
     for(const other of picker.querySelectorAll('[data-category]'))other.setAttribute('aria-pressed',String(other===tab));
@@ -974,6 +1300,14 @@ export function mountDesign(source) {
   $('labMode').onchange=selectMode;
   $('labModeFilter').onchange=()=>filterModes(number('labMode'));
   $('designInputs').oninput=e=>{
+    if(state.matched){
+      if(e.target.closest('#stageFields')){
+        status('');
+        if(stage().kind==='size')setupFiniteStack();
+        else renderFitInputs();
+      }
+      return;
+    }
     if (stage()?.kind!=='settings') return;
     e.target.dataset.edited='true';
     if(e.target.id==='labPol')state.reference=null;

@@ -1,6 +1,7 @@
-import {resolvedMode} from './design-boundary-field.js?v=34';
+import {guidedRange,resolvedMode} from './design-boundary-field.js?v=34';
 import {envelopeLevels} from './design-envelope.js?v=1';
-import {period,edges,bisect} from './physics.js';
+import {period,edges,bisect,spectrum} from './physics.js';
+import {dimerRoot,dimerRoots} from './design-dimer.js?v=36';
 import {periodicStack,stackFromSpacers,solveStack,fieldStack,overlapFields,nodeCount} from './design-physics.js';
 const C=299792458;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -15,6 +16,17 @@ function modeField(p,stack,lambda,m){
  return {...m,field:fieldStack(p,stack,lambda,m.neff,{samples:4}).points};
 }
 export function modes(p,stack,lambda){return solveStack(p,stack,lambda).map(m=>modeField(p,stack,lambda,m));}
+// Only solve the gap selected by the dimer. A thick stack can have many
+// unrelated guided modes above it. Keep the actual Sturm level for parity.
+export function dimerGapModes(p,stack,lambda,dimer){
+ const f=period(p)/lambda,x=dimer.neff*f;
+ const gap=spectrum(p,f).gaps.find(g=>g.l.parity&&g.h.parity&&g.l.x<x&&x<g.h.x);
+ if(!gap)return [];
+ const pair=guidedRange(p,stack,lambda,gap.l.x/f,gap.h.x/f);
+ if(pair.some((m,i)=>i&&Math.abs(m.neff-pair[i-1].neff)<1e-12))
+  throw Error('The finite splitting is too small to resolve the two field symmetries reliably. Try fewer cells or a longer penetration depth. The semi-infinite design remains available.');
+ return pair.map(m=>modeField(p,stack,lambda,m));
+}
 function pick(p,stack,lambda,reference){
  const all=solveStack(p,stack,lambda);if(!all.length)return null;
  const candidates=all.sort((a,b)=>Math.abs(a.neff-reference.neff)-Math.abs(b.neff-reference.neff)).slice(0,8);
@@ -191,6 +203,18 @@ function refineJoint(evaluate,residuals,start,range2,range3){
  }
 }
 
+// A matched dimer is defined without a period, cell count or finite mode.
+// Search each accessible resonance separately and rank on the reporting grid.
+export function fitDimers(o){
+ const {p,lambda,d2min,d2max,d3min,d3max}=o;
+ if(!(p.nh>p.nl&&p.nl>0&&p.nc===p.nl))throw Error('Use a film index above the matched spacer and cladding indices.');
+ if(![d2min,d2max,d3min,d3max].every(Number.isFinite)||!(d2min>0&&d3min>0&&d2min<=d2max&&d3min<=d3max))
+  throw Error('Use positive, ordered thickness limits. Equal limits fix a dimension.');
+ if(o.targetIndex!=null&&!(o.targetIndex>p.nl&&o.targetIndex<p.nh))
+  throw Error('The target effective index must lie between the spacer and film indices.');
+ return spectralDesign(o,null,null);
+}
+
 function spectralDesign(o,ref,source){
  const {p,lambda,objective,band,targetD=0,targetIndex=null,indexScale=.001,dispersionScale=1,edgeOrder}=o;
  const range2=[o.d2min,o.d2max],range3=[o.d3min,o.d3max];
@@ -202,9 +226,9 @@ function spectralDesign(o,ref,source){
  if(!(lambda>0)||!Number.isFinite(lambda))throw Error('Enter a positive centre wavelength.');
  if(broadband&&!(band>0&&band<2*lambda))throw Error('The band must have positive width and positive wavelengths.');
  const searchSamples=broadband?5:1,reportSamples=broadband?17:1;
- const initial={d2:source[1].thickness,d3:source[2].thickness};
- const includeInitial=inside(initial.d2,range2)&&inside(initial.d3,range3);
- const length=stackLength(source);
+ const initial=source&&{d2:source[1].thickness,d3:source[2].thickness};
+ const includeInitial=initial&&inside(initial.d2,range2)&&inside(initial.d3,range3);
+ const length=source&&stackLength(source);
  function residuals(candidate){
   const scale=dispersionScale*Math.sqrt(candidate.samples.length);
   const r=candidate.samples.map(s=>(s.D-targetD)/scale);
@@ -212,18 +236,34 @@ function spectralDesign(o,ref,source){
   return r;
  }
 
- // The two models share the wavelength grid, differentiation and objective.
- // The semi-infinite branch is identified by its gap at every stencil point.
- function evaluator(semi){
+ // All stages use the same wavelength grid, differentiation and objective.
+ // The legacy finite-first path uses an already specified periodic stack.
+ function evaluator(model,order=o.dimer?.order){
   const cache=new Map();
   return function evaluate(d2,d3,count=searchSamples){
    const key=[d2,d3,count].join('/');
    if(cache.has(key))return cache.get(key);
    cache.set(key,null);
-   const q={...p,d2,d3},stack=semi?null:withDimer(source,d2,d3);
-   const modeAt=semi
-    ? l=>edgeBranch(q,l,edgeOrder)
-    : (l,prev)=>designBranch(q,stack,l,prev??ref,prev?undefined:length);
+   const q={...p,d2,d3},stack=model==='finite'?withDimer(source,d2,d3):null;
+   let limit=Infinity;
+   function modeAt(l,prev){
+    if(model==='edge')return edgeBranch(q,l,edgeOrder);
+    if(model==='finite'&&!o.dimer)return designBranch(q,stack,l,prev??ref,prev?undefined:length);
+    // Include all differentiation wavelengths when determining the open
+    // upper spacer bound. No particular spacer enters the dimer search.
+    const root=dimerRoot(q,l,order);
+    if(!root||!(root.limit>10))return null;
+    limit=Math.min(limit,root.limit);
+    if(model==='dimer')return {neff:root.neff,root};
+    if(!(q.d1<root.limit))return null;
+    const mode=designBranch(q,stack,l,prev??ref,prev?undefined:length);
+    if(!mode)return null;
+    const f=period(q)/l,spec=spectrum(q,f),x=mode.neff*f,y=root.neff*f;
+    // The Sturm level preserves parity. Both indices must stay inside the
+    // same internal gap even for short stacks with weak localization.
+    if(!spec.gaps.some(g=>g.l.parity&&g.h.parity&&g.l.x<Math.min(x,y)&&g.h.x>Math.max(x,y)))return null;
+    return {...mode,root};
+   }
    const base=modeAt(lambda);
    if(!base)return null;
    const samples=[],mid=(count-1)/2;
@@ -233,10 +273,11 @@ function spectralDesign(o,ref,source){
     if(!mode)return null;
     const D=branchDispersion(modeAt,l,mode);
     if(!Number.isFinite(D))return null;
-    samples.push({lambda:l,D});
+    samples.push(mode.root?{lambda:l,D,neff:mode.neff,root:mode.root}:{lambda:l,D});
    }
    const score=Math.hypot(...samples.map(s=>s.D-targetD))/Math.sqrt(count);
    const candidate={d2,d3,neff:base.neff,D:samples[mid].D,targetD,targetIndex,score,samples,searchSamples};
+   if(base.root)Object.assign(candidate,{order,root:base.root,limit});
    candidate.loss=Math.hypot(...residuals(candidate));
    cache.set(key,candidate);
    return candidate;
@@ -294,11 +335,31 @@ function spectralDesign(o,ref,source){
   return best;
  }
 
- const finite=evaluator(false),stages={semi:null,finite:null,reason:null};
+ if(!source){
+  // At the cladding light line the upper phase q d2 grows with d2,
+  // while the threshold phase decreases with d3. The upper corner thus
+  // contains every order that can exist at the centre wavelength.
+  return dimerRoots({...p,d2:range2[1],d3:range3[1]},lambda)
+   .map(({order})=>search(evaluator('dimer',order))).filter(Boolean).sort((a,b)=>a.loss-b.loss);
+ }
+ const finite=evaluator('finite'),stages={semi:null,finite:null,reason:null};
+ if(o.dimer){
+  const {d2,d3,limit}=o.dimer;
+  const expected=periodicStack({...p,d2,d3},o.n);
+  if(p.nc!==p.nl||p.d2!==d2||p.d3!==d3||!inside(d2,range2)||!inside(d3,range3)||
+     source.length!==expected.length||source.some((a,i)=>a.index!==expected[i].index||a.thickness!==expected[i].thickness))
+   throw Error('Build the matched periodic waveguide from the selected dimer before testing the finite mode.');
+  if(!(p.d1>=10&&p.d1<=800&&p.d1<limit))throw Error('Choose a spacer inside the localization interval of this dimer.');
+  stages.semi=o.dimer;
+  stages.finite=finite(d2,d3,reportSamples);
+  if(!stages.finite)throw Error('The selected finite mode could not be followed in the same gap at every sampled wavelength. Try the other branch, more cells, stronger confinement or a narrower band.');
+  const best=o.refineFinite?search(finite,stages.finite):stages.finite;
+  return {best,stages};
+ }
  if(Math.abs(p.nc-p.nl)>1e-8)stages.reason='The cladding and spacer indices differ.';
  else if(!Number.isInteger(edgeOrder)||edgeOrder<1)stages.reason='The selected mode has no matching semi-infinite edge reference.';
  else {
-  stages.semi=search(evaluator(true));
+  stages.semi=search(evaluator('edge'));
   if(!stages.semi)stages.reason='No design retained the decaying edge mode in the requested gap at all sampled wavelengths.';
   else {
    const {d2,d3}=stages.semi;
@@ -324,9 +385,13 @@ export function runTask(o){
   else if(task==='interface')stack=o.interfaceKind==='domain'?interfaceStack(p,n,o.cell):defectStack(p,n,o.cell,o.defect);
   else stack=periodicStack(p,n);
  }
- const initial=modes(p,stack,lambda);if(!initial.length)throw Error('No guided modes found for this structure and wavelength.');
- if(!Number.isInteger(o.mode)||o.mode<1||o.mode>initial.length)throw Error('The selected mode is unavailable. Find the modes again for this structure.');
- const selected=initial[o.mode-1];selected.lambda=lambda;
+ const staged=task==='optimize'&&o.dimer;
+ if(staged&&!(p.d1<o.dimer.limit))throw Error('Choose a spacer inside the localization interval of this dimer.');
+ const initial=staged?dimerGapModes(p,stack,lambda,o.dimer):modes(p,stack,lambda);
+ if(!initial.length)throw Error('No guided modes found for this structure and wavelength.');
+ const selected=staged?initial.find(m=>m.level===o.mode):initial[o.mode-1];
+ if(!Number.isInteger(o.mode)||!selected)throw Error(staged?'Choose a finite mode in the same gap as the dimer resonance.':'The selected mode is unavailable. Find the modes again for this structure.');
+ selected.lambda=lambda;
  if(task==='dispersion')return {data:dispersion(p,stack,o.start,o.end,o.points,selected),selected,stack};
  if(task==='cutoff')return {data:cutoff(p,stack,o.start,o.end,o.points,selected,o.feature),selected,stack};
  if(task==='apodization'||task==='interface')return {modes:initial.map(({neff})=>neff),selected,stack};

@@ -51,7 +51,7 @@ export function bandSvg({rows, max, cell, f, modes, selected, zoom}, width, heig
   const Y = y => bottom - (y-ymin)/(ymax-ymin)*(bottom-top);
   const y = px(Y(f)), x = px(X(focus));
   const box = `x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"`;
-  const description = `Projected bands. Mode ${selected+1}, effective index ${number(mode.neff)}, normalized frequency ${number(f)}.`;
+  const description = `Projected bands. Mode ${mode.level??selected+1}, effective index ${number(mode.neff)}, normalized frequency ${number(f)}.`;
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${description}" fill="${ink}" font-size="13">
     <rect width="100%" height="100%" fill="white"/>
     <svg ${box} style="width:${right-left}px;height:${bottom-top}px;overflow:hidden" viewBox="${left} ${top} ${right-left} ${bottom-top}">
