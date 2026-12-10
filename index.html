@@ -9,7 +9,7 @@
     />
     <title>SSH photonic crystal by Jorge Parra Gómez</title>
     <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-    <link rel="stylesheet" href="style.css?v=62" />
+    <link rel="stylesheet" href="style.css?v=63" />
     <link rel="stylesheet" href="docs/documentation.css?v=62" />
     <link rel="stylesheet" href="finite2d.css?v=54" />
     <link rel="stylesheet" href="design.css?v=54" />
@@ -20,6 +20,10 @@
   </head>
   <body>
     <header>
+      <button id="openMenu" aria-haspopup="dialog" aria-controls="modelMenu" aria-expanded="false" title="Open navigation">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h18M3 12h18M3 18.5h18"/></svg>
+        <b id="menuLabel">SSH photonic crystal</b>
+      </button>
       <a class="brand" href="#view=home" data-open="home" aria-label="SSH photonic crystal home">
         <img src="mark.svg" width="31" height="31" alt="" /><b>SSH photonic crystal</b>
       </a><span class="by">Jorge Parra Gómez</span>
@@ -42,16 +46,41 @@
         <span id="copyStatus" role="status"></span>
       </div>
     </header>
+    <dialog id="modelMenu" aria-labelledby="menuTitle">
+      <div class="menu-heading">
+        <img src="mark.svg" width="28" height="28" alt="" />
+        <b id="menuTitle">SSH photonic crystal</b>
+        <button id="closeMenu" aria-label="Close navigation" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </dialog>
     <nav id="modelNav" aria-label="Models and tools" hidden>
-      <select id="mobileView" aria-label="Select a model, design tools or documentation" autocomplete="off"></select>
       <button data-tab="home" aria-label="Home" title="Home">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/></svg><span>Home</span>
       </button>
-      <button data-tab="bulk">Infinite crystal</button>
-      <button data-tab="edge">Semi-infinite waveguide</button>
-      <button data-tab="finite" data-full-name="Finite 1D waveguide">Finite 1D</button>
-      <button id="open2d" data-tab="2d" data-full-name="Finite 2D waveguide">Finite 2D</button>
-      <button id="openDesign" data-tab="design">Design tools</button>
+      <div class="menu-section">Models</div>
+      <button data-tab="bulk">
+        <svg class="menu-only" viewBox="0 0 28 24" aria-hidden="true"><path d="M6 5v14m4-14v14m8-14v14m4-14v14M1 12h1m24 0h1"/></svg>
+        Infinite crystal
+      </button>
+      <button data-tab="edge">
+        <svg class="menu-only" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 3v18M6 5v14m4-14v14m8-14v14m4-14v14m4-7h1"/></svg>
+        Semi-infinite waveguide
+      </button>
+      <button data-tab="finite">
+        <svg class="menu-only" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 3v18M6 5v14m4-14v14m8-14v14m4-14v14m4-16v18"/></svg>
+        <span>Finite 1D<span class="menu-only"> waveguide</span></span>
+      </button>
+      <button id="open2d" data-tab="2d">
+        <svg class="menu-only" viewBox="0 0 28 24" aria-hidden="true"><rect x="1" y="3" width="26" height="18" rx="1.5"/><path d="M6 9v6m4-6v6m8-6v6m4-6v6" stroke-width="2.6"/></svg>
+        <span>Finite 2D<span class="menu-only"> waveguide</span></span>
+      </button>
+      <div class="menu-section">Tools and reference</div>
+      <button id="openDesign" data-tab="design">
+        <svg class="menu-only" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>
+        Design tools
+      </button>
       <button data-tab="docs" aria-label="Documentation" title="Documentation">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Documentation</span>
       </button>
@@ -282,7 +311,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=62"></script>
+    <script type="module" src="app.js?v=63"></script>
   </body>
 </html>
 

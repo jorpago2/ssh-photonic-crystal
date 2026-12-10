@@ -86,19 +86,48 @@ function viewHash(view,chapter) {
   if (view === "docs" && chapter) params.set("chapter",chapter);
   return "#" + params;
 }
+const mobileNav = matchMedia("(max-width: 900px)");
+const menu = $("modelMenu"), modelNav = $("modelNav");
+function placeNavigation() {
+  // Keep the same buttons, selected view and navigation handlers in both layouts.
+  if (mobileNav.matches) menu.append(modelNav);
+  else {
+    menu.close();
+    menu.after(modelNav);
+  }
+  modelNav.hidden = !mobileNav.matches && !$("homeView").hidden;
+}
+mobileNav.addEventListener("change", placeNavigation);
+placeNavigation();
+$("openMenu").onclick = () => {
+  menu.showModal();
+  $("openMenu").setAttribute("aria-expanded", "true");
+};
+menu.onclose = () => $("openMenu").setAttribute("aria-expanded", "false");
+$("closeMenu").onclick = () => menu.close();
+menu.onclick = event => {
+  if (event.target !== menu) return;
+  const box = menu.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX >= box.right ||
+      event.clientY < box.top || event.clientY >= box.bottom) menu.close();
+};
 function showPanel(view) {
   const planar = ["bulk","edge","finite"].includes(view);
   document.body.classList.remove("editing", "editing2d", "editingDesign");
   $("homeView").hidden = view !== "home";
-  $("modelNav").hidden = view === "home";
-  $("mobileView").value = view;
+  menu.close();
+  modelNav.hidden = !mobileNav.matches && view === "home";
   document.querySelector(".layout").hidden = !planar;
   $("twodView").hidden = view !== "2d";
   $("designView").hidden = view !== "design";
   $("docsView").hidden = view !== "docs";
   $("share").hidden = !planar && view !== "docs";
-  document.querySelectorAll("[data-tab]").forEach(button =>
+  modelNav.querySelectorAll("[data-tab]").forEach(button =>
     button.setAttribute("aria-pressed", button.dataset.tab === view));
+  const label = view === "home" ? $("menuTitle").textContent :
+    modelNav.querySelector('[aria-pressed="true"]').textContent.trim();
+  $("menuLabel").textContent = label;
+  $("openMenu").setAttribute("aria-label", "Open navigation, " + label);
   if (view === "home") {
     $("homeMaterials").hidden=!p.materials;
     $("homeMaterials").textContent=assignmentText(p)+" Operating wavelength "+fmt(wave())+" nm.";
@@ -170,8 +199,7 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
       render();
     }
     if (!initial) {
-      const activeControl = $("mobileView").getClientRects().length
-        ? $("mobileView") : document.querySelector('[data-tab][aria-pressed="true"]');
+      const activeControl = mobileNav.matches ? $("openMenu") : modelNav.querySelector('[aria-pressed="true"]');
       const focus = view === "home" ? $("homeTitle") : view === "docs" ? $("chapterTitle") : activeControl;
       focus?.focus({preventScroll:true});
     }
@@ -502,15 +530,11 @@ function selectView(view) {
   const chapter = view === "docs" ? ({bulk:"bulk",edge:"edge",finite:"finite","2d":"eim",design:"dimer"})[current] : null;
   openView(view,{push:true,chapter});
 }
-for (const button of $("modelNav").querySelectorAll("[data-tab]")) {
-  const label = button.dataset.fullName || button.textContent.trim();
-  $("mobileView").add(new Option(label,button.dataset.tab));
-}
-$("mobileView").onchange = event => selectView(event.target.value);
 document.querySelectorAll("[data-tab],[data-open]").forEach(control => {
   control.onclick = event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
     event.preventDefault();
+    if (menu.open) menu.close();
     selectView(control.dataset.tab || control.dataset.open);
   };
 });
