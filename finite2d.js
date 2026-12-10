@@ -3,10 +3,14 @@ import {vectorConfig,meshSize,structureSvg,fieldSvg,dominantComponent,normalized
 import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
+import {mountPlotViewer} from './plot-viewer.js?v=64';
+import {mountResultTabs} from './result-tabs.js?v=64';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=61';
+import {mountScan} from './scan-view.js?v=64';
 const $=id=>document.getElementById(id);
+const selectResult=mountResultTabs(true);
 const updateScan=mountScan($('vectorScan'),applyScan2D);
+mountPlotViewer(true);
 let worker=null, solved=null, result=null;
 let method=new URLSearchParams(location.search).get('solver')==='eim'?'eim':'vector';
 let sourcePol=defaults.pol,sourceLinked=defaults.linked;
@@ -379,9 +383,9 @@ function displaySolution(entry){
    'Solved on a '+result.nx+' × '+result.ny+' mesh.';
  showResults();
 }
-async function applyScan2D(options,row,signal,commit){
+async function applyScan2D(options,row,signal,commit,prepared){
  const {resolveScan2D}=await import('./scan-2d.js?v=60');
- const point=await resolveScan2D(options,row,signal);
+ const point=prepared??await resolveScan2D(options,row,signal);
  signal.throwIfAborted();
  commit(()=>{
    const {v,result:next,index}=point,m=next.modes[index];
@@ -430,6 +434,7 @@ for(const next of ['vector','eim'])$(next+'Method').onclick=()=>{
 };
 function failure(message){
  clearResult('Calculation failed.');
+ selectResult('Results');
  $('warnings2d').textContent=message;
  $('results2d').textContent='No result.';
  $('map2d').textContent='No field available.';
@@ -452,7 +457,10 @@ $('solve2d').onclick=()=>{
    if(data.error)return failure(data.error);
    const entry={v,key:settingsKey(v),result:data.result};
    cache.set(method,entry);
-   if(entry.key===settingsKey(vals()))displaySolution(entry);
+   if(entry.key===settingsKey(vals())){
+     displaySolution(entry);
+     selectResult('Field');
+   }
    else refresh();
   };
   active.onerror=e=>{if(worker===active)failure(e.message||'The solver could not be loaded.');};

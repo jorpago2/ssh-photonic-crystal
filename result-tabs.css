@@ -1,0 +1,52 @@
+.result-tabs { display: none; }
+
+@media (max-width: 900px) {
+  .result-tabs {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+  }
+  .layout .result-tabs { margin-bottom: 12px; }
+  .result-tabs button {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    margin: 0;
+    padding: 6px 2px;
+    border: 0;
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .result-tabs button:hover { color: var(--accent); }
+  .result-tabs button[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--soft);
+    font-weight: 600;
+    box-shadow: inset 0 -2px var(--accent);
+  }
+
+  /* The 1D solver sizes charts from their layout boxes. Clip inactive panels
+     instead of collapsing their plots, keeping all figures available to export. */
+  .layout main, .layout .plots, .two-results, .two-maps { position: relative; }
+  :is(.layout main, .two-results, .plots, .two-maps, .two-comparison) > [inert] {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: 0;
+    overflow: clip;
+    clip-path: inset(100%);
+  }
+  .layout main > [inert] { inset-inline: 12px; }
+  .two-results .two-maps { grid-template-columns: minmax(0, 1fr); }
+  .two-maps :is(.two-geometry, .two-field) {
+    grid-row: auto;
+    grid-template-rows: auto;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

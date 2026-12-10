@@ -4,6 +4,10 @@
 
 We follow the geometry and polarization convention of [H. da Silva et al., Exceptional Light Propagation via Generalized Bulk-Edge Correspondence](https://doi.org/10.1002/nap2.70168). The browser solves the layered wave equation locally. No installation or external simulation service is needed.
 
+On mobile, open the menu in the header to change models. Use **Structure**, **Bands**, **Field** and **Results** to switch between the 1D plots and tables. The 2D waveguide has the same controls except for **Bands**.
+
+The expand icon opens a full-screen copy of a model plot or sweep. Use **+**, **−** and **Fit** to change the scale. Drag or scroll to pan. Close the viewer to select another point on the live plot.
+
 ## Material library
 
 Open **Materials** in the header. Choose a film, spacer and cladding, set the operating wavelength and select **Apply to waveguide**. You can also match the cladding to the spacer. A manual index stays constant. Assigned materials are evaluated at each wavelength in the planar models, 2D solvers and compatible design tools. The inverse light-line cutoff search requires constant indices. Use a direct wavelength sweep for dispersive materials.
@@ -32,13 +36,15 @@ In 2D we compare electric fields after aligning the cells and scaling the height
 
 ### Apply a sampled point
 
-Select a point on the plot or use the sliders. **Apply point and show mode** updates the structure, wavelength and material settings with the full precision of that sample. The waveguide displays the corresponding field. If the solver found a mode but could not evaluate its dispersion, you can still inspect the mode. Points without a resolved mode cannot be applied.
+Select a point on the plot or use the sliders. The preview below the plot shows the corresponding structure and field without changing the working design. In 1D the layer strip shares the transverse coordinate of the field. In 2D the solver recovers the selected mode and displays its dominant electric field component. Only the current preview is retained.
+
+**Apply point and show mode** updates the structure, wavelength and material settings with the full precision of that sample. The waveguide displays the corresponding field. If the solver found a mode but could not evaluate its dispersion, you can still inspect the mode. Points without a resolved mode cannot be applied.
 
 Use **Back to map** or **Back to sweep** to try another point without repeating the sweep. The reference marker stays at the original design. To use the applied structure as a new starting point, choose **Start a new sweep from this structure**.
 
 ### Two-parameter maps
 
-Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=60&sweep=d2&against=d3#view=edge&hold=lambda). Select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
+Try the [dispersion map versus film thickness and intracell spacing](https://jorpago2.github.io/ssh-photonic-crystal/?v=64&sweep=d2&against=d3#view=edge&hold=lambda). Select **Calculate map**. The example uses the semi-infinite TM waveguide at a fixed vacuum wavelength of 1000 nm with a 100 nm intercell spacer and matched cladding. Each coloured cell represents one calculated sample. The black contour interpolates zero dispersion between valid samples. Refine the grid around a candidate design before using it. Select a hatched cell to inspect why the plotted quantity is unavailable.
 
 The planar waveguides identify each point by the same mode labels used in the corresponding line sweep. They calculate dispersion from wavelength derivatives at fixed geometry, even when both map axes are dimensions. If you hold normalized frequency fixed instead, the operating wavelength changes across the map as the period changes.
 

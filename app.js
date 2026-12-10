@@ -7,7 +7,9 @@ import {
   finiteProfile,
 } from "./physics.js?v=9";
 import {axes} from "./diagram.js?v=1";
-import {mountScan} from "./scan-view.js?v=61";
+import {mountPlotViewer} from "./plot-viewer.js?v=64";
+import {mountResultTabs} from "./result-tabs.js?v=64";
+import {mountScan} from "./scan-view.js?v=64";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
 import {installMaterials,readMaterials,assignmentText} from "./material-library.js?v=57";
@@ -46,7 +48,9 @@ const ranges = {
   f: ["ωΛ / (2πc)", 0.08, 0.85, 0.001],
   lambda: ["Wavelength  λ (nm)", 100, 40000, 1],
 };
-const updateScan=mountScan($("planarScan"),applyScanPlanar);
+mountResultTabs(false);
+const updateScan=mountScan($("planarScan"),applyScanPlanar,previewPlanar);
+mountPlotViewer(false);
 let trackedFinite=null;
 let zoom = false;
 let p = { ...defaults },
@@ -148,13 +152,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=61");
+  const response = await fetch("finite2d.html?panel=64");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=61");
+  const module = await import("./finite2d.js?v=64");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -755,7 +759,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
     h = id === "detail" ? Math.min(400, Math.max(300, w * 0.66)) : el.clientHeight,
     l = 70,
     r = w - 18,
-    t = 20,
+    t = opts.strip ? 43 : 20,
     b = h - 57;
   const X = (x) => l + ((x - x0) / (x1 - x0)) * (r - l),
     Y = (y) => b - ((y - y0) / (y1 - y0)) * (b - t);
@@ -774,7 +778,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
     id +
     ')">' +
     draw(X, Y, l, r, t, b) +
-    "</g>";
+    "</g>" + (opts.strip?.(X,l,r) ?? "");
   s +=
     '<rect x="' +
     l +
@@ -1082,12 +1086,50 @@ function edge() {
       )
     : "No bound edge mode found at this frequency.";
 }
+// Both the main plot and the sweep preview use the same origin, field
+// normalization and layer boundaries. The preview adds an aligned layer strip.
+function plotMode(id,guide,view,n,mode,samples,withStrip=false) {
+  const edge=view==="edge", finite=view==="finite";
+  const left=finite?-n/2:edge?0:-1.5, right=finite?n/2:edge?7:1.5;
+  const L=period(guide), a=guide.d1/(2*L), b=guide.d2/L;
+  function layers(X,l,r,top,height,strip) {
+    let s=strip?rect(l,top,r-l,height,silica):"";
+    if(edge||finite)s+=rect(l,top,X(left)-l,height,strip?"#c5b7df":"#f1edf6");
+    if(finite)s+=rect(X(right),top,r-X(right),height,strip?"#c5b7df":"#f1edf6");
+    for(let i=left;i<right;i++){
+      for(const q of [a,1-a-b])
+        s+=rect(X(i+q),top,X(i+q+b)-X(i+q),height,strip?film:"#d7e7f4");
+      if(!strip)s+=line(X(i),top,X(i),top+height,"#657385",1,"5 4");
+    }
+    return s;
+  }
+  const strip=withStrip?(X,l,r)=>layers(X,l,r,8,20,true):null;
+  chart(id,left-(edge||finite?1.5:0),right+(finite?1.5:0),-1.15,1.15,
+    "Transverse position z / Λ","Normalized "+(guide.pol==="TE"?"H_x":"E_x"),
+    (X,Y,l,r,t,h)=>{
+      let s=layers(X,l,r,t,h-t,false)+line(l,Y(0),r,Y(0),"#adb6be");
+      if(finite)s+=line(X(left),t,X(left),h,R,1.2)+line(X(right),t,X(right),h,R,1.2);
+      else s+=line(X(0),t,X(0),h,edge?R:K,1.25,edge?"":"2 3");
+      return s+path(samples.map(([z,y])=>[X(z),Y(y)]),edge?R:mode.parity==="even"?G:V,2.2);
+    },{strip});
+}
+function previewPlanar(host,options,row) {
+  const point=selectedPlanarPoint(options,row);
+  const {p:guide,n,solutions,pick:index}=point,mode=solutions.modeData[index];
+  const samples=options.view==="finite"?finiteProfile(guide,guide.f,n,mode):profile(guide,guide.f,mode);
+  host.innerHTML='<div class="graph" id="sampleField"></div><div class="legend">'+
+    sw(film,"Film",true)+sw(silica,"Spacer",true)+
+    (options.view==="bulk"?"":sw("#c5b7df","Cladding",true))+
+    "<span>Λ = "+fmt(period(guide))+" nm</span></div>";
+  const redraw=()=>plotMode("sampleField",guide,options.view,n,mode,samples,true);
+  redraw();
+  return {point,redraw};
+}
 function drawField() {
   $("edgeCriterion").hidden = !isFiniteGuide();
   if (isFiniteGuide()) return drawFiniteField();
   const m = modeData[pick],
-    edge = isEdge(),
-    name = p.pol === "TE" ? "H_x" : "E_x";
+    edge = isEdge();
   $("fieldTitle").textContent = edge
     ? "Guided edge mode"
     : "Bloch field";
@@ -1120,44 +1162,7 @@ function drawField() {
     $("fieldText").textContent = "";
     return;
   }
-  const L = period(p),
-    a = p.d1 / (2 * L),
-    b = p.d2 / L;
-  chart(
-    "field",
-    -1.5,
-    edge ? 7 : 1.5,
-    -1.15,
-    1.15,
-    "Transverse position  z / Λ",
-    "Normalized " + name,
-    (X, Y, l, r, t, h) => {
-      let s = edge ? rect(l, t, X(0) - l, h - t, "#f1edf6") : "";
-      for (let i = edge ? 0 : -1; i < (edge ? 7 : 2); i++) {
-        const start = edge ? i : i - 0.5;
-        for (const u of [a, 1 - a - b])
-          s += rect(
-            X(start + u),
-            t,
-            X(start + u + b) - X(start + u),
-            h - t,
-            "#d7e7f4",
-          );
-        s += line(X(start), t, X(start), h, "#657385", 1, "5 4");
-      }
-      s +=
-        line(l, Y(0), r, Y(0), "#adb6be") +
-        line(X(0), t, X(0), h, edge ? R : K, 1.25, edge ? "" : "2 3");
-      return (
-        s +
-        path(
-          field.map(([z, y]) => [X(z), Y(y)]),
-          edge ? R : m.parity === "even" ? G : V,
-          2.2,
-        )
-      );
-    },
-  );
+  plotMode("field",p,tab,cells,m,field);
   $("fieldText").textContent = edge
     ? "The crystal starts at z = 0 and continues beyond the seven periods shown. The field " +
       (m.factor < 0 ? "changes sign and " : "") +
@@ -1179,7 +1184,7 @@ function finiteView() {
   $("results").innerHTML=finiteAll.length?table(["Mode","n<sub>eff</sub>","Symmetry","Classification"],finiteAll.map(v=>[v===m?`<strong>${v.number} (selected)</strong>`:v.number,fmt(v.x/p.f),v.parity,v.kind])):"No guided modes found at this frequency.";
 }
 function drawFiniteField() {
-  const m=modeData[pick], name=p.pol==="TE"?"H_x":"E_x", L=period(p), a=p.d1/(2*L),b=p.d2/L;
+  const m=modeData[pick];
   $("fieldTitle").textContent=m&&m.kind!=="edge-localized"?"Guided mode ("+m.kind+")":"Edge mode";
   $("mode").innerHTML=modeData.map((v,i)=>'<option value="'+i+'">Mode '+v.number+' ('+v.parity+'), effective index '+fmt(v.x/p.f)+'</option>').join("");
   $("mode").hidden=!m; $("mode").value=pick;
@@ -1189,26 +1194,16 @@ function drawFiniteField() {
     $("fieldText").textContent = finiteAll.length ? "The table lists the other guided modes." : "";
     return;
   }
-  const left=-cells/2, right=cells/2;
-  chart("field",left-1.5,right+1.5,-1.15,1.15,"Transverse position z / Λ","Normalized "+name,(X,Y,l,r,t,h)=>{
-    let s=rect(l,t,X(left)-l,h-t,"#f1edf6")+rect(X(right),t,r-X(right),h-t,"#f1edf6");
-    for(let i=0;i<cells;i++){
-      const start=left+i;
-      for(const q of [a,1-a-b])s+=rect(X(start+q),t,X(start+q+b)-X(start+q),h-t,"#d7e7f4");
-      s+=line(X(start),t,X(start),h,"#657385",1,"5 4");
-    }
-    s+=line(X(right),t,X(right),h,R,1.2)+line(X(left),t,X(left),h,R,1.2)+line(l,Y(0),r,Y(0),"#adb6be");
-    return s+path(field.map(([z,y])=>[X(z),Y(y)]),m.parity==="even"?G:V,2.2);
-  });
+  plotMode("field",p,tab,cells,m,field);
   const closePair = modeData.some(v => v !== m && Math.abs(v.x - m.x) / p.f < 0.001);
   $("fieldText").textContent =
     "Mode numbers refer to the full guided spectrum in the table. The blue lines mark the two cladding interfaces. The field is " + m.parity + " about the centre of the waveguide (z = 0)." +
     (closePair ? " Two modes can have the same rounded index. Very small splittings may be below the numerical resolution." : "");
 
 }
-function applyScanPlanar(options,row,signal,commit){
+function applyScanPlanar(options,row,signal,commit,prepared){
   if(tab!==options.view||document.querySelector(".layout").hidden)throw Error("Return to the original model before applying a point.");
-  const next=selectedPlanarPoint(options,row);
+  const next=prepared??selectedPlanarPoint(options,row);
   signal.throwIfAborted();
   commit(()=>{
     entered.clear();

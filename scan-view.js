@@ -4,6 +4,8 @@ import {scanMap} from './scan-map.js?v=59';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
+import {showFieldTab} from './result-tabs.js?v=64';
+import {enlargePlot} from './plot-viewer.js?v=64';
 
 const metrics={
  neff:'Effective index',beta:'Propagation constant β (µm⁻¹)',ng:'Group index',
@@ -75,7 +77,7 @@ function axisInputs(suffix){
  </div>`;
 }
 
-export function mountScan(host,applyPoint){
+export function mountScan(host,applyPoint,previewPlanar){
  host.classList.add('parameter-scan');
  host.innerHTML=`<summary>Parameter sweep</summary>
  <div class="scan-body">
@@ -105,14 +107,26 @@ export function mountScan(host,applyPoint){
    <div class="scan-tools"><label>Plot<select data-s="metric"></select></label>
     <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="svg">SVG ↓</button></div>
    <div class="scan-display">
-    <div data-s="figure"></div>
+    <div class="scan-graphics">
+     <div data-s="figure"></div>
+     <div class="scan-preview" data-s="preview" hidden>
+      <div class="preview-head" data-s="previewHead"><strong>Selected point</strong></div>
+      <p data-s="summary"></p>
+      <p role="status" data-s="previewStatus"></p>
+      <div data-s="previewPlots"></div>
+     </div>
+    </div>
     <div class="scan-inspect">
+     <div class="scan-sliders">
      <label><span data-s="inspectX">Inspect point</span> <strong data-s="position"></strong><input data-s="point" type="range" min="0" step="1"></label>
      <label data-s="inspectY" hidden>Y sample <strong data-s="positionY"></strong><input data-s="pointY" type="range" min="0" step="1"></label>
+     </div>
+     <div class="scan-values">
      <dl data-s="values"></dl>
      <button type="button" class="scan-run scan-apply" data-s="apply">Apply point and show mode</button>
      <button type="button" data-s="stopApply" hidden>Cancel</button>
      <p data-s="feedback" role="status"></p><p data-s="note"></p>
+     </div>
     </div>
    </div>
    <p class="hint" data-s="caption"></p>
@@ -120,6 +134,7 @@ export function mountScan(host,applyPoint){
  </div>`;
  const ui=Object.fromEntries([...host.querySelectorAll('[data-s]')].map(e=>[e.dataset.s,e]));
  const vector=host.id==='vectorScan';
+ if(!vector)enlargePlot(ui.previewPlots,ui.previewHead,'selected mode');
  const field=document.querySelector(vector?'.two-field':'.layout .field');
  const results=document.querySelector(vector?'.two-comparison':'.layout .geometry');
  // Move the existing panel so keyboard order follows the layout and the
@@ -143,11 +158,13 @@ export function mountScan(host,applyPoint){
  // Keep the original sweep and its full-precision inputs while the waveguide
  // displays a sampled point. A new sweep starts from the live waveguide.
  let live=null,runOptions=null,applying=null,committing=false,applied=-1;
+ let previewJob=null,previewTimer,prepared=null,redrawPreview=null;
  const options=()=>({...base,key:ui.key.value,keyY:map?ui.keyY.value:undefined,hold:ui.hold.value});
  const modes=()=>base.v?base.result.modes:base.modes;
  const running=on=>{ui.run.disabled=on;ui.cancel.hidden=!on;};
  function reset(){
    cancelApply();
+   clearPreview();
    applied=-1;runOptions=null;back.hidden=ui.retained.hidden=true;
    active?.abort();active=null;running(false);
    rows=[];ui.figure.replaceChildren();ui.output.hidden=true;ui.status.textContent='';
@@ -237,6 +254,7 @@ export function mountScan(host,applyPoint){
    for(const [k,label] of [['band','Band'],['zak','Zak phase'],['gap','Gap'],['parity','Parity'],['kind','Localization'],['polarization','Polarization']])
      if(r[k]!=null)add(label,r[k]);
    ui.note.textContent=[r.reason,r.note,r.derivativeNote,r.warnings].filter(Boolean).join(' ');
+   preview(r);
    applicationState();
    const svg=ui.figure.firstElementChild;
    if(map&&svg?.selectCell)svg.selectCell(index);
@@ -244,7 +262,7 @@ export function mountScan(host,applyPoint){
  }
  function applicationState(message=''){
    const available=Number.isFinite(rows[selected]?.neff);
-   ui.apply.disabled=!available||!!applying;
+   ui.apply.disabled=!available||!!applying||!!previewJob;
    ui.stopApply.hidden=!applying;
    ui.apply.textContent=selected===applied?'Show applied mode':'Apply point and show mode';
    ui.feedback.textContent=message||(!available?'No resolved mode is available at this point.':
@@ -258,11 +276,75 @@ export function mountScan(host,applyPoint){
    const value=(k,x)=>(symbols[k]??parameters[k])+' = '+fmt(x)+(lengths.has(k)?' nm':'');
    return [value(runOptions.key,row.value),...(map?[value(runOptions.keyY,row.valueY)]:[])].join(', ');
  }
+ function clearPreview(){
+   clearTimeout(previewTimer);
+   previewJob?.abort();
+   previewJob=prepared=redrawPreview=null;
+   ui.previewPlots.replaceChildren();
+   ui.previewPlots.style.minHeight='';
+   ui.preview.hidden=true;
+ }
+ function preview(row){
+   const previousHeight=ui.previewPlots.offsetHeight;
+   clearPreview();
+   ui.preview.hidden=false;
+   const coordinates=document.createElement('span');
+   coordinates.textContent=pointLabel(row);
+   ui.summary.replaceChildren(coordinates);
+   if(!Number.isFinite(row.neff)){
+     ui.previewStatus.textContent=row.reason||'No mode was resolved at this point.';
+     return;
+   }
+   const index=document.createElement('span');
+   index.innerHTML='n<sub>eff</sub> = '+fmt(row.neff);
+   ui.summary.append(index);
+   if(Number.isFinite(row.D)){
+     const dispersion=document.createElement('span');
+     dispersion.textContent='D = '+fmt(row.D)+' fs/(nm cm)';
+     ui.summary.append(dispersion);
+   }
+   const job=new AbortController();
+   previewJob=job;
+   // Keep the map and sliders stationary while the previous field is replaced.
+   ui.previewPlots.style.minHeight=previousHeight+'px';
+   ui.previewStatus.textContent=vector?'Calculating the selected mode…':'';
+   // Wait until the slider settles before starting a new eigenmode solve.
+   previewTimer=setTimeout(async()=>{
+     try{
+       if(vector){
+         const {preview2D}=await import('./scan-preview-2d.js?v=64');
+         job.signal.throwIfAborted();
+         const point=await preview2D(ui.previewPlots,runOptions,row,job.signal);
+         if(previewJob===job)prepared=point;
+       }else{
+         const {point,redraw}=previewPlanar(ui.previewPlots,runOptions,row);
+         prepared=point;
+         redrawPreview=redraw;
+       }
+       if(previewJob===job)ui.previewStatus.textContent='';
+     }catch(error){
+       if(previewJob===job)ui.previewStatus.textContent='Preview unavailable. '+error.message;
+     }finally{
+       if(previewJob===job){
+         ui.previewPlots.style.minHeight='';
+         previewJob=null;
+         applicationState();
+       }
+     }
+   },vector?180:60);
+ }
+ if(!vector)new ResizeObserver(()=>{
+   if(ui.previewPlots.clientWidth)redrawPreview?.();
+ }).observe(ui.previewPlots);
  function showApplied(){
    host.open=false;
+   showFieldTab(vector);
    backButton.focus({preventScroll:true});
-   // Keep the structure in view on wide screens. On a phone the field is
-   // below the band diagram or cross-section, so go directly to the field.
+   if(mobile.matches){
+     document.querySelector(vector?'.two-d .result-tabs':'.layout .result-tabs')?.scrollIntoView({block:'start'});
+     return;
+   }
+   // Keep both the structure and the return button in view when space allows.
    const y=Math.min(field.getBoundingClientRect().top-12,
      Math.max(results.getBoundingClientRect().top-12,back.getBoundingClientRect().bottom+24-window.innerHeight));
    window.scrollBy(0,y);
@@ -291,7 +373,7 @@ export function mountScan(host,applyPoint){
        ui.current.textContent=appliedText.textContent=pointLabel(row);
        backButton.textContent=map?'Back to map':'Back to sweep';
        showApplied();
-     });
+     },prepared);
      if(applying===job){applying=null;applicationState();}
    }catch(error){
      if(applying===job){applying=null;applicationState(error.message);}

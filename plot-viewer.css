@@ -1,0 +1,88 @@
+.pv-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+button.expand-plot, .scan-body button.expand-plot, .two-d button.expand-plot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.geometry .expand-plot { order: 1; }
+#additionalAnalysis .expand-plot { margin-left: -6px; }
+#additionalAnalysis .save { margin-left: auto; }
+button.expand-plot:hover { background: var(--soft); }
+button.expand-plot svg, .two-d button.expand-plot svg, .pv-bar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: transparent;
+  color-scheme: inherit;
+}
+html:has(.plot-viewer[open]) { overflow: hidden; }
+dialog.plot-viewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: white;
+  overflow: hidden;
+}
+.pv-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.pv-bar strong {
+  margin-right: auto;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pv-bar strong::first-letter { text-transform: uppercase; }
+.pv-bar button {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  min-width: 42px;
+  padding: 0 8px;
+}
+.pv-bar button:last-child { margin-left: 6px; }
+.pv-scroll {
+  display: flex;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+}
+.pv-scroll img { margin: auto; flex: none; user-select: none; }
+.pv-zoomed { cursor: grab; }
+.pv-zoomed:active { cursor: grabbing; }
+@media(max-width:600px){
+  .pv-bar { gap: 3px; padding: 5px 6px; }
+  .pv-bar strong { font-size: 14px; }
+  .pv-bar button:last-child { margin-left: 0; }
+}
