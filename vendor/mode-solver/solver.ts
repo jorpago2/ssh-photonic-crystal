@@ -72,6 +72,8 @@ export interface WaveguideConfig {
   claddingIndex: number;
   paddingUm: number;
   gridResolution: number;
+  meshStepXUm?: number;
+  meshStepYUm?: number;
   modeCount: number;
   geometry?: GeometryType;
   slabHeightUm?: number;
@@ -475,6 +477,19 @@ export function validateWaveguide(config: WaveguideConfig): string[] {
   }
   if (!Number.isInteger(config.gridResolution) || config.gridResolution < 24 || config.gridResolution > PARAMETER_MAXIMUMS.gridResolution) {
     errors.push(`Grid resolution must be an integer between 24 and ${PARAMETER_MAXIMUMS.gridResolution}.`);
+  }
+  if ((config.meshStepXUm === undefined) !== (config.meshStepYUm === undefined)
+    || [config.meshStepXUm, config.meshStepYUm].some(v => v !== undefined && (!Number.isFinite(v) || v <= 0))) {
+    errors.push("Both requested mesh steps must be positive finite values.");
+  }
+  if (config.meshStepXUm !== undefined && (config.autoMeshBias || (config.meshBias ?? 0) !== 0))
+    errors.push("Requested mesh steps require a uniform mesh.");
+  if (config.meshStepXUm !== undefined && config.meshStepYUm !== undefined
+    && config.meshStepXUm > 0 && config.meshStepYUm > 0) {
+    const width = lateralCoreSpan(config) + 2 * config.paddingUm;
+    const height = config.heightUm + 2 * config.paddingUm;
+    if (Math.ceil(width / config.meshStepXUm - 1e-10) > 256 || Math.ceil(height / config.meshStepYUm - 1e-10) > 256)
+      errors.push("The requested mesh exceeds 256 cells along at least one axis.");
   }
   if (!Number.isInteger(config.modeCount) || config.modeCount < 1 || config.modeCount > PARAMETER_MAXIMUMS.modeCount) {
     errors.push(`Requested modes must be an integer between 1 and ${PARAMETER_MAXIMUMS.modeCount}.`);
@@ -1796,8 +1811,8 @@ function createGrid(config: WaveguideConfig): Grid {
   const domainWidth = lateralCoreSpan(config) + 2 * config.paddingUm;
   const domainHeight = config.heightUm + 2 * config.paddingUm;
   const nominalStep = Math.max(domainWidth, domainHeight) / config.gridResolution;
-  const nx = Math.max(12, Math.round(domainWidth / nominalStep));
-  const ny = Math.max(12, Math.round(domainHeight / nominalStep));
+  const nx = Math.max(12, config.meshStepXUm === undefined ? Math.round(domainWidth / nominalStep) : Math.ceil(domainWidth / config.meshStepXUm - 1e-10));
+  const ny = Math.max(12, config.meshStepYUm === undefined ? Math.round(domainHeight / nominalStep) : Math.ceil(domainHeight / config.meshStepYUm - 1e-10));
   const interfaces = geometryInterfaces(config);
   const manualBias = config.meshBias ?? 0;
   const meshBiasX = config.autoMeshBias ? automaticMeshBias(domainWidth, lateralCoreSpan(config)) : manualBias;

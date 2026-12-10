@@ -12,11 +12,15 @@ test('finite 2D vector modes satisfy the eigenproblem', { timeout: 60000 }, asyn
   x+=len;
  }
  const answer = new Promise(resolve=>resolveReply=resolve);
- self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:n*L,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:40,modeCount:2,polygonRegions:regions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
+ self.onmessage({data:{geometry:'polygon',wavelengthUm:1,widthUm:n*L,heightUm:.8,coreIndex:3.5,claddingIndex:1.6,paddingUm:1,gridResolution:24,meshStepXUm:.07,meshStepYUm:.1,modeCount:2,polygonRegions:regions,meshBias:0,boundary:'hard',targetEffectiveIndex:1.84}});
  const {result,error}=await answer;
  assert.equal(error,undefined);
  assert.equal(result.backend,'Rust/WASM');
  assert.equal(result.modes.length,2);
+ assert.equal(result.nx,50);
+ assert.equal(result.ny,28);
+ assert.ok(Math.abs(result.dxUm-.07)<1e-12);
+ assert.ok(Math.abs(result.dyUm-.1)<1e-12);
  for(const m of result.modes){assert.ok(m.neff>1.6&&m.neff<3.5);assert.ok(m.residual<1e-8);assert.ok(m.fields.Ex.real.flat().every(Number.isFinite));}
  delete globalThis.self;
 });
