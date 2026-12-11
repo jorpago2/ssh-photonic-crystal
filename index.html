@@ -19,9 +19,8 @@
     <link rel="stylesheet" href="contour-controls.css?v=67" />
     <link rel="stylesheet" href="phase-view.css?v=67" />
     <link rel="stylesheet" href="plot-viewer.css?v=64" />
-    <link rel="stylesheet" href="result-tabs.css?v=72" />
-    <link rel="stylesheet" href="live-tune.css?v=75" />
-    <link rel="stylesheet" href="explore-panels.css?v=76" />
+    <link rel="stylesheet" href="result-tabs.css?v=77" />
+    <link rel="stylesheet" href="explore-panels.css?v=77" />
     <link rel="stylesheet" href="context-help.css?v=66" />
     <link rel="stylesheet" href="dark-plots.css?v=71" />
     <link rel="icon" href="mark.svg" />
@@ -255,19 +254,10 @@
             <div id="detailText" class="hint"></div>
           </section>
         </details>
-        <details id="planarScan"></details>
-        <details id="phasePanel" hidden></details>
-        <details id="liveTune">
-          <summary>Live tuning</summary>
-          <div class="tune-controls">
-            <select id="tuneParameter" aria-label="Parameter to vary"></select>
-            <input id="tuneSlider" type="range" aria-describedby="tuneContext tuneNotice" />
-            <output id="tuneValue" for="tuneSlider"></output>
-          </div>
-          <p id="tuneContext"></p>
-          <p id="tuneNotice">Moving the slider edits the model and clears any sweep.</p>
-          <p id="tuneError" role="alert"></p>
-        </details>
+        <div class="explore-cards">
+          <details id="planarScan"></details>
+          <details id="phasePanel" hidden></details>
+        </div>
         <footer>
           <span>The transfer-matrix model assumes lossless, isotropic layers and follows the notation of
             <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
@@ -333,7 +323,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=75"></script>
+    <script type="module" src="app.js?v=77"></script>
   </body>
 </html>
 

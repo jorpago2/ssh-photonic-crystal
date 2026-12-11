@@ -30,7 +30,7 @@ Custom materials are stored in this browser. Projects and shared model links inc
 
 ## Exploring the 1D models
 
-Open **Live tuning** to vary one parameter while viewing the structure, projected bands and field. The slider edits the active model, so export any sweep you want to keep first. When varying a layer thickness, check whether wavelength or normalized frequency is fixed.
+Adjust the parameters directly to update the structure, bands and field. Changing the model clears the current sweep, so export any data you want to keep first. When varying a layer thickness, check whether wavelength or normalized frequency is fixed.
 
 In the infinite crystal and semi-infinite waveguide, open [Topology and phase transitions](https://jorpago2.github.io/ssh-photonic-crystal/?v=67&phase=1#view=edge&hold=lambda). The diagram varies dimerization at fixed period and samples the wavelength. Select a point or play the transition to follow the bands and the symmetry of the fields. The Zak phase refers to the first band in the chosen inversion-symmetric cell. At a band touching the individual band phase is undefined. The semi-infinite edge solution is calculated separately for the termination and cladding. Exploring this diagram leaves the main design unchanged.
 

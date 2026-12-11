@@ -9,10 +9,8 @@ import {
 import {axes} from "./diagram.js?v=1";
 import {mountPlotViewer} from "./plot-viewer.js?v=64";
 import {info,installHelp,setExample} from "./context-help.js?v=66";
-import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=72";
-import {mountLiveTune} from "./live-tune.js?v=67";
-import {projectedRows} from "./projected.js?v=67";
-import {mountScan} from "./scan-view.js?v=75";
+import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=77";
+import {mountScan} from "./scan-view.js?v=77";
 import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
@@ -56,7 +54,6 @@ installHelp();
 mountResultTabs(false);
 const updatePhase=mountPhase($("phasePanel"));
 let openPhase=new URLSearchParams(location.search).get("phase")==="1";
-const updateTuning=mountLiveTune($("liveTune"));
 const updateScan=mountScan($("planarScan"),applyScanPlanar,previewPlanar);
 mountPlotViewer(false);
 let trackedFinite=null;
@@ -71,7 +68,6 @@ let p = { ...defaults },
   sp,
   ms,
   sweep = null,
-  bandPreview = null,
   job,
   seq = 0,
   key = "",
@@ -162,13 +158,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=75");
+  const response = await fetch("finite2d.html?panel=77");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=75");
+  const module = await import("./finite2d.js?v=77");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -439,7 +435,6 @@ function sync() {
     .querySelectorAll("[data-pol]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.pol === p.pol));
   sourceParams = planarParams();
-  updateTuning({p,hold,finite:isFiniteGuide(),neff:modeData[pick]?.x / p.f});
   history.replaceState(null, "", viewHash(tab));
 }
 $("cells").onchange = (e) => {
@@ -880,7 +875,7 @@ function chart(id, x0, x1, y0, y1, xlab, ylab, draw, opts = {}) {
 function projected() {
   $("zoom").disabled = !sweep;
   document.querySelector("[data-save=project]").disabled = !sweep;
-  const map = sweep ?? bandPreview;
+  const map = sweep;
   if (!map) {
     $("project").innerHTML =
       '<div class="empty">Calculating projected bands…</div>';
@@ -968,22 +963,15 @@ function requestSweep() {
     seq++;
     const id = seq;
     sweep = null;
-    bandPreview = null;
     clearTimeout(timer);
     job?.terminate();
     const [lo,hi]=rangeOf(p.materials,p.linked);
     const min=period(p)/hi, max=Math.min(.9,period(p)/lo);
-    // Sample fewer frequencies while tuning. The selected modes and field
-    // still use the full solver. Only the worker result can be exported.
-    if ($("liveTune").open) {
-      bandPreview={min,max,rows:projectedRows(p,max,true,min,64)};
-    }
     timer = setTimeout(() => {
       job = new Worker("./sweep.js?v=54", { type: "module" });
       job.onmessage = (e) => {
         if (e.data.id !== seq) return;
-        bandPreview = null;
-        sweep = e.data;
+            sweep = e.data;
         if (!document.querySelector(".layout").hidden) projected();
         $("status").textContent = "";
         $("csv").disabled = false;
@@ -999,7 +987,7 @@ function requestSweep() {
       job.postMessage({id,p,min,max});
     }, 90);
   }
-  $("status").textContent = sweep ? "" : bandPreview ? "Band preview. Refining the diagram…" : "Updating bands…";
+  $("status").textContent = sweep ? "" : "Updating bands…";
   $("csv").disabled = !sweep;
 }
 function bulk() {

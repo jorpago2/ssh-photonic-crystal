@@ -21,7 +21,6 @@ export function mountResultTabs(vector) {
   const model = vector ? 'vector' : 'planar';
   const root = document.querySelector(vector ? '.two-results' : '.layout main');
   const comparison = vector && root.querySelector('.two-comparison');
-  const tuning = !vector && root.querySelector('#liveTune');
   const mobile = matchMedia('(max-width: 900px)');
   const bar = document.createElement('div');
   bar.className = 'result-tabs';
@@ -46,7 +45,7 @@ export function mountResultTabs(vector) {
     selected = name;
     for (const group of groups) {
       group.button.setAttribute('aria-pressed', String(group.name === name));
-      for (const panel of group.panels) panel.inert = mobile.matches && !tuning?.open && group.name !== name;
+      for (const panel of group.panels) panel.inert = mobile.matches && group.name !== name;
     }
     if (comparison) comparison.inert = mobile.matches && name === 'Results';
   }
@@ -56,7 +55,7 @@ export function mountResultTabs(vector) {
   let start = null;
   for (const group of groups) for (const panel of group.panels) {
     panel.addEventListener('touchstart', event => {
-      if (!mobile.matches || tuning?.open || event.touches.length !== 1 ||
+      if (!mobile.matches || event.touches.length !== 1 ||
           event.target.closest('input, select, button, a, textarea, [contenteditable]')) {
         start = null;
         return;
@@ -97,9 +96,7 @@ export function mountResultTabs(vector) {
     syncStatus();
   }
   mobile.addEventListener('change', () => select(selected));
-  if (tuning) tuning.addEventListener('toggle', () => select(selected));
   switchers.set(vector, name => {
-    if (tuning && mobile.matches) tuning.open = false;
     select(name);
   });
   select(selected);
