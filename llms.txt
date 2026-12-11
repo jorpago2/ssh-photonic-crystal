@@ -1,0 +1,10 @@
+# SSH photonic crystal explorer
+
+Interactive browser tool for 1D and 2D dielectric multilayers, mode fields, band diagrams, parameter sweeps and design tools. Calculations run locally in the browser.
+
+- Site: https://jorpago2.github.io/ssh-photonic-crystal/
+- URL configuration and automation reference: https://jorpago2.github.io/ssh-photonic-crystal/AI-URL-GUIDE.md
+- General documentation and scientific limitations: https://github.com/jorpago2/ssh-photonic-crystal/blob/main/README.md
+- Source code: https://github.com/jorpago2/ssh-photonic-crystal
+
+URLs configure the interface, not a remote computation API. Opening a configured link does not necessarily start a solver or sweep. Read the URL guide for units, defaults, supported parameters and examples. Verify the actual displayed settings and results before reporting them. Do not infer topological protection from localization alone. The 2D effective-index method is approximate.

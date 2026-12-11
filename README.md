@@ -2,6 +2,8 @@
 
 [Open the interactive explorer](https://jorpago2.github.io/ssh-photonic-crystal/) · [Semi-infinite guide](https://jorpago2.github.io/ssh-photonic-crystal/#view=edge)
 
+[URL configuration for assistants](AI-URL-GUIDE.md) · [AI discovery file](llms.txt)
+
 We follow the geometry and polarization convention of [H. da Silva et al., Exceptional Light Propagation via Generalized Bulk-Edge Correspondence](https://doi.org/10.1002/nap2.70168). The browser solves the layered wave equation locally. No installation or external simulation service is needed.
 
 On mobile, open the menu in the header to change models. Use **Structure**, **Bands**, **Field** and **Results** to switch between the 1D plots and tables. The 2D waveguide has the same controls except for **Bands**.
