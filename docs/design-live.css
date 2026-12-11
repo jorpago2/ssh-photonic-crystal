@@ -1,0 +1,12 @@
+.doc-live-example{margin:28px 0;padding:20px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;background:var(--paper)}
+.doc-live-example h2{margin:0 0 8px}
+.doc-live-example p{margin:8px 0;color:var(--muted);line-height:1.55}
+.doc-live-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:18px 0}
+.doc-live-controls label{display:grid;grid-template-columns:1fr auto;gap:4px 10px;color:var(--fg);font-size:14px}
+.doc-live-controls output{font-weight:600;color:var(--accent)}
+.doc-live-controls input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.doc-live-controls small{grid-column:1/-1;color:var(--muted)}
+.doc-live-plot{max-width:620px}
+.doc-live-answer{font-weight:600;color:var(--fg)!important}
+.doc-live-note{font-size:13px}
+@media(max-width:600px){.doc-live-example{padding:14px}.doc-live-controls{grid-template-columns:1fr;gap:12px}}

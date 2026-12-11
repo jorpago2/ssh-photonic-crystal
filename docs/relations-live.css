@@ -1,0 +1,7 @@
+.doc-relation { margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:6px; background:var(--paper); }
+.doc-relation h2 { margin:0 0 8px; }
+.doc-relation p { margin:8px 0; color:var(--muted); }
+.doc-relation-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin:14px 0; }
+.doc-relation-controls label { display:grid; gap:4px; color:var(--muted); font-size:14px; }
+.doc-relation-controls :is(input,select) { width:100%; min-width:0; color:var(--fg); }
+.doc-relation .doc-relation-result { padding:10px 12px; background:var(--soft); color:var(--fg); border-left:3px solid var(--accent); }

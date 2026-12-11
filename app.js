@@ -191,7 +191,7 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
         twoDSourceKey = key;
       }
     } else if (view === "docs") {
-      docsModule ??= await import("./docs/documentation.js?v=54");
+      docsModule ??= await import("./docs/documentation.js?v=79");
       if (id !== navigation) return;
       docsModule.showChapter($("docsView"),chapter,viewHash,
         next=>openView("docs",{push:true,chapter:next}),
