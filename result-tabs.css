@@ -1,4 +1,5 @@
 .result-tabs { display: none; }
+.result-swipe-hint { display: none; }
 
 @media (max-width: 900px) {
   .result-tabs {
@@ -10,6 +11,8 @@
     background: var(--paper);
   }
   .layout .result-tabs { margin-bottom: 12px; }
+  .result-swipe-hint { display: block; margin: -5px 0 10px; text-align: center; color: var(--muted); font-size: 12px; }
+  .two-results .result-swipe-hint { margin: 4px 0 10px; }
   .result-tabs button {
     flex: 1;
     min-width: 0;

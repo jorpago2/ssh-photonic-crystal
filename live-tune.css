@@ -29,6 +29,7 @@
 }
 @media (max-width: 900px) {
   #liveTune[open] ~ .result-tabs { display: none; }
+  #liveTune[open] ~ .result-swipe-hint { display: none; }
   /* The three figures stay together while tuning. The usual panels,
      metrics and full-size plots return when the control is closed. */
   #liveTune[open] ~ .geometry { padding: 5px 10px; margin-bottom: 6px; }

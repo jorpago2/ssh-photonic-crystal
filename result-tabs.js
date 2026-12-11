@@ -50,6 +50,36 @@ export function mountResultTabs(vector) {
     if (comparison) comparison.inert = mobile.matches && name === 'Results';
   }
   (comparison || root.querySelector('.geometry')).before(bar);
+  // A horizontal swipe changes the same selection as the buttons. Keep
+  // controls and the plots' own interactions independent of this gesture.
+  let start = null;
+  for (const group of groups) for (const panel of group.panels) {
+    panel.addEventListener('touchstart', event => {
+      if (!mobile.matches || tuning?.open || event.touches.length !== 1 ||
+          event.target.closest('input, select, button, a, textarea, [contenteditable]')) {
+        start = null;
+        return;
+      }
+      const touch = event.touches[0];
+      start = {x: touch.clientX, y: touch.clientY};
+    }, {passive:true});
+    panel.addEventListener('touchend', event => {
+      if (!start || event.changedTouches.length !== 1) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+      const index = groups.findIndex(g => g.name === selected);
+      const next = index + (dx < 0 ? 1 : -1);
+      if (next >= 0 && next < groups.length) select(groups[next].name);
+    }, {passive:true});
+    panel.addEventListener('touchcancel', () => { start = null; }, {passive:true});
+  }
+  bar.setAttribute('aria-label', 'Show results. Swipe horizontally on a card to change view.');
+  const hint = document.createElement('p');
+  hint.className = 'result-swipe-hint';
+  hint.textContent = 'Swipe left or right to change view';
+  bar.after(hint);
   mobile.addEventListener('change', () => select(selected));
   if (tuning) tuning.addEventListener('toggle', () => select(selected));
   switchers.set(vector, name => {

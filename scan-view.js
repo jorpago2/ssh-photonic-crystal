@@ -7,7 +7,7 @@ import {formatResult as fmt,readParameter,setParameter} from './parameter-input.
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
 import {info} from './context-help.js?v=66';
-import {showFieldTab} from './result-tabs.js?v=67';
+import {showFieldTab} from './result-tabs.js?v=68';
 import {enlargePlot} from './plot-viewer.js?v=64';
 
 const metrics={
