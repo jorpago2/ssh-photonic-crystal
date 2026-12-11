@@ -1,0 +1,19 @@
+/* Scientific SVGs are drawn on a light canvas. Adapt the complete drawing,
+   including its labels and colour scale, without changing exported files. */
+body.dark :is(.graph svg, #stack svg, .two-maps svg, .ph-plot svg,
+  .scan-display [data-s=figure] > svg, .scan-preview svg,
+  .design-view svg[role=img], .docs-view svg[role=img],
+  #docsView svg[role=img], #designView svg[role=img]) {
+  background-color: white;
+  filter: invert(.88) hue-rotate(180deg);
+}
+/* The 2D field scale is drawn outside the SVG and must follow its colours. */
+body.dark :is(.two-d .field-scale, .two-d .map-key i, #legend .swatch,
+  #specKey .swatch, .ph-legend i) { filter: invert(.88) hue-rotate(180deg); }
+/* Use the source colours before applying the same transform as the plot. */
+body.dark .ph-legend .ph-line0 { border-color:#08629c; }
+body.dark .ph-legend .ph-line1 { border-color:#b84b00; }
+body.dark .ph-legend :is(.ph-line2, .ph-edge) { border-color:#6c3395; }
+body.dark .ph-legend .ph-dots { color:#6c3395; }
+body.dark dialog.plot-viewer[open] { background:var(--paper); }
+body.dark .plot-viewer .pv-scroll img { filter:invert(.88) hue-rotate(180deg); }
