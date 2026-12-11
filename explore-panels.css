@@ -1,0 +1,28 @@
+.layout main > :is(#planarScan, #phasePanel, #liveTune) {
+  margin: 0 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.layout main > :is(#planarScan, #phasePanel, #liveTune) > summary {
+  padding: 10px 14px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.layout main > :is(#planarScan, #phasePanel, #liveTune)[open] > summary { color: var(--accent); }
+.layout main > :is(#planarScan, #phasePanel, #liveTune) > summary::after {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+#planarScan > summary::after { content: 'Explore one or two parameters'; }
+#phasePanel > summary::after { content: 'Explore Zak phase and edge modes'; }
+#liveTune > summary::after { content: 'Adjust the current structure'; }
+@media (max-width: 900px) {
+  .layout main > :is(#planarScan, #phasePanel, #liveTune) > summary::after { content: none; }
+  .layout main > :is(#planarScan, #phasePanel, #liveTune) > summary { padding: 9px 12px; }
+  .layout main > #liveTune { margin-bottom: 12px; }
+}

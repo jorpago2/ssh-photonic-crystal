@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="plot-viewer.css?v=64" />
     <link rel="stylesheet" href="result-tabs.css?v=68" />
     <link rel="stylesheet" href="live-tune.css?v=68" />
+    <link rel="stylesheet" href="explore-panels.css?v=69" />
     <link rel="stylesheet" href="context-help.css?v=66" />
     <link rel="icon" href="mark.svg" />
   </head>
@@ -191,6 +192,7 @@
         <div class="mobile">
           <button id="openParams">Edit parameters</button>
         </div>
+        <details id="planarScan"></details>
         <details id="phasePanel" hidden></details>
         <details id="liveTune">
           <summary>Live tuning</summary>
@@ -211,7 +213,6 @@
           <div id="stack"></div>
           <div class="metrics" id="metrics"></div>
         </section>
-        <details id="planarScan"></details>
         <div class="plots">
           <section>
             <div class="row">
