@@ -9,10 +9,10 @@ import {
 import {axes} from "./diagram.js?v=1";
 import {mountPlotViewer} from "./plot-viewer.js?v=64";
 import {info,installHelp,setExample} from "./context-help.js?v=66";
-import {mountResultTabs} from "./result-tabs.js?v=68";
+import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=72";
 import {mountLiveTune} from "./live-tune.js?v=67";
 import {projectedRows} from "./projected.js?v=67";
-import {mountScan} from "./scan-view.js?v=68";
+import {mountScan} from "./scan-view.js?v=72";
 import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
@@ -162,13 +162,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=68");
+  const response = await fetch("finite2d.html?panel=72");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=68");
+  const module = await import("./finite2d.js?v=72");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -1300,6 +1300,12 @@ function render(prepared) {
   isFiniteGuide() ? finiteView() : isEdge() ? edge() : bulk();
   if(hasCladding())explainIndex(modeData[pick]);
   drawField();
+  const selectedMode=modeData[pick];
+  setResultSummary(false,selectedMode ? [p.pol,
+    isFiniteGuide() ? `Mode ${selectedMode.number}, ${selectedMode.kind}, ${selectedMode.parity}` :
+    isEdge() ? `Edge mode, gap ${selectedMode.order}` :
+      `Bloch mode, band ${selectedMode.band}, ${selectedMode.parity}`,
+    `n_eff = ${fmt(selectedMode.x/p.f)}`].join(' · ') : 'No mode selected at this operating point.');
   document
     .querySelectorAll("[data-save]")
     .forEach((b) => (b.disabled = (b.dataset.save === "project" && !sweep) || !$(b.dataset.save).querySelector("svg")));

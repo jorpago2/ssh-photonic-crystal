@@ -15,6 +15,7 @@ const selectors = {
 };
 
 const switchers = new Map();
+const summaries = new Map();
 
 export function mountResultTabs(vector) {
   const model = vector ? 'vector' : 'planar';
@@ -80,6 +81,21 @@ export function mountResultTabs(vector) {
   hint.className = 'result-swipe-hint';
   hint.textContent = 'Swipe left or right to change view';
   bar.after(hint);
+  const summary = document.createElement('p');
+  summary.className = 'result-mode-summary';
+  summary.hidden = true;
+  hint.after(summary);
+  summaries.set(vector, summary);
+  if (!vector) {
+    const source = document.getElementById('status');
+    const status = document.createElement('p');
+    status.className = 'result-calculation-status';
+    status.setAttribute('role', 'status');
+    summary.after(status);
+    const syncStatus = () => { status.textContent = source.textContent; };
+    new MutationObserver(syncStatus).observe(source, {childList:true, characterData:true, subtree:true});
+    syncStatus();
+  }
   mobile.addEventListener('change', () => select(selected));
   if (tuning) tuning.addEventListener('toggle', () => select(selected));
   switchers.set(vector, name => {
@@ -92,4 +108,11 @@ export function mountResultTabs(vector) {
 
 export function showFieldTab(vector) {
   switchers.get(vector)?.('Field');
+}
+
+export function setResultSummary(vector, text) {
+  const summary = summaries.get(vector);
+  if (!summary) return;
+  summary.textContent = text;
+  summary.hidden = !text;
 }

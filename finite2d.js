@@ -4,10 +4,10 @@ import {classifyLocalization} from './finite2d-classify.js?v=47';
 import {formatResult as fmt,readParameter,setParameter} from './parameter-input.js?v=2';
 import {indicesAt} from './material-laws.js?v=54';
 import {mountPlotViewer} from './plot-viewer.js?v=64';
-import {mountResultTabs} from './result-tabs.js?v=68';
+import {mountResultTabs,setResultSummary} from './result-tabs.js?v=72';
 import {info as topicButton,installHelp,setExample} from './context-help.js?v=66';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=68';
+import {mountScan} from './scan-view.js?v=72';
 const $=id=>document.getElementById(id);
 if(!$('modelNav'))installHelp();
 for(const slot of document.querySelectorAll('.two-d [data-info2d]')){
@@ -23,6 +23,7 @@ let materials=null,lastIndices=null;
 const cache=new Map();
 const isEIM=()=>method==='eim';
 function emptyField(message){
+ setResultSummary(true,'');
  updateScan(null);
  setExample(document.querySelector('.two-d'),'localization2d','');
  $('fieldTitle2d').textContent=isEIM()?'Estimated mode field':'Mode field';
@@ -246,6 +247,7 @@ function show(){
  $('dispersion2d').hidden=false;
  $('map2d').className='';$('map2d').replaceChildren(svg);
  const loc=m.localization,split=$('modeSplit2d');
+ setResultSummary(true,`Mode ${index+1} · ${m.polarization} · ${loc.kind} · n_eff = ${fmt(m.neff)}`);
  $('localization2d').hidden=false;
  $('selectedIndex2d').textContent=fmt(m.neff);
  setExample($('localization2d'),'neff',`At λ = ${fmt(1000*solved.lambda)} nm, this mode accumulates 2π of phase over ${fmt(1000*solved.lambda/m.neff)} nm along y.`);
@@ -295,7 +297,7 @@ function updateModeOptions(){
   const m=modes[i],matches=(filter==='all'||m.localization.kind===filter)&&(polarization==='all'||m.polarization===polarization);
   const row=$('results2d').querySelector('[data-mode-index="'+i+'"]');if(row)row.hidden=!matches;
   if(!matches)continue;
-  const opt=document.createElement('option');opt.value=i;opt.textContent=isEIM()?`${i+1} (${m.polarization}, ${m.parity}), ${fmt(m.neff)}`:`${i+1} (effective index ${fmt(m.neff)})`;$('mode2d').append(opt);
+  const opt=document.createElement('option');opt.value=i;opt.textContent=`${i+1} · ${m.polarization} · ${m.localization.kind} · ${fmt(m.neff)}`;$('mode2d').append(opt);
  }
  const options=Array.from($('mode2d').options);
  if(options.some(o=>o.value===previous))$('mode2d').value=previous;
@@ -453,7 +455,7 @@ function failure(message){
 $('solve2d').onclick=()=>{
  let v,config;
  try{v=projectInputs();config=isEIM()?{...v,materials:undefined}:vectorConfig(v);}catch(e){$('limits').textContent=e.message;return;}
- clearResult('Solving in this browser…');
+ clearResult(isEIM()?'Calculating the effective-index modes. You can cancel.':'Calculating full-vector modes. You can cancel.');
  $('limits').textContent='';
  $('results2d').textContent='Calculating…';
  emptyField('Calculating the field…');
