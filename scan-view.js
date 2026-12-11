@@ -148,7 +148,7 @@ export function mountScan(host,applyPoint,previewPlanar){
  const edit=document.getElementById(vector?'open2dParams':'openParams').parentElement;
  const desktopNext=host.nextElementSibling;
  function placePanel(){
-   if(mobile.matches)edit.after(host);
+   if(mobile.matches)vector?edit.after(host):edit.after(document.getElementById('planarStart'),host);
    else desktopNext.before(host);
  }
  mobile.addEventListener('change',placePanel);

@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="explore-panels.css?v=69" />
     <link rel="stylesheet" href="context-help.css?v=66" />
     <link rel="stylesheet" href="dark-plots.css?v=71" />
+    <link rel="stylesheet" href="getting-started.css?v=74" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -134,6 +135,7 @@
           <h2>Parameters</h2>
           <button class="link" id="reset">Reset</button>
         </div>
+        <p class="parameter-section-label">Basic settings</p>
         <label for="preset">Reference design</label
         ><select id="preset">
           <option value="paper">da Silva et al. (Δ/Λ = 0.05)</option>
@@ -164,6 +166,7 @@
           <label for="cells">Number of unit cells N</label>
           <input id="cells" type="number" min="1" max="40" step="1" value="9" />
         </div>
+        <details class="parameter-group"><summary>Advanced geometry controls</summary>
         <div class="control">
           <div data-help="dimer"><label for="dimer">Δ / Λ at fixed period</label></div><input id="dimer" type="number" step="any" /><input
             id="slideDelta"
@@ -176,6 +179,7 @@
           <span>Period Λ <b id="period"></b></span
           ><span>d₂ / Λ <b id="delta"></b></span>
         </div>
+        </details>
         <h3 data-help="frequency">Operating point</h3>
         <label for="hold">Keep fixed</label
         ><select id="hold" aria-describedby="holdHint edgeHoldHint">
@@ -193,6 +197,10 @@
         <div class="mobile">
           <button id="openParams">Edit parameters</button>
         </div>
+        <details class="getting-started" id="planarStart">
+          <summary>Getting started <span>Choose parameters, then explore the results</span></summary>
+          <p id="planarStartText"></p>
+        </details>
         <details id="planarScan"></details>
         <details id="phasePanel" hidden></details>
         <details id="liveTune">
@@ -330,7 +338,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=73"></script>
+    <script type="module" src="app.js?v=74"></script>
   </body>
 </html>
 

@@ -1,0 +1,18 @@
+.getting-started {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--fg);
+  font-size: 14px;
+}
+.getting-started summary { cursor: pointer; font-weight: 600; }
+.getting-started summary span { margin-left: 8px; color: var(--muted); font-weight: 400; }
+.getting-started p { margin: 8px 0 2px; color: var(--muted); line-height: 1.5; max-width: 90ch; }
+.parameter-section-label { margin: 16px 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+@media (max-width: 600px) {
+  .getting-started { padding: 9px 12px; font-size: 13px; }
+  .getting-started summary span { display: block; margin: 2px 0 0 16px; }
+}
