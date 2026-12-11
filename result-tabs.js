@@ -9,7 +9,7 @@ const selectors = {
   },
   vector: {
     Structure: '.two-geometry',
-    Field: '.field-controls, #localization2d, .two-field, #dispersion2d',
+    Field: '.field-controls, #localization2d, .two-field',
     Results: '.two-mode-results',
   },
 };

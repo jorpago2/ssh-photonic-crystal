@@ -7,7 +7,7 @@ import {formatResult as fmt,readParameter,setParameter} from './parameter-input.
 import {downloadFile} from './workspace-export.js?v=53';
 import {rowsCSV} from './design-project.js?v=54';
 import {info} from './context-help.js?v=66';
-import {showFieldTab} from './result-tabs.js?v=77';
+import {showFieldTab} from './result-tabs.js?v=78';
 import {enlargePlot} from './plot-viewer.js?v=64';
 
 const metrics={
@@ -142,18 +142,7 @@ export function mountScan(host,applyPoint,previewPlanar){
  if(!vector)enlargePlot(ui.previewPlots,ui.previewHead,'selected mode');
  const field=document.querySelector(vector?'.two-field':'.layout .field');
  const results=document.querySelector(vector?'.two-comparison':'.layout .geometry');
- // Move the existing panel so keyboard order follows the layout and the
- // current sweep survives a change of orientation.
  const mobile=matchMedia('(max-width:900px)');
- const edit=document.getElementById(vector?'open2dParams':'openParams').parentElement;
- const desktopNext=host.nextElementSibling;
- function placePanel(){
-   if(!vector)return;
-   if(mobile.matches)edit.after(host);
-   else desktopNext.before(host);
- }
- mobile.addEventListener('change',placePanel);
- if(mobile.matches)placePanel();
  const back=document.createElement('div'),backButton=document.createElement('button'),appliedText=document.createElement('span');
  back.className='scan-return';back.hidden=true;
  backButton.type='button';
