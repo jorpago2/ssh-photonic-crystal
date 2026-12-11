@@ -1,4 +1,5 @@
 import {formatResult as fmt} from '../parameter-input.js?v=2';
+import {attachExampleStages} from './example-stages.js?v=1';
 
 // Formulas use nanometres for optical lengths and dimensionless indices.
 export function couplingLength(lambda,split){return split>0?lambda/(2*split)/1000:Infinity;}
@@ -68,9 +69,8 @@ function plot(id,x,pol){
  return `<svg role="img" aria-label="Signed normalized coating mismatch versus thickness" viewBox="0 0 420 224" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;background:white;font:13px Arial" fill="#203040"><rect x="48" y="30" width="340" height="140" fill="none" stroke="#203040"/><path d="M48 100H388" stroke="#81909e" stroke-dasharray="4 4"/>${paths}${marker}<text x="40" y="35" text-anchor="end">1.414</text><text x="40" y="104" text-anchor="end">0</text><text x="40" y="174" text-anchor="end">−1.414</text><text x="48" y="190" text-anchor="middle">0</text><text x="388" y="190" text-anchor="middle">${fmt(max)}</text><text x="218" y="215" text-anchor="middle">Coating thickness (nm)</text><text transform="translate(14 100) rotate(-90)" text-anchor="middle">Signed mismatch</text></svg>`;
 }
 
-export function mountRelationExample(host,id){
- const spec=definitions[id];if(!spec)return;
- const section=document.createElement('section');section.className='doc-relation';
+function renderRelation(section,id){
+ const spec=definitions[id];
  section.innerHTML=`<h2>${spec.title}</h2><p>${spec.intro}</p><p class="doc-relation-equation">${spec.equation}</p><div class="doc-relation-controls"></div><p class="doc-relation-result" role="status"></p><div class="doc-relation-plot" role="region" aria-label="Interactive plot, scroll horizontally when needed" tabindex="0"></div><p class="doc-relation-scroll">Scroll horizontally to see the whole plot.</p><p class="doc-relation-legend"></p><p>${spec.note}</p>`;
  const controls=section.querySelector('.doc-relation-controls'),result=section.querySelector('[role=status]'),figure=section.querySelector('.doc-relation-plot'),legend=section.querySelector('.doc-relation-legend'),fields={},sliders={};
  const steps={lambda:10,ratio:.01,number:1,correlation:.01,thickness:1};
@@ -105,5 +105,13 @@ export function mountRelationExample(host,id){
   legend.textContent=!figure.firstChild?'':id==='coupling'?'Solid blue: left combination. Dashed orange: right combination. The dotted line marks Lc.':id==='power'?'Bars show the normalized intensity in the first 12 dimers. The participation number includes the entire infinite sequence.':id==='sensitivity'?'The orange marker indicates the selected value of r.':'The orange marker shows the selected thickness. A crossing of the dashed zero line is a field match.';
  }
  section.addEventListener('input',update);section.addEventListener('change',update);update();
+}
+
+export function mountRelationExample(host,id){
+ if(!definitions[id])return;
+ const section=document.createElement('section');section.className='doc-relation';
  host.querySelector('.doc-apply').before(section);
+ const render=panel=>renderRelation(panel,id);
+ render(section);
+ return attachExampleStages(host,section,id,render);
 }

@@ -6,12 +6,13 @@ import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
 import {mountDimer} from './dimer-live.js?v=55';
-import {mountModelExample} from './model-examples.js?v=82';
-import {mountDesignLive} from './design-live.js?v=82';
-import {mountRelationExample} from './relations-live.js?v=82';
+import {mountModelExample} from './model-examples.js?v=83';
+import {mountDesignLive} from './design-live.js?v=83';
+import {mountRelationExample} from './relations-live.js?v=83';
 
 let liveDimer;
 let disposeExampleLayout;
+let disposeInteractiveExample;
 export const currentDimerGuide=n=>liveDimer?.guide(n);
 export const captureDimerProject=n=>liveDimer?.capture(n);
 const groups=[
@@ -56,6 +57,8 @@ export function chapterHTML(c,katex){
 
 export function showChapter(host,id,viewHash,openChapter,openModel,source){
   liveDimer?.dispose();
+  disposeInteractiveExample?.();
+  disposeInteractiveExample=null;
   disposeExampleLayout?.();
   disposeExampleLayout=null;
   liveDimer=null;
@@ -111,10 +114,10 @@ export function showChapter(host,id,viewHash,openChapter,openModel,source){
   };
   if(c.id==='dimer')liveDimer=mountDimer(host,source,viewHash);
   else {
-    mountModelExample(host,c.id,source);
-    mountDesignLive(host.querySelector('article'),c.id);
-    mountRelationExample(host,c.id);
-    const example=host.querySelector('.doc-model-example, .doc-live-example, .doc-relation');
+    const mounted=[mountModelExample(host,c.id,source),
+      mountDesignLive(host.querySelector('article'),c.id),mountRelationExample(host,c.id)];
+    disposeInteractiveExample=()=>mounted.forEach(example=>example?.dispose?.());
+    const example=host.querySelector('.doc-model-example:not(.doc-model-inline), .doc-live-example:not(.doc-stage-inline), .doc-relation:not(.doc-stage-inline)');
     if(example){
       host.classList.add('with-example');
       example.classList.add('doc-example-dock');

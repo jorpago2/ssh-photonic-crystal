@@ -1,4 +1,5 @@
 import {bisect,tau} from '../physics.js?v=9';
+import {attachExampleStages} from './example-stages.js?v=1';
 
 const fmt=x=>Number(x.toFixed(3)).toString();
 const svg=(label,content)=>`<svg role="img" aria-label="${label}" viewBox="0 0 520 230" xmlns="http://www.w3.org/2000/svg" style="background:white;display:block;width:100%;height:auto" font-family="Arial,sans-serif" font-size="14" fill="#203547"><rect width="520" height="230" fill="white"/><path d="M58 25V187H493" fill="none" stroke="#30495d" stroke-width="1.5"/>${content}</svg>`;
@@ -59,4 +60,5 @@ export function mountDesignLive(article,id){
  const render={dispersion,apodization,eim}[id];if(!render)return;
  const host=document.createElement('section');host.className='doc-live-example';
  article.querySelector('.doc-apply').before(host);render(host);
+ return attachExampleStages(article.parentElement,host,id,render);
 }
