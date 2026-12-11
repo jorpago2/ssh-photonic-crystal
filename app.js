@@ -12,7 +12,7 @@ import {info,installHelp,setExample} from "./context-help.js?v=66";
 import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=72";
 import {mountLiveTune} from "./live-tune.js?v=67";
 import {projectedRows} from "./projected.js?v=67";
-import {mountScan} from "./scan-view.js?v=74";
+import {mountScan} from "./scan-view.js?v=75";
 import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
@@ -162,13 +162,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=74");
+  const response = await fetch("finite2d.html?panel=75");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=74");
+  const module = await import("./finite2d.js?v=75");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -1275,11 +1275,6 @@ function applyScanPlanar(options,row,signal,commit,prepared){
 }
 function render(prepared) {
   if (document.querySelector(".layout").hidden) return;
-  $("planarStartText").textContent = tab === "bulk"
-    ? "Start with a reference design or set the layer indices and thicknesses in Parameters. Choose the polarization and wavelength. The structure, projected bands and Bloch field update automatically. Select a band-edge field in the menu above the field plot. Parameter sweep and topology are optional ways to explore further."
-    : tab === "edge"
-    ? "Start with a reference design or set the layer and cladding indices, thicknesses, polarization and wavelength in Parameters. The bands and any guided edge modes update automatically. Select a mode above the field plot. Use Parameter sweep to explore how it changes."
-    : "Set the layer and cladding indices, thicknesses, number of cells, polarization and wavelength in Parameters. The results update automatically. Select a mode above the field plot and use the results table to compare its localization with the other guided modes.";
   $("error").textContent = "";
   $("additionalAnalysis").hidden = tab !== "bulk";
   if(trackedFinite&&(!isFiniteGuide()||trackedFinite.key!==finiteKey()))trackFinite(null);

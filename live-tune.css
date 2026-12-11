@@ -28,17 +28,17 @@
   #liveTune[open] { position: sticky; top: 0; z-index: 3; }
 }
 @media (max-width: 900px) {
-  #liveTune[open] ~ .result-tabs { display: none; }
-  #liveTune[open] ~ .result-swipe-hint { display: none; }
-  #liveTune[open] ~ .result-mode-summary { display: none; }
+  .layout main:has(#liveTune[open]) .result-tabs { display: none; }
+  .layout main:has(#liveTune[open]) .result-swipe-hint { display: none; }
+  .layout main:has(#liveTune[open]) .result-mode-summary { display: none; }
   /* The three figures stay together while tuning. The usual panels,
      metrics and full-size plots return when the control is closed. */
-  #liveTune[open] ~ .geometry { padding: 5px 10px; margin-bottom: 6px; }
-  #liveTune[open] ~ .geometry :is(.row,.metrics) { display: none; }
-  #liveTune[open] ~ .plots :is(#project,#field) { height: clamp(200px,27vh,300px); }
-  #liveTune[open] ~ .plots > section { margin-bottom: 6px; padding: 6px 10px; }
-  #liveTune[open] ~ .plots .row { margin-bottom: 0; }
-  #liveTune[open] ~ .plots .plot-caption > .hint:not(#fieldText) { display: none; }
+  .layout main:has(#liveTune[open]) .geometry { padding: 5px 10px; margin-bottom: 6px; }
+  .layout main:has(#liveTune[open]) .geometry :is(.row,.metrics) { display: none; }
+  .layout main:has(#liveTune[open]) .plots :is(#project,#field) { height: clamp(200px,27vh,300px); }
+  .layout main:has(#liveTune[open]) .plots > section { margin-bottom: 6px; padding: 6px 10px; }
+  .layout main:has(#liveTune[open]) .plots .row { margin-bottom: 0; }
+  .layout main:has(#liveTune[open]) .plots .plot-caption > .hint:not(#fieldText) { display: none; }
 }
 @media (max-width: 600px) {
   #liveTune summary { padding: 10px 12px; }
@@ -46,6 +46,6 @@
   #tuneSlider { grid-area: 2 / 1 / 3 / -1; }
   #liveTune p { margin: 0 12px; }
   #liveTune #tuneNotice { margin-top: 2px; font-size: 12px; }
-  #liveTune[open] ~ .plots :is(#project,#field) { height: clamp(182px,23vh,240px); }
-  #liveTune[open] ~ .plots .tools select { margin: 0; }
+  .layout main:has(#liveTune[open]) .plots :is(#project,#field) { height: clamp(182px,23vh,240px); }
+  .layout main:has(#liveTune[open]) .plots .tools select { margin: 0; }
 }

@@ -20,11 +20,10 @@
     <link rel="stylesheet" href="phase-view.css?v=67" />
     <link rel="stylesheet" href="plot-viewer.css?v=64" />
     <link rel="stylesheet" href="result-tabs.css?v=72" />
-    <link rel="stylesheet" href="live-tune.css?v=72" />
-    <link rel="stylesheet" href="explore-panels.css?v=69" />
+    <link rel="stylesheet" href="live-tune.css?v=75" />
+    <link rel="stylesheet" href="explore-panels.css?v=75" />
     <link rel="stylesheet" href="context-help.css?v=66" />
     <link rel="stylesheet" href="dark-plots.css?v=71" />
-    <link rel="stylesheet" href="getting-started.css?v=74" />
     <link rel="icon" href="mark.svg" />
   </head>
   <body>
@@ -197,23 +196,6 @@
         <div class="mobile">
           <button id="openParams">Edit parameters</button>
         </div>
-        <details class="getting-started" id="planarStart">
-          <summary>Getting started <span>Choose parameters, then explore the results</span></summary>
-          <p id="planarStartText"></p>
-        </details>
-        <details id="planarScan"></details>
-        <details id="phasePanel" hidden></details>
-        <details id="liveTune">
-          <summary>Live tuning</summary>
-          <div class="tune-controls">
-            <select id="tuneParameter" aria-label="Parameter to vary"></select>
-            <input id="tuneSlider" type="range" aria-describedby="tuneContext tuneNotice" />
-            <output id="tuneValue" for="tuneSlider"></output>
-          </div>
-          <p id="tuneContext"></p>
-          <p id="tuneNotice">Moving the slider edits the model and clears any sweep.</p>
-          <p id="tuneError" role="alert"></p>
-        </details>
         <section class="geometry">
           <div class="row">
             <h1 id="geoTitle"></h1>
@@ -254,6 +236,14 @@
             </div>
           </section>
         </div>
+        <section class="bottom">
+          <div class="row">
+            <h2>Numerical results</h2>
+            <button id="csv" aria-label="Download numerical results as CSV" title="Download numerical results as CSV">Download CSV</button>
+            <button id="modesJSON" type="button">Download JSON</button>
+          </div>
+          <div id="results"></div>
+        </section>
         <details class="additional-analysis" id="additionalAnalysis" hidden>
           <summary>Bloch bands at the selected frequency</summary>
           <section>
@@ -265,14 +255,19 @@
             <div id="detailText" class="hint"></div>
           </section>
         </details>
-        <section class="bottom">
-          <div class="row">
-            <h2>Numerical results</h2>
-            <button id="csv" aria-label="Download numerical results as CSV" title="Download numerical results as CSV">Download CSV</button>
-            <button id="modesJSON" type="button">Download JSON</button>
+        <details id="planarScan"></details>
+        <details id="phasePanel" hidden></details>
+        <details id="liveTune">
+          <summary>Live tuning</summary>
+          <div class="tune-controls">
+            <select id="tuneParameter" aria-label="Parameter to vary"></select>
+            <input id="tuneSlider" type="range" aria-describedby="tuneContext tuneNotice" />
+            <output id="tuneValue" for="tuneSlider"></output>
           </div>
-          <div id="results"></div>
-        </section>
+          <p id="tuneContext"></p>
+          <p id="tuneNotice">Moving the slider edits the model and clears any sweep.</p>
+          <p id="tuneError" role="alert"></p>
+        </details>
         <footer>
           <span>The transfer-matrix model assumes lossless, isotropic layers and follows the notation of
             <a href="https://doi.org/10.1002/nap2.70168">da Silva et al.</a></span>
@@ -338,7 +333,7 @@
       <div class="pr-preview" hidden></div>
     </dialog>
     <script src="vendor/katex/katex.min.js"></script>
-    <script type="module" src="app.js?v=74"></script>
+    <script type="module" src="app.js?v=75"></script>
   </body>
 </html>
 

@@ -26,3 +26,5 @@
   .layout main > :is(#planarScan, #phasePanel, #liveTune) > summary { padding: 9px 12px; }
   .layout main > #liveTune { margin-bottom: 12px; }
 }
+
+.parameter-section-label { margin:16px 0 8px; color:var(--muted); font-size:13px; font-weight:600; }
