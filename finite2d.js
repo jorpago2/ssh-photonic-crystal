@@ -7,7 +7,8 @@ import {mountPlotViewer} from './plot-viewer.js?v=64';
 import {mountResultTabs,setResultSummary} from './result-tabs.js?v=72';
 import {info as topicButton,installHelp,setExample} from './context-help.js?v=66';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=72';
+import {mountScan} from './scan-view.js?v=73';
+import {downloadFile} from './workspace-export.js?v=53';
 const $=id=>document.getElementById(id);
 if(!$('modelNav'))installHelp();
 for(const slot of document.querySelectorAll('.two-d [data-info2d]')){
@@ -381,6 +382,7 @@ function stop(){
 }
 function clearResult(message='Ready to solve.'){
  stop();
+ $('json2d').disabled=true;
  result=solved=null;
  $('status2d').textContent=message;
  $('solvedMesh').hidden=true;
@@ -395,6 +397,7 @@ function displaySolution(entry){
  $('status2d').textContent=isEIM()?'Effective index estimate at '+fmt(solved.lambda)+' µm.':
    'Solved on a '+result.nx+' × '+result.ny+' mesh.';
  showResults();
+ $('json2d').disabled=false;
 }
 async function applyScan2D(options,row,signal,commit,prepared){
  const {resolveScan2D}=await import('./scan-2d.js?v=60');
@@ -501,5 +504,51 @@ $('eimFamily').onchange=()=>{
  refresh();
 };
 $('mode2d').onchange=show;$('modeFilter').onchange=updateModeOptions;$('polarizationFilter').onchange=updateModeOptions;$('component').onchange=show;setSource(location.hash);
+
+export function agentResults2D(){
+ if(!result||!solved)throw Error('Solve the 2D modes first.');
+ return {schema:'ssh-modes-v1',model:'2d',method,settings:solved,units:{length:'µm',neff:'dimensionless',fraction:'fraction'},
+   selected:$('mode2d').value===''?null:Number($('mode2d').value),warnings:[$('warnings2d').textContent].filter(Boolean),
+   modes:result.modes.map((m,i)=>({index:i,neff:m.neff,polarization:m.polarization,parity:m.parity??null,residual:m.residual??null,localization:m.localization}))};
+}
+export function agentConfigure2D(input){
+ const allowed=new Set([...fields,'family']);
+ for(const [key,value] of Object.entries(input)){
+  if(!allowed.has(key))throw Error('Unsupported 2D parameter '+key+'.');
+  if(key==='family'?!['both','quasi-TE','quasi-TM'].includes(value):!Number.isFinite(value))
+   throw Error('Invalid 2D parameter '+key+'.');
+  if(['nh','nl','nc'].includes(key)&&materials?.[key])throw Error('Remove the assigned material before changing '+key+' directly.');
+ }
+ const before=Object.fromEntries(fields.map(k=>[k,readParameter($(k))]));
+ const oldFamily=$('eimFamily').value;
+ try{
+  for(const [key,value] of Object.entries(input)){
+   if(key==='family')$('eimFamily').value=value;else setParameter($(key),value,true);
+  }
+  const v=projectInputs();
+  refresh();
+  return {model:'2d',method,settings:v,units:{length:'µm'}};
+ }catch(error){
+  for(const [key,value] of Object.entries(before))setParameter($(key),value,true);
+  $('eimFamily').value=oldFamily;
+  throw error;
+ }
+}
+export function agentSolve2D(){
+ if(worker)throw Error('A calculation is already running.');
+ return new Promise((resolve,reject)=>{
+  const button=$('solve2d');
+  const observer=new MutationObserver(()=>{
+   if(button.disabled)return;
+   observer.disconnect();
+   try{resolve(agentResults2D());}catch(error){reject(Error($('limits').textContent||$('warnings2d').textContent||error.message));}
+  });
+  observer.observe(button,{attributes:true,attributeFilter:['disabled']});
+  button.click();
+  if(!button.disabled){observer.disconnect();reject(Error($('limits').textContent||'Could not start the calculation.'));}
+ });
+}
+export const agentScan2D=updateScan;
+$('json2d').onclick=()=>downloadFile('ssh-2d-modes.json',JSON.stringify(agentResults2D(),null,2),'application/json');
 
 

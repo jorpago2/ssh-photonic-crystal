@@ -108,7 +108,7 @@ export function mountScan(host,applyPoint,previewPlanar){
     <button type="button" data-s="restart">Start a new sweep from this structure</button>
    </div>
    <div class="scan-tools"><div class="scan-quantity"><div><label for="${host.id}Metric">Plot</label><span data-s="metricHelp"></span></div><select id="${host.id}Metric" data-s="metric"></select></div>
-    <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="svg">SVG ↓</button></div>
+    <button type="button" data-s="csv">Download CSV</button><button type="button" data-s="json">JSON ↓</button><button type="button" data-s="svg">SVG ↓</button></div>
    <div data-s="contours" hidden></div>
    <div data-s="refine" hidden></div>
    <div class="scan-display">
@@ -498,6 +498,7 @@ export function mountScan(host,applyPoint,previewPlanar){
    const job=new AbortController();active=job;
    try{
      const o=options(),i=Number(ui.mode.value);
+     if(ui.mode.value===''||!Number.isInteger(i)||!modes()[i])throw Error('Choose an available starting solution.');
      reference=currentValue(o);
      referenceY=map?currentValue({...o,key:o.keyY}):0;
      const values=samples('',reference),valuesY=map?samples('Y',referenceY):undefined;
@@ -513,7 +514,7 @@ export function mountScan(host,applyPoint,previewPlanar){
        await planarWorker(inputs,progress,job.signal);
      if(active!==job)return;
      active=null;running(false);runOptions=inputs;rows=data;present();
-   }catch(error){if(active===job)ui.status.textContent=error.message;}
+   }catch(error){if(active===job){ui.status.textContent=error.message;throw error;}}
    finally{if(active===job){active=null;running(false);}}
  }
  ui.line.onclick=()=>{if(map){ui.hold.value=base.hold??'lambda';configure(false);}};
@@ -528,7 +529,7 @@ export function mountScan(host,applyPoint,previewPlanar){
  ui.keyY.onchange=()=>{reset();defaultAxis('Y');explain();};
  for(const el of [ui.lo,ui.hi,ui.count,ui.loY,ui.hiY,ui.countY,ui.mode,ui.hold,ui.dispersion])
    el.oninput=()=>{reset();explain();};
- ui.run.onclick=run;
+ ui.run.onclick=()=>run().catch(()=>{});
  ui.cancel.onclick=()=>{reset();ui.status.textContent='Sweep cancelled.';};
  ui.point.oninput=ui.pointY.oninput=()=>inspect(ui.pointY.valueAsNumber*nx+ui.point.valueAsNumber);
  ui.metric.onchange=()=>{draw();caption();};
@@ -540,6 +541,16 @@ export function mountScan(host,applyPoint,previewPlanar){
    const data=rows.map(r=>({...meta,...Object.fromEntries(Object.entries(r).map(([k,v])=>[csvNames[k]??k,v]))}));
    downloadFile(filename()+'.csv',rowsCSV(data),'text/csv;charset=utf-8');
  };
+ function resultJSON(){
+   if(!runOptions||!rows.length)throw Error('Run a sweep first.');
+   return {schema:'ssh-sweep-v1',model:runOptions.method??runOptions.view,
+     axes:{x:{parameter:runOptions.key,values:runOptions.values},
+       ...(map?{y:{parameter:runOptions.keyY,values:runOptions.valuesY}}:{})},
+     units:{d1:'nm',d2:'nm',d3:'nm',height:'nm',lambda:'nm',beta:'µm⁻¹',depth:'µm',D:'fs/(nm cm)',fraction:'fraction'},
+     settings:{hold:runOptions.hold,geometry:runOptions.p??runOptions.v,geometryLengthUnit:vector?'µm':'nm',modeIndex:runOptions.index,mode:runOptions.mode,dispersion:runOptions.dispersion},
+     rows:rows.map(r=>({...r}))};
+ }
+ ui.json.onclick=()=>downloadFile(filename()+'.json',JSON.stringify(resultJSON(),null,2),'application/json');
  ui.svg.onclick=()=>{
    const plot=ui.figure.firstElementChild.cloneNode(true);
    plot.querySelectorAll('[data-region]').forEach(el=>el.remove());
@@ -568,11 +579,39 @@ export function mountScan(host,applyPoint,previewPlanar){
    if(first||old?.method!==base.method)ui.dispersion.checked=base.method==='eim';
    first=false;
    configure(map,key,y);
+   if(requested){
+     for(const [name,input] of [['start',ui.lo],['end',ui.hi],['points',ui.count],['startY',ui.loY],['endY',ui.hiY],['pointsY',ui.countY]]){
+       if(query.has(name))setParameter(input,Number(query.get(name)),true);
+     }
+     if(query.has('sweepMode'))ui.mode.value=query.get('sweepMode');
+     if(['lambda','f'].includes(query.get('sweepHold')))ui.hold.value=query.get('sweepHold');
+     if(query.has('sweepDispersion'))ui.dispersion.checked=query.get('sweepDispersion')==='true';
+     explain();
+   }
  }
- return next=>{
+ const update=next=>{
    const id=next?.v?null:JSON.stringify([next?.view,next?.p,next?.n,next?.index,next?.hold]);
    const same=next?.v?live?.result===next.result&&live?.index===next.index:id===signature;
    signature=id;live=next;
    if(!same&&!committing)load(next);
  };
+ update.configure=cfg=>{
+   if(!base||!modes().length)throw Error('Select or calculate a starting mode first.');
+   if(!keysFor(base.view).includes(cfg.key))throw Error('Unsupported sweep parameter.');
+   if(cfg.keyY&&(!keysFor(base.view).includes(cfg.keyY)||!compatibleAxes(cfg.key,cfg.keyY)))throw Error('Choose two independent supported parameters.');
+   configure(!!cfg.keyY,cfg.key,cfg.keyY);
+   for(const [key,input] of [['start',ui.lo],['end',ui.hi],['points',ui.count],['startY',ui.loY],['endY',ui.hiY],['pointsY',ui.countY]])
+     if(cfg[key]!=null)setParameter(input,Number(cfg[key]),true);
+   if(cfg.mode!=null){if(!modes()[cfg.mode])throw Error('Starting mode index is unavailable.');ui.mode.value=String(cfg.mode);}
+   if(cfg.hold!=null){if(!['lambda','f'].includes(cfg.hold))throw Error('Choose lambda or f.');ui.hold.value=cfg.hold;}
+   if(cfg.dispersion!=null)ui.dispersion.checked=!!cfg.dispersion;
+   samples('',currentValue(options()));
+   if(map)samples('Y',currentValue({...options(),key:cfg.keyY}));
+   explain();return {configured:true};
+ };
+ update.run=run;
+ update.result=resultJSON;
+ update.cancel=()=>ui.cancel.click();
+ update.status=()=>({running:!!active,message:ui.status.textContent,hasResult:!!runOptions});
+ return update;
 }

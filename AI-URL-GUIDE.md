@@ -51,6 +51,10 @@ Query `sweep` selects the first sweep parameter. Query `against` selects a compa
 
 Example: `https://jorpago2.github.io/ssh-photonic-crystal/?sweep=d2&against=d3#view=edge&hold=lambda`
 
+Optional query parameters `start`, `end`, `points` set the X range and sample count. For a map, `startY`, `endY`, `pointsY` set the Y range and count. `sweepMode` selects a zero-based starting mode, `sweepHold` is `lambda` or `f`, and `sweepDispersion=true` enables the optional 2D local dispersion calculation. Length sweep coordinates use nm, including in 2D. Open the panel and inspect the inputs before starting the calculation. Invalid ranges are reported when the sweep starts. Example:
+
+`https://jorpago2.github.io/ssh-photonic-crystal/?sweep=d2&against=d3&start=80&end=120&points=5&startY=160&endY=240&pointsY=5&sweepMode=0&sweepHold=lambda#view=edge`
+
 Query `phase=1` opens the topology and phase-transition panel in `bulk` or `edge`. It shows a sampled Zak phase and separately calculated bound edge solutions. A gap closing makes the individual band Zak phase undefined. The presence of a bound mode also depends on termination and cladding.
 
 Example: `https://jorpago2.github.io/ssh-photonic-crystal/?phase=1#view=edge&hold=lambda`
@@ -62,5 +66,24 @@ Use `#view=design` and query `tool=dispersion` to open mode-dispersion calculati
 Example: `https://jorpago2.github.io/ssh-photonic-crystal/?tool=dispersion&model=2d&solver=eim#view=design`
 
 ## Automation and scientific interpretation
+
+### Browser JavaScript interface
+
+The main page exposes `window.sshExplorer` to code running in that page. It uses the active model and the same solvers and validations as the interface. It is not a network API or an automatically registered WebMCP tool. An assistant needs a browser environment that permits executing page JavaScript. Some browser tools only permit read-only evaluation and cannot invoke these methods. In that case use the visible controls instead.
+
+```js
+const explorer = window.sshExplorer;
+await explorer.configure1D({view:'edge', d1:100, d2:100, d3:200,
+  nh:3.5, nl:1.6, nc:1.6, linked:true, pol:'TM', f:0.5, hold:'lambda'});
+const modes = explorer.getModes();
+explorer.configureSweep({key:'d2', start:80, end:120, points:5,
+  keyY:'d3', startY:160, endY:240, pointsY:5, mode:0, hold:'lambda'});
+const result = await explorer.runSweep();
+console.log(JSON.stringify(result));
+```
+
+`configure1D` accepts the planar parameters listed above and returns the available modes. If a material law is assigned, remove it in the interface before changing its index directly. For 2D, open the desired model and solver with a URL, then use `explorer.configure2D({height:0.8, lambda:1, n:9})`. Its dimensions are in µm and its keys are the `v-` fields above without the prefix, plus `family`. Call `await explorer.solveModes()` before configuring a 2D sweep. The currently selected 2D mode is used by default. `getModes()` returns results for the current model, `sweepStatus()` reports progress, `sweepResults()` returns the latest completed sweep, and `cancelSweep()` cancels an active sweep. `runSweep()` returns a promise and rejects on errors. Calls change the live page state, so save work before running them.
+
+Mode and sweep results have schema identifiers `ssh-modes-v1` and `ssh-sweep-v1`. Sweep results contain axes, complete unrounded samples, geometry, mode information, units and point-level warnings or reasons for missing values. The `geometryLengthUnit` field distinguishes 1D geometry in nm from 2D geometry in µm. JSON can also be downloaded from the mode-results and sweep panels. Field arrays are not included in the mode JSON.
 
 Use the browser's visible controls to change unsupported options and launch calculations. Check the selected model, polarization, geometry, material assignment, units, mode and warnings before using a result. Classifications identify computed field localization and are not by themselves a proof of topological protection. Absorption and gain are not included in the present real-index solvers. Avoid putting proprietary material data into shareable URLs. Assigned material tables and coefficients can be embedded in the fragment and shared with anyone receiving the link.

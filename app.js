@@ -12,7 +12,7 @@ import {info,installHelp,setExample} from "./context-help.js?v=66";
 import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=72";
 import {mountLiveTune} from "./live-tune.js?v=67";
 import {projectedRows} from "./projected.js?v=67";
-import {mountScan} from "./scan-view.js?v=72";
+import {mountScan} from "./scan-view.js?v=73";
 import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
 import {builtins,indicesAt,rangeOf} from "./material-laws.js?v=57";
@@ -162,13 +162,13 @@ function sourceKey2D(params) {
   return key.toString();
 }
 async function load2D() {
-  const response = await fetch("finite2d.html?panel=72");
+  const response = await fetch("finite2d.html?panel=73");
   if (!response.ok) throw new Error("Unable to load the 2D panel.");
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=72");
+  const module = await import("./finite2d.js?v=73");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -1518,6 +1518,57 @@ async function applyMaterials(g){
   }
 }
 installMaterials({source:materialSource,apply:applyMaterials});
+// Browser-side agent interface. It uses the same model and sweep handlers as
+// the visible interface; it does not transmit data to a server.
+function agentView(){return requestedView(new URLSearchParams(location.hash.slice(1)));}
+function agentScan(){
+ const view=agentView();
+ if(view==='2d'&&twoDModule)return twoDModule.agentScan2D;
+ if(['bulk','edge','finite'].includes(view))return updateScan;
+ throw Error('Open a 1D or 2D model first.');
+}
+function agentPlanarResults(){
+ if(!['bulk','edge','finite'].includes(agentView()))throw Error('Open a 1D model first.');
+ const list=isFiniteGuide()?finiteAll:modeData;
+ return {schema:'ssh-modes-v1',model:tab,settings:{...p,cells,hold},units:{length:'nm',neff:'dimensionless'},
+   selected:modeData[pick]?list.indexOf(modeData[pick]):null,
+   modes:list.map((m,i)=>({index:i,neff:m.x/p.f,band:m.band??null,gap:m.order??null,
+     parity:m.parity??null,localization:m.kind??(isEdge()?'edge-localized':null)}))};
+}
+$('modesJSON').onclick=()=>downloadFile('ssh-'+tab+'-modes.json',JSON.stringify(agentPlanarResults(),null,2),'application/json');
+window.sshExplorer=Object.freeze({
+ version:'1',
+ async configure1D(input){
+   const view=input.view??agentView();
+   if(!['bulk','edge','finite'].includes(view))throw Error('Choose a 1D model: bulk, edge or finite.');
+   const q=planarParams();
+   for(const k of ['nh','nl','nc'])if(k in input&&p.materials?.[k])
+     throw Error('Remove the assigned material before changing '+k+' directly.');
+   for(const [k,v] of Object.entries(input)){
+     if(k==='view')continue;
+     if(k in ranges){if(!Number.isFinite(v)||v<ranges[k][1]||v>ranges[k][2]||k==='lambda')throw Error('Invalid parameter '+k+'.');}
+     else if(k==='pol'){if(!['TE','TM'].includes(v))throw Error('Invalid polarization.');}
+     else if(k==='linked'){if(typeof v!=='boolean')throw Error('linked must be a boolean.');}
+     else if(k==='cells'){if(!Number.isInteger(v)||v<1||v>40)throw Error('cells must be an integer from 1 to 40.');}
+     else if(k==='mode'){if(!Number.isInteger(v)||v<0)throw Error('mode must be a non-negative integer.');}
+     else if(k==='hold'){if(!['lambda','f'].includes(v))throw Error('hold must be lambda or f.');}
+     else throw Error('Unsupported parameter '+k+'.');
+     q.set(k,String(v));
+   }
+   const nh=Number(q.get('nh')),nl=Number(q.get('nl'));
+   if(nh<=nl)throw Error('Film index must exceed spacer index.');
+   await openProjectView(view,q);
+   return agentPlanarResults();
+ },
+ getModes(){return agentView()==='2d'?twoDModule.agentResults2D():agentPlanarResults();},
+ configure2D(input){if(agentView()!=='2d'||!twoDModule)throw Error('Open the 2D model first.');return twoDModule.agentConfigure2D(input);},
+ async solveModes(){return agentView()==='2d'?twoDModule.agentSolve2D():agentPlanarResults();},
+ configureSweep(config){return agentScan().configure(config);},
+ async runSweep(){await agentScan().run();return agentScan().result();},
+ sweepStatus(){return agentScan().status();},
+ sweepResults(){return agentScan().result();},
+ cancelSweep(){agentScan().cancel();}
+});
 if(initialError){
   history.replaceState(null,"","#view=home");
   showPanel("home");
