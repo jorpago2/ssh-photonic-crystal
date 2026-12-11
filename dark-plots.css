@@ -17,3 +17,8 @@ body.dark .ph-legend :is(.ph-line2, .ph-edge) { border-color:#6c3395; }
 body.dark .ph-legend .ph-dots { color:#6c3395; }
 body.dark dialog.plot-viewer[open] { background:var(--paper); }
 body.dark .plot-viewer .pv-scroll img { filter:invert(.88) hue-rotate(180deg); }
+body.dark #homeView :is(.model-cards img, .design-card img),
+body.dark #designView .goal-card > svg {
+  background:white;
+  filter:invert(.88) hue-rotate(180deg);
+}
