@@ -7,7 +7,7 @@ import {mountPlotViewer} from './plot-viewer.js?v=64';
 import {mountResultTabs,setResultSummary} from './result-tabs.js?v=78';
 import {info as topicButton,installHelp,setExample} from './context-help.js?v=66';
 import {checkIndices,describeLibrary,hasLibrary,lockedIndex} from './materials-2d.js?v=54';
-import {mountScan} from './scan-view.js?v=78';
+import {mountScan} from './scan-view.js?v=79';
 import {downloadFile} from './workspace-export.js?v=53';
 const $=id=>document.getElementById(id);
 if(!$('modelNav'))installHelp();

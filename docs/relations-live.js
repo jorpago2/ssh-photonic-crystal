@@ -74,10 +74,18 @@ export function mountRelationExample(host,id){
  section.innerHTML=`<h2>${spec.title}</h2><p>${spec.intro}</p><p class="doc-relation-equation">${spec.equation}</p><div class="doc-relation-controls"></div><p class="doc-relation-result" role="status"></p><div class="doc-relation-plot" role="region" aria-label="Interactive plot, scroll horizontally when needed" tabindex="0"></div><p class="doc-relation-scroll">Scroll horizontally to see the whole plot.</p><p class="doc-relation-legend"></p><p>${spec.note}</p>`;
  const controls=section.querySelector('.doc-relation-controls'),result=section.querySelector('[role=status]'),figure=section.querySelector('.doc-relation-plot'),legend=section.querySelector('.doc-relation-legend'),fields={},sliders={};
  const steps={lambda:10,ratio:.01,number:1,correlation:.01,thickness:1};
+ let advanced;
+ if(id==='coating'){
+  const details=document.createElement('details');
+  details.innerHTML='<summary>Indices, wavelength and polarization</summary><div class="doc-relation-advanced"></div>';
+  advanced=details.querySelector('div');controls.append(details);
+ }
  for(const [key,label,value,min,max] of spec.inputs){
   const item=document.createElement('label');item.textContent=label;
   const input=document.createElement('input');Object.assign(input,{type:'number',value:String(value),min:String(min),max:String(max),step:'any'});
-  item.append(input);controls.append(item);fields[key]=input;
+  item.append(input);
+  if(advanced&&key==='thickness')controls.prepend(item);else (advanced||controls).append(item);
+  fields[key]=input;
   if(steps[key]){
    const range=document.createElement('input');Object.assign(range,{type:'range',min:String(min),max:String(max),step:String(steps[key]),value:String(value)});
    range.setAttribute('aria-label','Adjust '+label);item.append(range);sliders[key]=range;
@@ -87,7 +95,7 @@ export function mountRelationExample(host,id){
  let polarization;
  if(id==='coating'){
   const item=document.createElement('label');item.textContent='Polarization';polarization=document.createElement('select');
-  for(const name of ['TM','TE'])polarization.add(new Option(name,name));item.append(polarization);controls.append(item);
+  for(const name of ['TM','TE'])polarization.add(new Option(name,name));item.append(polarization);advanced.append(item);
  }
  function update(){
   if(Object.values(fields).some(el=>!el.value||!el.checkValidity()||!Number.isFinite(el.valueAsNumber))){result.textContent='Enter values within the indicated limits.';figure.replaceChildren();legend.textContent='';return;}

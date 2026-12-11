@@ -5,12 +5,13 @@ import {applications} from './applications.js?v=51';
 import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
-import {mountDimer} from './dimer-live.js?v=54';
-import {mountModelExample} from './model-examples.js?v=81';
-import {mountDesignLive} from './design-live.js?v=81';
-import {mountRelationExample} from './relations-live.js?v=81';
+import {mountDimer} from './dimer-live.js?v=55';
+import {mountModelExample} from './model-examples.js?v=82';
+import {mountDesignLive} from './design-live.js?v=82';
+import {mountRelationExample} from './relations-live.js?v=82';
 
 let liveDimer;
+let disposeExampleLayout;
 export const currentDimerGuide=n=>liveDimer?.guide(n);
 export const captureDimerProject=n=>liveDimer?.capture(n);
 const groups=[
@@ -55,6 +56,8 @@ export function chapterHTML(c,katex){
 
 export function showChapter(host,id,viewHash,openChapter,openModel,source){
   liveDimer?.dispose();
+  disposeExampleLayout?.();
+  disposeExampleLayout=null;
   liveDimer=null;
   const c=byId.get(id)??fields,i=chapters.indexOf(c);
   const chapterLink=(item,text)=>item?`<a href="#view=docs&chapter=${item.id}" ${item===c?'aria-current="page"':''}>${text}</a>`:'<span></span>';
@@ -62,6 +65,7 @@ export function showChapter(host,id,viewHash,openChapter,openModel,source){
   const options=groups.map(([group,ids])=>`<optgroup label="${group}">${ids.map(key=>`<option value="${key}" ${key===c.id?'selected':''}>${byId.get(key).label}</option>`).join('')}</optgroup>`).join('');
   const prev=chapters[i-1],next=chapters[i+1];
   host.classList.toggle('with-dimer',c.id==='dimer');
+  host.classList.remove('with-example');
   host.innerHTML=`<div class="doc-index">
       <strong>Documentation</strong>
       <div role="navigation" aria-label="Derivations">${list}</div>
@@ -112,12 +116,15 @@ export function showChapter(host,id,viewHash,openChapter,openModel,source){
     mountRelationExample(host,c.id);
     const example=host.querySelector('.doc-model-example, .doc-live-example, .doc-relation');
     if(example){
-      const jump=document.createElement('button');
-      jump.type='button';
-      jump.className='doc-example-jump';
-      jump.textContent='Go to interactive example ↓';
-      jump.onclick=()=>example.scrollIntoView({behavior:'smooth',block:'start'});
-      host.querySelector('.doc-lead').after(jump);
+      host.classList.add('with-example');
+      example.classList.add('doc-example-dock');
+      const marker=document.createComment('Interactive example');
+      host.querySelector('.doc-lead').after(marker);
+      const wide=window.matchMedia('(min-width: 931px)');
+      const placeExample=()=>wide.matches?host.append(example):marker.after(example);
+      wide.addEventListener('change',placeExample);
+      disposeExampleLayout=()=>wide.removeEventListener('change',placeExample);
+      placeExample();
     }
   }
   host.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});

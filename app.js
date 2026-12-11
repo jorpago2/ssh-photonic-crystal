@@ -10,7 +10,7 @@ import {axes} from "./diagram.js?v=1";
 import {mountPlotViewer} from "./plot-viewer.js?v=64";
 import {info,installHelp,setExample} from "./context-help.js?v=66";
 import {mountResultTabs,setResultSummary} from "./result-tabs.js?v=78";
-import {mountScan} from "./scan-view.js?v=78";
+import {mountScan} from "./scan-view.js?v=79";
 import {projectedRows} from "./projected.js?v=67";
 import {mountPhase} from "./phase-view.js?v=67";
 import {planarSolutions,selectedPlanarPoint} from "./scan-planar-selection.js?v=60";
@@ -166,7 +166,7 @@ async function load2D() {
   const panel = doc.querySelector("main.two-d");
   if (!panel) throw new Error("The 2D panel is unavailable.");
   $("twodView").replaceChildren(panel);
-  const module = await import("./finite2d.js?v=78");
+  const module = await import("./finite2d.js?v=79");
   twoDSourceKey = sourceKey2D(new URLSearchParams(location.hash.slice(1)));
   return module;
 }
@@ -191,13 +191,13 @@ async function openView(view, {push=false, transfer=null, initial=false, chapter
         twoDSourceKey = key;
       }
     } else if (view === "docs") {
-      docsModule ??= await import("./docs/documentation.js?v=81");
+      docsModule ??= await import("./docs/documentation.js?v=82");
       if (id !== navigation) return;
       docsModule.showChapter($("docsView"),chapter,viewHash,
         next=>openView("docs",{push:true,chapter:next}),
         model=>openView(model,{push:true}),{p,lambda:wave(),experiment});
     } else if (view === "design") {
-      designModule ??= await import("./design.js?v=54");
+      designModule ??= await import("./design.js?v=55");
       if (id !== navigation) return;
       const source = {p: {...p}, n: cells, lambda: wave()};
       const tool = initial ? new URLSearchParams(location.search).get("tool") : null;

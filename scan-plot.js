@@ -11,7 +11,7 @@ function node(tag,attrs={},text){
 
 // Keep roundoff in an invariant index from looking like a physical trend.
 // For genuinely small shifts, scale the ticks and state their origin explicitly.
-function axis(values,count,vertical,dispersion=false){
+function axis(values,count,vertical,dispersion=false,decimalIndex=false){
   let lo=Math.min(...values),hi=Math.max(...values);
   const size=Math.max(Math.abs(lo),Math.abs(hi)),span=hi-lo;
   if(vertical){
@@ -20,7 +20,7 @@ function axis(values,count,vertical,dispersion=false){
     lo-=pad;hi+=pad;
   }else if(!span){lo-=.5;hi+=.5;}
   const width=hi-lo,integer=!vertical&&values.every(Number.isInteger);
-  const relative=!integer&&width<.01&&Math.abs(values[0])>20*width;
+  const relative=!decimalIndex&&!integer&&width<.01&&Math.abs(values[0])>20*width;
   const offset=relative?values[0]:0;
   const exponent=width<.02||width>=1e5?Math.floor(Math.log10(width)):0;
   const scale=10**exponent,target=width/scale/count,unit=10**Math.floor(Math.log10(target));
@@ -33,7 +33,12 @@ function axis(values,count,vertical,dispersion=false){
     const tick=(start+i)*step;
     ticks.push({value:offset+scale*tick,text:sign(Number(tick.toFixed(3)))});
   }
-  const note=[relative?'Change from first valid sample':'',exponent?'×'+power(exponent):''].filter(Boolean).join('  ');
+  if(decimalIndex){
+    let digits=3;
+    while(digits<12&&new Set(ticks.map(t=>t.value.toFixed(digits))).size<ticks.length)digits++;
+    for(const tick of ticks)tick.text=sign(tick.value.toFixed(digits).replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'));
+  }
+  const note=decimalIndex?'':[relative?'Change from first valid sample':'',exponent?'×'+power(exponent):''].filter(Boolean).join('  ');
   return {lo,hi,ticks,note};
 }
 
@@ -49,7 +54,7 @@ export function scanPlot({rows,key,xlabel,ylabel,width,selected,reference,onSele
     text(w/2,h/2,'No resolved values in this range.');
     return svg;
   }
-  const ay=axis(valid.map(r=>r[key]),5,true,key==='D');
+  const ay=axis(valid.map(r=>r[key]),5,true,key==='D',key==='neff');
   const left=Math.max(56,35+8*Math.max(...ay.ticks.map(t=>t.text.length))),right=w-23;
   const ax=axis(rows.map(r=>r.value),Math.max(3,Math.min(9,Math.floor((right-left)/61))),false);
   const top=ay.note?31:14,bottom=h-(ax.note?76:54);

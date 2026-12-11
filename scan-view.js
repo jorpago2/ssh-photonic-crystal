@@ -1,5 +1,5 @@
 import {parameters,keysFor,currentValue,sampleValues,suggestedRange,compatibleAxes} from './scan-input.js?v=59';
-import {scanPlot} from './scan-plot.js?v=58';
+import {scanPlot} from './scan-plot.js?v=59';
 import {scanMap} from './scan-map.js?v=67';
 import {mountContours} from './contour-controls.js?v=67';
 import {mountRefiner,nearestMode} from './scan-refine.js?v=67';

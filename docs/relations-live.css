@@ -17,3 +17,14 @@
  .doc-relation-plot:has(svg) + .doc-relation-scroll { display:block; }
 }
 @media(max-width:360px) { .doc-relation-controls { grid-template-columns:minmax(0,1fr); } }
+.doc-relation.doc-example-dock { margin:0; padding:16px 20px; font-size:15px; line-height:1.45; }
+.doc-relation-controls { display:grid; grid-template-columns:1fr; gap:8px; }
+.doc-relation-controls label { display:grid; grid-template-columns:minmax(0,1fr) 104px; align-items:center; gap:4px 8px; color:var(--fg); font-size:14px; }
+.doc-relation-controls input[type=number],.doc-relation-controls select { padding:4px 6px; font-size:16px; }
+.doc-relation-controls input[type=range] { grid-column:1/-1; height:24px; accent-color:var(--accent); }
+#docsView .doc-relation-controls details { margin:0; padding:0; border:0; }
+#docsView .doc-relation-controls summary { padding:4px 0; font-weight:500; }
+.doc-relation-advanced { display:grid; gap:8px; margin:8px 0; }
+.doc-relation-plot { margin-top:14px; }
+@media(max-width:930px) { .doc-relation.doc-example-dock { margin:24px 0; } }
+@media(max-width:600px) { .doc-relation.doc-example-dock { padding:14px 12px; } }

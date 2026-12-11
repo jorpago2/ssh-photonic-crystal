@@ -44,6 +44,13 @@ let state, worker;
 const designs=[];
 const number=(id)=>$(id).type==='number'?readParameter($(id)):Number($(id).value);
 const tick=(x,span)=>Math.abs(x)<1e-10*span?'0':fmt(x);
+// Keep effective-index axes in absolute decimal values, even for narrow ranges.
+function indexTicks(values){
+ const gap=Math.min(...values.slice(1).map((value,i)=>Math.abs(value-values[i])).filter(x=>x>0));
+ const digits=Number.isFinite(gap)?Math.min(15,Math.max(3,Math.ceil(-Math.log10(gap))+1)):3;
+ return values.map(value=>Number(value).toFixed(digits).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,''));
+}
+const isIndexAxis=label=>/(?:n_eff|effective index)/i.test(label);
 function scaleTicks(lo,hi,count){
  const target=(hi-lo)/count,unit=10**Math.floor(Math.log10(target));
  const step=unit*([1,2,2.5,5].find(v=>v*unit>=target)??10);
@@ -120,11 +127,11 @@ function chartSvg({title,xlabel,ylabel,series,stack,marker},W,pairedHeight){
  if(stack){ymin=-1.12;ymax=1.12;}
  const yValues=stack?[1,.5,0,-.5,-1]:scaleTicks(ymin,ymax,6);
  let offset=0;
- if(new Set(yValues.map(y=>tick(y,ymax-ymin))).size<yValues.length){
+ if(!isIndexAxis(ylabel)&&new Set(yValues.map(y=>tick(y,ymax-ymin))).size<yValues.length){
   offset=Number(yValues[0].toFixed(3));
   if(offset)ylabel+=' '+(offset>0?'− ':'+ ')+fmt(Math.abs(offset));
  }
- const labels=yValues.map(y=>tick(y-offset,ymax-ymin));
+ const labels=isIndexAxis(ylabel)?indexTicks(yValues):yValues.map(y=>tick(y-offset,ymax-ymin));
  const H=pairedHeight||(stack?Math.min(340,Math.max(235,W*.32)):270),L=Math.max(59,38+8*Math.max(...labels.map(t=>t.length))),R=16,T=14,B=54;
  const X=x=>L+(x-xmin)/(xmax-xmin)*(W-L-R),Y=y=>H-B-(y-ymin)/(ymax-ymin)*(H-T-B);
  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeText(title)}" fill="#263a4b" font-size="13">`;
@@ -144,9 +151,10 @@ function chartSvg({title,xlabel,ylabel,series,stack,marker},W,pairedHeight){
  const xt=discrete
   ? Array.from({length:count},(_,i)=>Math.round(xmin+i*(xmax-xmin)/Math.max(1,count-1)))
   : scaleTicks(xmin,xmax,Math.max(3,Math.floor((W-L-R)/64)));
- for(const v of xt){
+ const xLabels=isIndexAxis(xlabel)?indexTicks(xt):xt.map(v=>tick(v,xmax-xmin));
+ for(const [i,v] of xt.entries()){
   const x=X(v);
-  svg+=`<path d="M${x} ${H-B}v5" stroke="#253746"/><text x="${x}" y="${H-B+21}" text-anchor="${x>W-30?'end':'middle'}">${tick(v,xmax-xmin)}</text>`;
+  svg+=`<path d="M${x} ${H-B}v5" stroke="#253746"/><text x="${x}" y="${H-B+21}" text-anchor="${x>W-30?'end':'middle'}">${xLabels[i]}</text>`;
  }
  yValues.forEach((v,i)=>{svg+=`<path d="M${L-5} ${Y(v)}h5" stroke="#253746"/><text x="${L-9}" y="${Y(v)+4}" text-anchor="end">${labels[i]}</text>`;});
  for(const s of series){

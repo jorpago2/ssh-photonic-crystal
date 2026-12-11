@@ -20,3 +20,8 @@
  .doc-live-plot svg{min-width:440px}
  .doc-live-plot::after{content:'Swipe the plot horizontally to see its labels.';display:block;color:var(--muted);font-size:12px}
 }
+.doc-live-example.doc-example-dock { margin:0; padding:16px 20px; border-left:1px solid var(--line); font-size:15px; line-height:1.45; }
+.doc-live-example .doc-live-controls { grid-template-columns:1fr; gap:10px; margin:14px 0; }
+.doc-live-example .doc-live-answer { padding:9px 12px; background:var(--soft); border-left:3px solid var(--accent); }
+@media(max-width:930px) { .doc-live-example.doc-example-dock { margin:24px 0; } }
+@media(max-width:600px) { .doc-live-example.doc-example-dock { padding:14px 12px; } }

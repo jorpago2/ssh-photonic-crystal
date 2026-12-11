@@ -1,5 +1,5 @@
 import {solveDimer} from './dimer-live-model.js?v=52';
-import * as plot from './dimer-live-plots.js?v=52';
+import * as plot from './dimer-live-plots.js?v=53';
 import {formatResult as fmt,readParameter,setParameter} from '../parameter-input.js?v=2';
 
 import {indicesAt,rangeOf} from '../material-laws.js?v=54';

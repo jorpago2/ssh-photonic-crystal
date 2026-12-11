@@ -1,17 +1,18 @@
-.doc-model-example { margin:28px 0; padding:18px; border:1px solid var(--line); border-radius:6px; background:var(--paper); }
-.doc-model-example h2 { margin:0 0 8px; }
+.doc-model-example { min-width:0; margin:28px 0; padding:16px 20px; border:1px solid var(--line); border-radius:8px; background:var(--paper); font-size:15px; line-height:1.45; }
+.doc-model-example h2 { margin:0 0 8px; font-size:18px; line-height:1.3; }
 .doc-model-example p { margin:8px 0; }
-.doc-model-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:end; margin:16px 0 10px; }
-.doc-model-controls label { display:grid; gap:5px; font-size:13px; color:var(--muted); min-width:0; }
+.doc-model-intro { color:var(--muted); }
+.doc-model-controls { display:grid; gap:10px; margin:16px 0 10px; }
+.doc-model-controls label { display:grid; gap:5px; font-size:14px; color:var(--fg); min-width:0; }
 .doc-model-controls select,.doc-model-controls input { width:100%; min-width:0; }
-.doc-model-controls strong { color:var(--fg); }
-.doc-model-example [role=status] { color:var(--fg); font-weight:600; }
+.doc-model-controls strong { color:var(--accent); }
+.doc-model-value { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.doc-model-example [role=status] { color:var(--fg); font-weight:600; background:var(--soft); padding:9px 12px; margin:10px 0 13px; }
 .doc-model-example [data-k=settings] { color:var(--muted); font-size:13px; }
-.doc-model-example [data-k=figure] { max-width:650px; }
+.doc-model-example [data-k=figure] { max-width:650px; overflow-x:auto; }
+.doc-model-example [data-k=figure] svg { min-width:400px; }
 .doc-model-key { color:var(--muted); font-size:13px; }
-@media(max-width:700px){.doc-model-example{padding:14px}.doc-model-controls{grid-template-columns:1fr;gap:10px}}
+@media(max-width:700px){.doc-model-example{padding:14px}}
 @media(max-width:480px){
-  .doc-model-example [data-k=figure]{overflow-x:auto;}
-  .doc-model-example [data-k=figure] svg{min-width:400px;}
   .doc-model-example [data-k=figure]::after{content:'Swipe the plot horizontally to see its labels.';display:block;color:var(--muted);font-size:12px;}
 }
