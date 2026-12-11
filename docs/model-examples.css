@@ -6,6 +6,12 @@
 .doc-model-controls select,.doc-model-controls input { width:100%; min-width:0; }
 .doc-model-controls strong { color:var(--fg); }
 .doc-model-example [role=status] { color:var(--fg); font-weight:600; }
+.doc-model-example [data-k=settings] { color:var(--muted); font-size:13px; }
 .doc-model-example [data-k=figure] { max-width:650px; }
 .doc-model-key { color:var(--muted); font-size:13px; }
 @media(max-width:700px){.doc-model-example{padding:14px}.doc-model-controls{grid-template-columns:1fr;gap:10px}}
+@media(max-width:480px){
+  .doc-model-example [data-k=figure]{overflow-x:auto;}
+  .doc-model-example [data-k=figure] svg{min-width:400px;}
+  .doc-model-example [data-k=figure]::after{content:'Swipe the plot horizontally to see its labels.';display:block;color:var(--muted);font-size:12px;}
+}

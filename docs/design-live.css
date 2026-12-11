@@ -9,4 +9,14 @@
 .doc-live-plot{max-width:620px}
 .doc-live-answer{font-weight:600;color:var(--fg)!important}
 .doc-live-note{font-size:13px}
+.doc-spacer-table{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+.doc-spacer-table span{display:grid;gap:2px;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:4px}
+.doc-spacer-table small{color:var(--muted);font-size:12px}
+.doc-spacer-table strong{font-size:14px;color:var(--fg)}
 @media(max-width:600px){.doc-live-example{padding:14px}.doc-live-controls{grid-template-columns:1fr;gap:12px}}
+@media(max-width:480px){.doc-spacer-table{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){
+ .doc-live-plot{overflow-x:auto}
+ .doc-live-plot svg{min-width:440px}
+ .doc-live-plot::after{content:'Swipe the plot horizontally to see its labels.';display:block;color:var(--muted);font-size:12px}
+}

@@ -5,3 +5,15 @@
 .doc-relation-controls label { display:grid; gap:4px; color:var(--muted); font-size:14px; }
 .doc-relation-controls :is(input,select) { width:100%; min-width:0; color:var(--fg); }
 .doc-relation .doc-relation-result { padding:10px 12px; background:var(--soft); color:var(--fg); border-left:3px solid var(--accent); }
+.doc-relation .doc-relation-equation { font-size:16px; font-weight:600; color:var(--fg); overflow-wrap:anywhere; }
+.doc-relation-plot { max-width:540px; margin:14px auto 0; overflow-x:auto; }
+.doc-relation-plot svg { display:block; min-width:400px; }
+.doc-relation .doc-relation-legend { font-size:13px; }
+.doc-relation .doc-relation-scroll { display:none; font-size:12px; }
+@media(max-width:600px) {
+ .doc-relation { padding:14px 12px; }
+ .doc-relation-controls { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+ .doc-relation-controls :is(input,select) { font-size:16px; }
+ .doc-relation-plot:has(svg) + .doc-relation-scroll { display:block; }
+}
+@media(max-width:360px) { .doc-relation-controls { grid-template-columns:minmax(0,1fr); } }

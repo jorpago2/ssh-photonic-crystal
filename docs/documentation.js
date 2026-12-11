@@ -6,9 +6,9 @@ import {design} from './design.js?v=51';
 import {participation} from './participation.js?v=51';
 
 import {mountDimer} from './dimer-live.js?v=54';
-import {mountModelExample} from './model-examples.js?v=79';
-import {mountDesignLive} from './design-live.js?v=79';
-import {mountRelationExample} from './relations-live.js?v=79';
+import {mountModelExample} from './model-examples.js?v=81';
+import {mountDesignLive} from './design-live.js?v=81';
+import {mountRelationExample} from './relations-live.js?v=81';
 
 let liveDimer;
 export const currentDimerGuide=n=>liveDimer?.guide(n);
@@ -110,6 +110,15 @@ export function showChapter(host,id,viewHash,openChapter,openModel,source){
     mountModelExample(host,c.id,source);
     mountDesignLive(host.querySelector('article'),c.id);
     mountRelationExample(host,c.id);
+    const example=host.querySelector('.doc-model-example, .doc-live-example, .doc-relation');
+    if(example){
+      const jump=document.createElement('button');
+      jump.type='button';
+      jump.className='doc-example-jump';
+      jump.textContent='Go to interactive example ↓';
+      jump.onclick=()=>example.scrollIntoView({behavior:'smooth',block:'start'});
+      host.querySelector('.doc-lead').after(jump);
+    }
   }
   host.querySelector('[aria-current="page"]')?.scrollIntoView({block:'nearest'});
 }
